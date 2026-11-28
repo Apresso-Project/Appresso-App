@@ -38,7 +38,8 @@ Todos los mensajes llevan el mismo sobre (`EventoTiempoReal`), en JSON:
     "total": 13500.00,
     "itemsAgregados": [
       { "productoId": 12, "cantidad": 1, "observaciones": "sin azúcar" }
-    ]
+    ],
+    "itemsEliminados": []
   }
 }
 ```
@@ -51,7 +52,7 @@ Todos los mensajes llevan el mismo sobre (`EventoTiempoReal`), en JSON:
 | `fecha` | Momento en que el servidor lo envió (ISO-8601, UTC). |
 | `datos` | `ComandaEventoDatos` (tópico de comandas) o `ProductoEventoDatos` (catálogo). |
 
-`estadoAnterior` solo viene en `COMANDA_ESTADO_CAMBIADO`; `itemsAgregados` solo en `COMANDA_MODIFICADA` (es lo que cocina resalta, RF-21). El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
+`estadoAnterior` solo viene en `COMANDA_ESTADO_CAMBIADO`; `itemsAgregados` e `itemsEliminados` (5.1.1) solo en `COMANDA_MODIFICADA` (es lo que cocina resalta como «Agregado» o «Eliminado», RF-21). En los demás eventos van vacíos. El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
 
 Datos de un producto (`ProductoEventoDatos`): `productoId`, `categoriaId`, `nombre`, `precio`, `stockActual`, `umbralMinimo`, `activo`.
 
@@ -126,7 +127,8 @@ Dónde publicar:
 |---|---|
 | se abre una comanda | `COMANDA_CREADA` |
 | el mesero la envía, cocina la prepara o la termina, o caja la cierra | `COMANDA_ESTADO_CAMBIADO` |
-| se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` |
+| se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` (`itemsAgregados`) |
+| se quitan productos de una comanda ya enviada (5.1.1; el endpoint llega con 4.2.2) | `COMANDA_MODIFICADA` (`itemsEliminados`) |
 | se crea un producto | `PRODUCTO_CREADO` |
 | cambia nombre, descripción, precio, categoría, imagen, umbral mínimo o activo (3.1.1) | `PRODUCTO_ACTUALIZADO` |
 | se crea una categoría (3.1.1) | `CATEGORIA_CREADA` |
