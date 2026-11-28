@@ -5,12 +5,16 @@ import com.appresso.app.data.cocina.CocinaRepository
 import com.appresso.app.data.cocina.ComandaCocina
 import com.appresso.app.data.cocina.EstadoCocina
 import com.appresso.app.data.cocina.ItemCocina
+import com.appresso.app.data.cocina.NovedadCocina
 import com.appresso.app.tiemporeal.CambioCocina
 import com.appresso.app.tiemporeal.MedidorCocina
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -364,6 +368,117 @@ class CocinaViewModelTest {
 
         assertEquals(ErrorCocina.SinConexion, otro.estado.value.error)
         assertEquals(antes, repo.consultas)
+    }
+
+    // ------------------------------------------------------------ alertas (5.1.1, SCRUM-132)
+
+    private fun alertaPendiente(de: CocinaViewModel = vm): Int? = runBlocking {
+        withTimeoutOrNull(50) { de.alertas.first() }
+    }
+
+    private fun conItems(id: Long, vararg items: ItemCocina) =
+        ComandaCocina(id, "Mesa $id", EstadoCocina.EN_PREPARACION, null, items.toList())
+
+    @Test
+    fun `la primera carga no alerta aunque todo sea nuevo`() {
+        assertTrue(estado.avisos.isEmpty())
+        assertNull(alertaPendiente())
+    }
+
+    @Test
+    fun `una comanda que llega alerta, resalta su tarjeta y pide el tono`() {
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1), comanda(2), comanda(3)))
+
+        vm.alCambiar(cambio)
+
+        assertEquals(listOf(NovedadCocina.ComandaNueva(3, "Mesa 3")), estado.avisos.map { it.novedad })
+        assertEquals(setOf(3L), estado.resaltadas)
+        assertEquals(1, alertaPendiente())
+    }
+
+    @Test
+    fun `un producto agregado o eliminado de una comanda en cocina alerta`() {
+        val latte = ItemCocina("Latte", 1, null, agregado = false, id = 10)
+        val te = ItemCocina("Té", 1, null, agregado = true, id = 11)
+        repo.resultado = ResultadoCatalogo.Exito(listOf(conItems(1, latte)))
+        val otro = CocinaViewModel(repo)
+
+        repo.resultado = ResultadoCatalogo.Exito(listOf(conItems(1, latte, te)))
+        otro.alCambiar(cambio)
+        val eliminado = latte.copy(eliminado = true)
+        repo.resultado = ResultadoCatalogo.Exito(listOf(conItems(1, te, eliminado)))
+        otro.alCambiar(cambio)
+
+        assertEquals(
+            listOf(
+                NovedadCocina.ProductoEliminado(1, "Mesa 1", eliminado),
+                NovedadCocina.ProductoAgregado(1, "Mesa 1", te),
+            ),
+            otro.estado.value.avisos.map { it.novedad },
+        )
+    }
+
+    @Test
+    fun `las alertas se quitan solas sin que el cocinero haga nada`() {
+        val otro = CocinaViewModel(repo, duracionAvisoMs = 5_000)
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1), comanda(2), comanda(3)))
+        otro.alCambiar(cambio)
+        assertEquals(1, otro.estado.value.avisos.size)
+
+        dispatcher.scheduler.advanceTimeBy(4_999)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, otro.estado.value.avisos.size)
+        dispatcher.scheduler.advanceTimeBy(1)
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(otro.estado.value.avisos.isEmpty())
+        assertTrue(otro.estado.value.resaltadas.isEmpty())
+    }
+
+    @Test
+    fun `tocar una alerta la oculta antes de tiempo`() {
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1), comanda(2), comanda(3)))
+        vm.alCambiar(cambio)
+
+        vm.descartarAviso(estado.avisos.single().id)
+
+        assertTrue(estado.avisos.isEmpty())
+    }
+
+    @Test
+    fun `se muestran como maximo cinco alertas, la mas reciente primero`() {
+        val lista = (1L..2L).map { comanda(it) }.toMutableList()
+        for (id in 3L..9L) {
+            lista += comanda(id)
+            repo.resultado = ResultadoCatalogo.Exito(lista.toList())
+            vm.alCambiar(cambio)
+        }
+
+        assertEquals(listOf(9L, 8L, 7L, 6L, 5L), estado.avisos.map { it.novedad.comandaId })
+    }
+
+    @Test
+    fun `tras un fallo, lo que cambio mientras tanto alerta al recuperarse`() {
+        repo.resultado = ResultadoCatalogo.SinConexion
+        vm.alCambiar(cambio)
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1), comanda(2), comanda(4)))
+
+        dispatcher.scheduler.advanceTimeBy(1_000)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf(4L), estado.avisos.map { it.novedad.comandaId })
+    }
+
+    @Test
+    fun `el respaldo periodico relee la lista pero no se mide`() {
+        val medidor = MedidorCocina()
+        val conMedidor = CocinaViewModel(repo, medidor)
+        val antes = repo.consultas
+
+        conMedidor.alCambiar(CambioCocina(CambioCocina.RESPALDO, null, t(0)))
+
+        assertEquals(antes + 1, repo.consultas)
+        assertEquals(0, medidor.cantidad())
     }
 
     private class RepositorioFalso : CocinaRepository {

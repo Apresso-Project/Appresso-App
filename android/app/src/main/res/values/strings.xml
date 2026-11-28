@@ -335,6 +335,25 @@
     <string name="cocina_agregado">Agregado</string>
     <string name="cocina_observaciones">Observaciones: %1$s</string>
 
+    <!-- Visualización en cocina (5.1.1, SCRUM-115 y SCRUM-132) -->
+    <plurals name="cocina_comandas_activas">
+        <item quantity="one">%1$d comanda activa</item>
+        <item quantity="other">%1$d comandas activas</item>
+    </plurals>
+    <string name="cocina_llego_a_las">Llegó a las %1$s</string>
+    <string name="cocina_recien_llegada">recién llegada</string>
+    <string name="cocina_hace_minutos">hace %1$d min</string>
+    <string name="cocina_turno">#%1$d</string>
+    <string name="cocina_turno_desc">Turno %1$d en orden de llegada</string>
+    <string name="cocina_eliminado">Eliminado</string>
+    <string name="cocina_item_eliminado_desc">Eliminado, no preparar: %1$d × %2$s</string>
+    <string name="cocina_nueva">Nueva</string>
+    <string name="cocina_con_cambios">Cambió</string>
+    <string name="cocina_aviso_nueva">Nueva comanda · %1$s</string>
+    <string name="cocina_aviso_agregado">%1$s · Agregado: %2$d × %3$s</string>
+    <string name="cocina_aviso_eliminado">%1$s · Eliminado: %2$d × %3$s</string>
+    <string name="cocina_aviso_ocultar">Ocultar aviso</string>
+
     <string name="inv_ajustar">Ajustar existencias</string>
     <string name="inv_ajuste_titulo">Ajustar existencias de %1$s</string>
     <string name="inv_stock_actual">Existencias actuales: %1$d</string>
