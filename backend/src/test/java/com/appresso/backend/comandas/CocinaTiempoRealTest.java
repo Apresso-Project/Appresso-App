@@ -141,6 +141,8 @@ class CocinaTiempoRealTest {
 			em.createQuery("delete from MovimientoInventario m where m.producto.id in (:a, :b)")
 					.setParameter("a", productoCafe).setParameter("b", productoCroissant).executeUpdate();
 			if (comandaId != null) {
+				em.createQuery("delete from ItemEliminadoComanda i where i.comanda.id = :id")
+						.setParameter("id", comandaId).executeUpdate();
 				em.createQuery("delete from HistorialComanda h where h.comanda.id = :id")
 						.setParameter("id", comandaId).executeUpdate();
 				em.createQuery("delete from DetalleComanda d where d.comanda.id = :id")
@@ -182,6 +184,17 @@ class CocinaTiempoRealTest {
 		assertThat(items).hasSize(2);
 		assertThat(items.get(1)).containsEntry("producto", "Croissant").containsEntry("agregadoDespuesDeEnvio", true);
 
+		// 3b. Quita ese producto: cocina lo ve marcado como eliminado (5.1.1, RF-21).
+		long lineaCroissant = ((Number) items.get(1).get("id")).longValue();
+		inicio = System.nanoTime();
+		comandaService.quitarProducto(comandaId, lineaCroissant, mesero.getId());
+		esperarEvento(eventos, "COMANDA_MODIFICADA", null, "\"itemsEliminados\":[{");
+		items = itemsEnCocina();
+		long msEliminacion = milisDesde(inicio);
+		assertThat(items).hasSize(2);
+		assertThat(items.get(0)).containsEntry("producto", "Café").containsEntry("eliminado", false);
+		assertThat(items.get(1)).containsEntry("producto", "Croissant").containsEntry("eliminado", true);
+
 		// 4. El cocinero la pasa a preparación y a lista.
 		long msPreparacion = propagar(eventos, "EN_PREPARACION", () -> comandaService.cambiarEstado(comandaId,
 				EstadoComanda.EN_PREPARACION, cocinero.getId()), "En preparación");
@@ -195,9 +208,9 @@ class CocinaTiempoRealTest {
 		assertThat(enCocina()).as("una comanda cerrada sale de cocina").isEmpty();
 		long msCierre = milisDesde(inicio);
 
-		System.out.printf("Cocina (ms): envío=%d, modificación=%d, preparación=%d, lista=%d, cierre=%d%n",
-				msEnvio, msModificacion, msPreparacion, msLista, msCierre);
-		for (long ms : new long[] { msEnvio, msModificacion, msPreparacion, msLista, msCierre }) {
+		System.out.printf("Cocina (ms): envío=%d, modificación=%d, eliminación=%d, preparación=%d, lista=%d, cierre=%d%n",
+				msEnvio, msModificacion, msEliminacion, msPreparacion, msLista, msCierre);
+		for (long ms : new long[] { msEnvio, msModificacion, msEliminacion, msPreparacion, msLista, msCierre }) {
 			assertThat(ms).as("tiempo hasta que cocina lo muestra (ms)").isLessThan(PLAZO_MS);
 		}
 	}
@@ -222,9 +235,16 @@ class CocinaTiempoRealTest {
 
 	/** Espera (hasta el plazo) un evento de esta comanda del tipo dado y, si se indica, con ese estado. */
 	private void esperarEvento(BlockingQueue<String> eventos, String tipo, String estado) throws InterruptedException {
+		esperarEvento(eventos, tipo, estado, null);
+	}
+
+	/** Igual, pero el mensaje además debe contener {@code fragmento} (si no es null). */
+	private void esperarEvento(BlockingQueue<String> eventos, String tipo, String estado, String fragmento)
+			throws InterruptedException {
 		Predicate<String> esElQueSeEspera = m -> m.contains("\"tipo\":\"" + tipo + "\"")
 				&& m.contains("\"comandaId\":" + comandaId)
-				&& (estado == null || m.contains("\"estado\":\"" + estado + "\""));
+				&& (estado == null || m.contains("\"estado\":\"" + estado + "\""))
+				&& (fragmento == null || m.contains(fragmento));
 		long limite = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAZO_MS);
 		while (System.nanoTime() < limite) {
 			String mensaje = eventos.poll(50, TimeUnit.MILLISECONDS);

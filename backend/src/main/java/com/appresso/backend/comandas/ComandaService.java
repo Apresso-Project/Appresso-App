@@ -50,12 +50,14 @@ public class ComandaService {
 	private final ClienteRepository clientes;
 	private final RecompensaRepository recompensas;
 	private final HistorialComandaRepository historial;
+	private final ItemEliminadoComandaRepository eliminados;
 	private final ProductoService productoService;
 	private final PublicadorTiempoReal publicador;
 
 	public ComandaService(ComandaRepository comandas, MesaRepository mesas, ProductoRepository productos,
 			UsuarioRepository usuarios, ClienteRepository clientes, RecompensaRepository recompensas,
-			HistorialComandaRepository historial, ProductoService productoService, PublicadorTiempoReal publicador) {
+			HistorialComandaRepository historial, ItemEliminadoComandaRepository eliminados,
+			ProductoService productoService, PublicadorTiempoReal publicador) {
 		this.comandas = comandas;
 		this.mesas = mesas;
 		this.productos = productos;
@@ -63,6 +65,7 @@ public class ComandaService {
 		this.clientes = clientes;
 		this.recompensas = recompensas;
 		this.historial = historial;
+		this.eliminados = eliminados;
 		this.productoService = productoService;
 		this.publicador = publicador;
 	}
@@ -184,6 +187,46 @@ public class ComandaService {
 
 		publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA,
 				datos(comanda, null, List.of(aItem(item))));
+		return comanda;
+	}
+
+	/**
+	 * Quita una línea de una comanda que no esté cerrada (RF-20) y recalcula el total. Si cocina ya la
+	 * veía (la comanda fue enviada), deja constancia para que la pantalla de cocina la muestre marcada
+	 * como «Eliminado» (5.1.1, RF-21) y publica COMANDA_MODIFICADA con {@code itemsEliminados}. Una
+	 * comanda enviada no puede quedar sin productos: para eso está la cancelación (4.2.2).
+	 *
+	 * <p><b>Alcance:</b> es el punto de integración de cocina para la historia 4.2.2, que expone la
+	 * operación por REST y agrega el <b>reintegro de existencias</b> de lo ya descontado (necesita un tipo
+	 * de movimiento de inventario nuevo). Por eso es de paquete y todavía no tiene endpoint.</p>
+	 */
+	@Transactional
+	Comanda quitarProducto(Long comandaId, Long detalleId, Long usuarioId) {
+		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
+		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
+		if (comanda.getEstado() == EstadoComanda.CERRADA) {
+			throw new ConflictoComandaException("La comanda ya está cerrada y no se puede modificar");
+		}
+		DetalleComanda detalle = comanda.getDetalles().stream()
+				.filter(d -> d.getId().equals(detalleId))
+				.findFirst()
+				.orElseThrow(() -> noExiste("Producto de la comanda", detalleId));
+		boolean enCocina = comanda.getEstado() != EstadoComanda.PENDIENTE;
+		if (enCocina && comanda.getDetalles().size() == 1) {
+			throw new ConflictoComandaException("items",
+					"Una comanda enviada no puede quedar sin productos; cancélala en su lugar");
+		}
+		if (enCocina) {
+			eliminados.save(ItemEliminadoComanda.de(detalle, usuario));
+		}
+		comanda.getDetalles().remove(detalle);
+		recalcular(comanda);
+
+		ItemAgregado quitado = new ItemAgregado(detalle.getProducto().getId(), detalle.getCantidad(),
+				detalle.getObservaciones());
+		publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, new ComandaEventoDatos(comanda.getId(),
+				comanda.getMesa().getId(), comanda.getEstado().name(), null, comanda.getTotal(), List.of(),
+				List.of(quitado)));
 		return comanda;
 	}
 

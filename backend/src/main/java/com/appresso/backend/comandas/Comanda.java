@@ -60,7 +60,8 @@ public class Comanda {
 
 	private Instant fechaEnvio;
 
-	@OneToMany(mappedBy = "comanda", cascade = CascadeType.ALL)
+	/** Quitar una línea de la lista la borra de la base (ver ComandaService#quitarProducto). */
+	@OneToMany(mappedBy = "comanda", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<DetalleComanda> detalles = new ArrayList<>();
 
 	public Long getId() {

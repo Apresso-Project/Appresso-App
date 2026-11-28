@@ -55,8 +55,8 @@ public class EmisorPruebasController {
 	}
 
 	/**
-	 * Emite {@code cantidad} eventos de los que mueven la pantalla de cocina (cambios de estado y
-	 * productos agregados, alternados), uno cada {@code pausaMs} milisegundos. Sirve para medir en un
+	 * Emite {@code cantidad} eventos de los que mueven la pantalla de cocina (cambios de estado,
+	 * productos agregados y productos eliminados, en ese ciclo), uno cada {@code pausaMs} milisegundos. Sirve para medir en un
 	 * teléfono cuánto tarda la pantalla de cocina en releer y mostrar la lista tras un evento
 	 * (SCRUM-93, docs/medicion-cocina.md). Las comandas de mentira no existen en la base: la lista
 	 * REST no cambia, pero la app igual la vuelve a pedir, que es lo que se mide.
@@ -76,14 +76,15 @@ public class EmisorPruebasController {
 	void emitirCocinaAhora(int cantidad, long pausaMs) {
 		for (int i = 1; i <= cantidad; i++) {
 			long mesaId = 1L + i % 10;
-			if (i % 2 == 1) {
-				publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, new ComandaEventoDatos(
+			switch (i % 3) {
+				case 1 -> publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, new ComandaEventoDatos(
 						(long) i, mesaId, "EN_PREPARACION", "ENVIADA", new BigDecimal("9000.00"), null));
-			}
-			else {
-				publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, new ComandaEventoDatos(
+				case 2 -> publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, new ComandaEventoDatos(
 						(long) i, mesaId, "ENVIADA", null, new BigDecimal("13500.00"),
 						List.of(new ComandaEventoDatos.ItemAgregado(1L, 1, "sin hielo"))));
+				default -> publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, new ComandaEventoDatos(
+						(long) i, mesaId, "ENVIADA", null, new BigDecimal("4500.00"), List.of(),
+						List.of(new ComandaEventoDatos.ItemAgregado(1L, 1, null))));
 			}
 			if (pausaMs > 0 && i < cantidad) {
 				try {
