@@ -50,7 +50,7 @@ class ModeloDatosTest {
 	private static final Set<String> ENTIDADES_ESPERADAS = Set.of(
 			"Usuario", "DispositivoPush", "CodigoRecuperacion",
 			"Categoria", "Producto", "MovimientoInventario",
-			"Mesa", "Comanda", "DetalleComanda", "HistorialComanda", "ItemEliminadoComanda",
+			"Mesa", "Comanda", "DetalleComanda", "HistorialComanda",
 			"Jornada", "Pago", "MovimientoCaja", "SolicitudRetiro", "InformeCierre",
 			"ConfiguracionEstablecimiento",
 			"Cliente", "Recompensa", "Promocion", "CanjeRecompensa", "Notificacion",

@@ -128,7 +128,7 @@ Dónde publicar:
 | se abre una comanda | `COMANDA_CREADA` |
 | el mesero la envía, cocina la prepara o la termina, o caja la cierra | `COMANDA_ESTADO_CAMBIADO` |
 | se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` (`itemsAgregados`) |
-| se quitan productos de una comanda ya enviada (5.1.1; el endpoint llega con 4.2.2) | `COMANDA_MODIFICADA` (`itemsEliminados`) |
+| se quitan productos de una comanda ya enviada (lo implementa 4.2.2; el campo ya existe desde 5.1.1) | `COMANDA_MODIFICADA` (`itemsEliminados`) |
 | se crea un producto | `PRODUCTO_CREADO` |
 | cambia nombre, descripción, precio, categoría, imagen, umbral mínimo o activo (3.1.1) | `PRODUCTO_ACTUALIZADO` |
 | se crea una categoría (3.1.1) | `CATEGORIA_CREADA` |

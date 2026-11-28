@@ -64,7 +64,7 @@ En logcat sale `evento=COMANDA_ESTADO_CAMBIADO … total=… ms`: ese `total` es
 5. **Segundo plano:** manda la app a segundo plano y vuelve. Debe reconectar y releer la lista.
 6. **Pantalla encendida (5.1.1):** deja Cocina abierta sin tocarla más del tiempo de apagado de pantalla configurado. La pantalla no debe apagarse y las comandas nuevas deben seguir llegando.
 7. **Respaldo sin WebSocket (5.1.1, SCRUM-115):** con el aviso «Sin conexión…» visible pero el servidor accesible por HTTP (por ejemplo, justo tras reiniciar el backend), confirma una comanda: debe aparecer en 5 s o menos aunque la conexión en vivo aún no se haya restablecido (en logcat la muestra sale como `RESPALDO` no se mide; se ve en pantalla).
-8. **Alertas (5.1.1, SCRUM-132):** con el emisor `emitir-cocina` o con el flujo real, comprueba que cada comanda nueva y cada producto agregado o eliminado muestran su aviso arriba («Nueva comanda», «Agregado», «Eliminado»), que suena el tono, que el producto eliminado sale tachado con la marca «Eliminado» y que los avisos se quitan solos a los 20 s.
+8. **Alertas (5.1.1, SCRUM-132):** con el emisor `emitir-cocina` o con el flujo real (los productos eliminados solo con el emisor hasta que exista 4.2.2), comprueba que cada comanda nueva y cada producto agregado o eliminado muestran su aviso arriba («Nueva comanda», «Agregado», «Eliminado»), que suena el tono, que el producto eliminado sale tachado con la marca «Eliminado» y que los avisos se quitan solos a los 20 s.
 9. **Legibilidad (5.1.1):** con la tableta en su soporte de cocina, verifica a 1,5–2 m que se leen la mesa, el turno, el estado, los productos y las observaciones.
 
 ## Resultados

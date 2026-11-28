@@ -1,10 +1,6 @@
 package com.appresso.backend.comandas;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeastOnce;
-import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -16,7 +12,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,9 +26,7 @@ import com.appresso.backend.inventario.Categoria;
 import com.appresso.backend.inventario.CategoriaRepository;
 import com.appresso.backend.inventario.Producto;
 import com.appresso.backend.inventario.ProductoService;
-import com.appresso.backend.tiemporeal.ComandaEventoDatos;
 import com.appresso.backend.tiemporeal.PublicadorTiempoReal;
-import com.appresso.backend.tiemporeal.TipoEvento;
 import com.appresso.backend.usuarios.Rol;
 import com.appresso.backend.usuarios.Usuario;
 import com.appresso.backend.usuarios.UsuarioRepository;
@@ -259,147 +252,17 @@ class ComandaCocinaTest {
 		assertThat(items.get(1)).containsEntry("producto", "Croissant").containsEntry("agregadoDespuesDeEnvio", true);
 	}
 
-	// ------------------------------------------------------------------ eliminados (5.1.1, RF-21)
-
-	/** Los productos de esta comanda tal como los ve cocina. */
-	private List<Map<String, Object>> itemsDe(Comanda c) throws Exception {
-		return JsonPath.read(cocina(cocinero), "$[?(@.id == " + c.getId() + ")].items[*]");
-	}
-
-	/** El id de la línea vigente de este producto, tal como lo da la API de cocina. */
-	private long lineaDe(Comanda c, Producto producto) throws Exception {
-		List<Integer> ids = JsonPath.read(cocina(cocinero), "$[?(@.id == " + c.getId() + ")].items[?(@.productoId == "
-				+ producto.getId() + " && @.eliminado == false)].id");
-		assertThat(ids).hasSize(1);
-		return ids.get(0);
-	}
+	// ------------------------------------------------------------------ id y marca de eliminado (5.1.1)
 
 	@Test
 	void cadaProductoTraeSuIdYSaleSinMarcaDeEliminado() throws Exception {
 		Comanda c = crear(mesa("A"), new ItemSolicitado(cafe.getId(), 1, null));
 		avanzar(c, EstadoComanda.ENVIADA);
 
-		Map<String, Object> item = itemsDe(c).get(0);
+		List<Map<String, Object>> items = JsonPath.read(cocina(cocinero), "$[?(@.id == " + c.getId() + ")].items[*]");
 
-		assertThat(item).containsKey("id").containsEntry("eliminado", false);
-		assertThat(item.get("id")).isNotNull();
-	}
-
-	@Test
-	void unProductoEliminadoDespuesDelEnvioSaleMarcadoAlFinalYSinMarcaDeAgregado() throws Exception {
-		Comanda c = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 2, "sin azúcar"),
-				new ItemSolicitado(croissant.getId(), 1, "tibio"));
-		avanzar(c, EstadoComanda.ENVIADA);
-
-		comandaService.quitarProducto(c.getId(), lineaDe(c, cafe), mesero.getId());
-
-		List<Map<String, Object>> items = itemsDe(c);
-		assertThat(items).hasSize(2);
-		assertThat(items.get(0)).containsEntry("producto", "Croissant").containsEntry("eliminado", false);
-		assertThat(items.get(1)).containsEntry("producto", "Café").containsEntry("cantidad", 2)
-				.containsEntry("observaciones", "sin azúcar").containsEntry("eliminado", true)
-				.containsEntry("agregadoDespuesDeEnvio", false);
-	}
-
-	@Test
-	void unProductoAgregadoYLuegoEliminadoSeVeComoEliminado() throws Exception {
-		Comanda c = crear(mesa("A"), new ItemSolicitado(cafe.getId(), 1, null));
-		avanzar(c, EstadoComanda.ENVIADA);
-		avanzar(c, EstadoComanda.EN_PREPARACION);
-		comandaService.agregarProducto(c.getId(), new ItemSolicitado(croissant.getId(), 1, null), mesero.getId());
-
-		comandaService.quitarProducto(c.getId(), lineaDe(c, croissant), mesero.getId());
-
-		List<Map<String, Object>> items = itemsDe(c);
-		assertThat(items).extracting(i -> i.get("producto") + ":" + i.get("eliminado"))
-				.containsExactly("Café:false", "Croissant:true");
-	}
-
-	@Test
-	void quitarDeUnaComandaSinEnviarNoDejaConstanciaEnCocina() throws Exception {
-		Comanda c = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 1, null),
-				new ItemSolicitado(croissant.getId(), 1, null));
-		Long lineaCafe = c.getDetalles().stream()
-				.filter(d -> d.getProducto().getId().equals(cafe.getId()))
-				.findFirst().orElseThrow().getId();
-
-		comandaService.quitarProducto(c.getId(), lineaCafe, mesero.getId());
-		avanzar(c, EstadoComanda.ENVIADA);
-
-		assertThat(itemsDe(c)).extracting(i -> i.get("producto")).containsExactly("Croissant");
-	}
-
-	@Test
-	void alQuitarSeRecalculaElTotalYLoEliminadoNoCuenta() throws Exception {
-		Comanda c = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 1, null),
-				new ItemSolicitado(croissant.getId(), 1, null));
-		avanzar(c, EstadoComanda.ENVIADA);
-
-		Comanda resultado = comandaService.quitarProducto(c.getId(), lineaDe(c, croissant), mesero.getId());
-
-		assertThat(resultado.getTotal()).isEqualByComparingTo("4500.00");
-		assertThat(resultado.getDetalles()).hasSize(1);
-	}
-
-	@Test
-	void quitarPublicaComandaModificadaConLoEliminado() throws Exception {
-		Comanda c = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 2, "doble"),
-				new ItemSolicitado(croissant.getId(), 1, null));
-		avanzar(c, EstadoComanda.ENVIADA);
-
-		comandaService.quitarProducto(c.getId(), lineaDe(c, cafe), mesero.getId());
-
-		ArgumentCaptor<ComandaEventoDatos> datos = ArgumentCaptor.forClass(ComandaEventoDatos.class);
-		verify(publicador, atLeastOnce()).publicarComanda(eq(TipoEvento.COMANDA_MODIFICADA), datos.capture());
-		ComandaEventoDatos ultimo = datos.getValue();
-		assertThat(ultimo.comandaId()).isEqualTo(c.getId());
-		assertThat(ultimo.itemsAgregados()).isEmpty();
-		assertThat(ultimo.itemsEliminados()).containsExactly(new ComandaEventoDatos.ItemAgregado(cafe.getId(), 2, "doble"));
-	}
-
-	@Test
-	void unaComandaEnviadaNoPuedeQuedarSinProductos() throws Exception {
-		Comanda c = crear(mesa("A"), new ItemSolicitado(cafe.getId(), 1, null));
-		avanzar(c, EstadoComanda.ENVIADA);
-		long linea = lineaDe(c, cafe);
-
-		assertThatThrownBy(() -> comandaService.quitarProducto(c.getId(), linea, mesero.getId()))
-				.isInstanceOf(ConflictoComandaException.class);
-		assertThat(itemsDe(c)).extracting(i -> i.get("eliminado")).containsExactly(false);
-	}
-
-	@Test
-	void unaComandaCerradaNoAdmiteQuitarProductos() throws Exception {
-		Comanda c = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 1, null),
-				new ItemSolicitado(croissant.getId(), 1, null));
-		avanzar(c, EstadoComanda.ENVIADA);
-		long linea = lineaDe(c, cafe);
-		avanzar(c, EstadoComanda.EN_PREPARACION);
-		avanzar(c, EstadoComanda.LISTA);
-		avanzar(c, EstadoComanda.CERRADA);
-
-		assertThatThrownBy(() -> comandaService.quitarProducto(c.getId(), linea, mesero.getId()))
-				.isInstanceOf(ConflictoComandaException.class);
-	}
-
-	@Test
-	void loEliminadoDeUnaComandaNoApareceEnOtra() throws Exception {
-		Comanda una = crear(mesa("A"),
-				new ItemSolicitado(cafe.getId(), 1, null),
-				new ItemSolicitado(croissant.getId(), 1, null));
-		Comanda otra = crear(mesa("B"), new ItemSolicitado(cafe.getId(), 1, null));
-		avanzar(una, EstadoComanda.ENVIADA);
-		avanzar(otra, EstadoComanda.ENVIADA);
-
-		comandaService.quitarProducto(una.getId(), lineaDe(una, cafe), mesero.getId());
-
-		assertThat(itemsDe(otra)).extracting(i -> i.get("eliminado")).containsExactly(false);
-		assertThat(itemsDe(una)).extracting(i -> i.get("eliminado")).containsExactly(false, true);
+		assertThat(items.get(0)).containsKey("id").containsEntry("eliminado", false);
+		assertThat(items.get(0).get("id")).isNotNull();
 	}
 
 	@Test

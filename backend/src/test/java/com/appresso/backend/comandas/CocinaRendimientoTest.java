@@ -65,13 +65,14 @@ import jakarta.persistence.PersistenceContext;
 
 /**
  * Prueba de rendimiento de 5.1.1 (SCRUM-113): <b>una comanda confirmada por el mesero aparece en cocina
- * en menos de 3 segundos en el 95 % de los casos</b>, y los productos agregados o eliminados y los
- * cambios de estado se señalan en el mismo plazo.
+ * en menos de 3 segundos en el 95 % de los casos</b>, y los productos agregados y los cambios de estado
+ * se señalan en el mismo plazo. Los productos eliminados se agregarán a esta prueba con la historia
+ * 4.2.2, que es la que permite quitarlos.
  *
  * <p>Simula un servicio con varios dispositivos de cocina conectados por WebSocket real ({@link
  * #DISPOSITIVOS}) y varios meseros trabajando a la vez ({@link #MESEROS} hilos) sobre {@link #COMANDAS}
  * comandas. Cada comanda hace el recorrido completo con commits reales: envío, producto agregado,
- * producto eliminado, en preparación, lista y cierre.</p>
+ * en preparación, lista y cierre.</p>
  *
  * <p>Cada operación produce una <b>muestra por dispositivo</b>, medida como lo vive la pantalla:
  * desde que se pide el cambio hasta que el evento llegó a ese dispositivo, más lo que tarda la consulta
@@ -173,7 +174,7 @@ class CocinaRendimientoTest {
 		}
 		transaccion.executeWithoutResult(estado -> {
 			if (!comandaIds.isEmpty()) {
-				for (String entidad : List.of("ItemEliminadoComanda", "HistorialComanda", "MovimientoInventario",
+				for (String entidad : List.of("HistorialComanda", "MovimientoInventario",
 						"DetalleComanda")) {
 					em.createQuery("delete from " + entidad + " x where x.comanda.id in :ids")
 							.setParameter("ids", comandaIds).executeUpdate();
@@ -220,16 +221,11 @@ class CocinaRendimientoTest {
 		informarYComprobar();
 	}
 
-	/** Producto agregado, producto eliminado, en preparación, lista y cierre de una comanda. */
+	/** Producto agregado, en preparación, lista y cierre de una comanda. */
 	private void recorrer(long id) throws Exception {
 		medir("agregado", id, clave(id, "COMANDA_MODIFICADA", "ENVIADA", "agregado"),
 				() -> comandaService.agregarProducto(id, new ItemSolicitado(croissant.getId(), 1, null), mesero.getId()),
 				c -> tiene(c, "Croissant", "agregadoDespuesDeEnvio"));
-
-		long linea = lineaDe(id, croissant.getId());
-		medir("eliminado", id, clave(id, "COMANDA_MODIFICADA", "ENVIADA", "eliminado"),
-				() -> comandaService.quitarProducto(id, linea, mesero.getId()),
-				c -> tiene(c, "Croissant", "eliminado"));
 
 		medir("en preparación", id, clave(id, "COMANDA_ESTADO_CAMBIADO", "EN_PREPARACION", ""),
 				() -> comandaService.cambiarEstado(id, EstadoComanda.EN_PREPARACION, cocinero.getId()),
@@ -303,13 +299,6 @@ class CocinaRendimientoTest {
 		return items.stream().anyMatch(i -> producto.equals(i.get("producto")) && Boolean.TRUE.equals(i.get(marca)));
 	}
 
-	private long lineaDe(long comandaId, long productoId) throws Exception {
-		List<Integer> ids = JsonPath.read(consultarCocina(), "$[?(@.id == " + comandaId
-				+ ")].items[?(@.productoId == " + productoId + " && @.eliminado == false)].id");
-		assertThat(ids).as("línea del producto %d en la comanda %d", productoId, comandaId).hasSize(1);
-		return ids.get(0);
-	}
-
 	/** Con todas enviadas: salen todas, por hora de envío, y cada una con su producto y observación. */
 	private void comprobarOrdenYProductos() throws Exception {
 		List<Map<String, Object>> lista = JsonPath.read(consultarCocina(), "$[*]");
@@ -355,7 +344,7 @@ class CocinaRendimientoTest {
 		});
 
 		assertThat(fallos).as("la lista de cocina refleja cada cambio").isEmpty();
-		assertThat(todas).as("muestras: 6 operaciones por comanda y dispositivo").hasSize(6 * COMANDAS * DISPOSITIVOS);
+		assertThat(todas).as("muestras: 5 operaciones por comanda y dispositivo").hasSize(5 * COMANDAS * DISPOSITIVOS);
 		assertThat(perdidas).as("eventos que nunca llegaron").isZero();
 		assertThat(porcentaje).as("porcentaje de cambios visibles en cocina en menos de 3 s").isGreaterThanOrEqualTo(
 				PORCENTAJE_MINIMO);
