@@ -47,7 +47,10 @@ data class NuevaComanda(
     val totalEsperado: BigDecimal? = null,
 )
 
-/** Una línea de la comanda tal como la guardó el backend: el precio queda fijo al crearla. */
+/**
+ * Una línea de la comanda tal como la guardó el backend: el precio queda fijo al crearla. [id] sirve
+ * para quitarla (4.2.2); [agregadoDespuesDeEnvio] marca lo que se pidió con la comanda ya en cocina.
+ */
 data class LineaComanda(
     val productoId: Long,
     val productoNombre: String,
@@ -55,6 +58,8 @@ data class LineaComanda(
     val precioUnitario: BigDecimal,
     val subtotal: BigDecimal,
     val observaciones: String?,
+    val id: Long? = null,
+    val agregadoDespuesDeEnvio: Boolean = false,
 )
 
 /** Una comanda con los importes que calculó el backend (subtotal − descuento = total). */
@@ -67,4 +72,17 @@ data class Comanda(
     val subtotal: BigDecimal,
     val descuento: BigDecimal,
     val total: BigDecimal,
-)
+) {
+    /** Se pueden agregar productos hasta que se paga o se cancela (RF-20). */
+    val sePuedeAgregar: Boolean get() = estado != EstadoComanda.CERRADA
+
+    /**
+     * Se puede quitar un producto mientras la cocina no ha empezado, y nunca el único: para eso se
+     * cancela la comanda (mismas reglas que el backend, 4.2.2).
+     */
+    val sePuedeQuitar: Boolean
+        get() = (estado == EstadoComanda.PENDIENTE || estado == EstadoComanda.ENVIADA) && lineas.size > 1
+
+    /** Una comanda abierta se puede cancelar en cualquier estado (RF-63). */
+    val sePuedeCancelar: Boolean get() = estado != EstadoComanda.CERRADA
+}

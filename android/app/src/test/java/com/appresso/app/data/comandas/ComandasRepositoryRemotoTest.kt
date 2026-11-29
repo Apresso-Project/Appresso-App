@@ -253,4 +253,76 @@ class ComandasRepositoryRemotoTest {
 
         assertEquals(ResultadoCatalogo.ErrorDelServidor, repositorio.consultarComanda(12))
     }
+
+    // ---------------------------------------------------------------- modificar y cancelar (4.2.2)
+
+    @Test
+    fun `agregar productos envia POST con solo los items nuevos y lee las lineas marcadas`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                comandaJson.replace("\"PENDIENTE\"", "\"ENVIADA\"")
+                    .replace("\"observaciones\":\"  \",\"agregadoDespuesDeEnvio\":false", "\"observaciones\":null,\"agregadoDespuesDeEnvio\":true"),
+            ),
+        )
+
+        val r = repositorio.agregarProductos(12, listOf(ItemPedido(9, 1, "  "))) as ResultadoCatalogo.Exito
+
+        val pedido = servidor.takeRequest()
+        assertEquals("POST", pedido.method)
+        assertEquals("/api/comandas/12/productos", pedido.path)
+        assertEquals("""{"items":[{"productoId":9,"cantidad":1}]}""", pedido.body.readUtf8())
+        assertEquals(1L, r.valor.lineas[0].id)
+        assertEquals(false, r.valor.lineas[0].agregadoDespuesDeEnvio)
+        assertEquals(true, r.valor.lineas[1].agregadoDespuesDeEnvio)
+    }
+
+    @Test
+    fun `agregar a una comanda cerrada es conflicto con el mensaje del servidor`() = runTest {
+        servidor.enqueue(json(409, """{"mensaje":"La comanda ya está cerrada y no se puede modificar"}"""))
+
+        val r = repositorio.agregarProductos(12, listOf(ItemPedido(7, 1))) as ResultadoCatalogo.Conflicto
+
+        assertEquals("La comanda ya está cerrada y no se puede modificar", r.mensaje)
+    }
+
+    @Test
+    fun `quitar una linea usa DELETE con el id de la linea`() = runTest {
+        servidor.enqueue(json(200, comandaJson))
+        servidor.enqueue(json(409, """{"mensaje":"La cocina ya empezó a preparar esta comanda: no se pueden quitar productos, solo agregar"}"""))
+        servidor.enqueue(json(404, """{"mensaje":"Línea 99 no encontrada"}"""))
+
+        assertTrue(repositorio.quitarLinea(12, 2) is ResultadoCatalogo.Exito)
+        val pedido = servidor.takeRequest()
+        assertEquals("DELETE", pedido.method)
+        assertEquals("/api/comandas/12/lineas/2", pedido.path)
+        assertTrue(repositorio.quitarLinea(12, 2) is ResultadoCatalogo.Conflicto)
+        assertEquals(ResultadoCatalogo.NoEncontrado, repositorio.quitarLinea(12, 99))
+    }
+
+    @Test
+    fun `cancelar envia POST con el motivo sin espacios y lee la comanda cerrada`() = runTest {
+        servidor.enqueue(json(200, comandaJson.replace("\"PENDIENTE\"", "\"CERRADA\"")))
+        servidor.enqueue(json(200, comandaJson.replace("\"PENDIENTE\"", "\"CERRADA\"")))
+
+        val r = repositorio.cancelar(12, "  El cliente se fue ") as ResultadoCatalogo.Exito
+        val pedido = servidor.takeRequest()
+        assertEquals("POST", pedido.method)
+        assertEquals("/api/comandas/12/cancelar", pedido.path)
+        assertEquals("""{"motivo":"El cliente se fue"}""", pedido.body.readUtf8())
+        assertEquals(EstadoComanda.CERRADA, r.valor.estado)
+
+        // Sin motivo (o solo espacios) no se envía el campo.
+        repositorio.cancelar(12, "   ")
+        assertEquals("{}", servidor.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun `cancelar una comanda ya cerrada es conflicto y otro rol es sin permiso`() = runTest {
+        servidor.enqueue(json(409, """{"mensaje":"La comanda ya está cerrada (pagada o cancelada)"}"""))
+        servidor.enqueue(json(403, """{"mensaje":"No tienes permiso para realizar esta acción."}"""))
+
+        assertTrue(repositorio.cancelar(12) is ResultadoCatalogo.Conflicto)
+        assertTrue(repositorio.cancelar(12) is ResultadoCatalogo.SinPermiso)
+    }
 }

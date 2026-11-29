@@ -140,6 +140,19 @@ public class ProductoService {
 				"Venta en comanda " + comanda.getId(), usuario, comanda);
 	}
 
+	/**
+	 * Devuelve al inventario lo que se había descontado por una comanda (4.2.2): al quitar un producto
+	 * de una comanda ya enviada o al cancelarla. Se registra como ENTRADA_MANUAL ligada a la comanda,
+	 * con la justificación de la anulación (el esquema no tiene un tipo propio de devolución). Repone
+	 * aunque el producto esté desactivado: las unidades existen de todos modos.
+	 */
+	@Transactional
+	public Producto reponerPorAnulacion(Long productoId, int cantidad, Comanda comanda, Usuario usuario,
+			String justificacion) {
+		Producto producto = bloquear(productoId);
+		return mover(producto, TipoMovimientoInventario.ENTRADA_MANUAL, cantidad, justificacion, usuario, comanda);
+	}
+
 	private Producto mover(Producto p, TipoMovimientoInventario tipo, int cantidad, String justificacion,
 			Usuario usuario, Comanda comanda) {
 		if (cantidad < 1) {

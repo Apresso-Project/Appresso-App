@@ -31,6 +31,21 @@ public class ComandaApiService {
 		return ComandaRespuesta.de(comandas.cambiarEstado(comandaId, nuevo, usuarioId));
 	}
 
+	@Transactional
+	public ComandaRespuesta agregarProductos(Long comandaId, AgregarProductosRequest solicitud, Long usuarioId) {
+		return ComandaRespuesta.de(comandas.agregarProductos(comandaId, solicitud.aItemsSolicitados(), usuarioId));
+	}
+
+	@Transactional
+	public ComandaRespuesta quitarLinea(Long comandaId, Long lineaId, Long usuarioId) {
+		return ComandaRespuesta.de(comandas.quitarLinea(comandaId, lineaId, usuarioId));
+	}
+
+	@Transactional
+	public ComandaRespuesta cancelar(Long comandaId, String motivo, Long usuarioId) {
+		return ComandaRespuesta.de(comandas.cancelar(comandaId, motivo, usuarioId));
+	}
+
 	@Transactional(readOnly = true)
 	public ComandaRespuesta obtener(Long id) {
 		return ComandaRespuesta.de(repositorio.findById(id)

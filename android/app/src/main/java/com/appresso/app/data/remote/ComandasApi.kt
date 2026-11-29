@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import kotlinx.serialization.Serializable
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -36,6 +37,22 @@ interface ComandasApi {
     /** Avanza la comanda un paso (p. ej. `ENVIADA` para mandarla a cocina). */
     @PATCH("api/comandas/{id}/estado")
     suspend fun cambiarEstado(@Path("id") id: Long, @Body solicitud: CambioEstadoDto): Response<ComandaDto>
+
+    /**
+     * Agrega productos a una comanda abierta (4.2.2). Las líneas que ya estaban no cambian; si la comanda
+     * ya se envió, las nuevas llegan con `agregadoDespuesDeEnvio` y se descuentan del stock. Cerrada o sin
+     * stock → 409; sin productos → 400.
+     */
+    @POST("api/comandas/{id}/productos")
+    suspend fun agregarProductos(@Path("id") id: Long, @Body solicitud: AgregarProductosDto): Response<ComandaDto>
+
+    /** Quita una línea mientras la cocina no ha empezado (`PENDIENTE` o `ENVIADA`); si no, o es la única, 409. */
+    @DELETE("api/comandas/{id}/lineas/{lineaId}")
+    suspend fun quitarLinea(@Path("id") id: Long, @Path("lineaId") lineaId: Long): Response<ComandaDto>
+
+    /** Cancela (RF-63): queda `CERRADA`, la mesa se libera y vuelve el stock. Ya cerrada → 409. */
+    @POST("api/comandas/{id}/cancelar")
+    suspend fun cancelar(@Path("id") id: Long, @Body solicitud: CancelarComandaDto): Response<ComandaDto>
 }
 
 @Serializable
@@ -69,6 +86,13 @@ data class ItemComandaDto(
 
 @Serializable
 data class CambioEstadoDto(val estado: String)
+
+@Serializable
+data class AgregarProductosDto(val items: List<ItemComandaDto>)
+
+/** `motivo` opcional (hasta 200 caracteres): queda en el historial de la comanda. */
+@Serializable
+data class CancelarComandaDto(val motivo: String? = null)
 
 /** Los importes usan [PrecioSerializer]: se leen exactos, sin pasar por Double. */
 @Serializable

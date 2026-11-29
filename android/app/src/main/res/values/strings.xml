@@ -428,4 +428,25 @@
     <string name="comanda_estado_pendiente">Pendiente de envío</string>
     <string name="comanda_estado_enviada">Enviada a cocina</string>
     <string name="comanda_estado_cerrada">Cerrada</string>
+    <!-- 4.2.2 Modificación y cancelación -->
+    <string name="comanda_agregar_productos">Agregar productos</string>
+    <string name="comanda_agregar_titulo">Agregar a #%1$d · %2$s</string>
+    <string name="comanda_agregar_confirmar">Agregar a la comanda</string>
+    <string name="comanda_agregar_nota">Se suma a la comanda #%1$d (total actual %2$s). Si ya está en cocina, lo nuevo le llega marcado.</string>
+    <string name="comanda_volver_detalle">Volver a la comanda</string>
+    <string name="comanda_agregado_despues">Agregado después</string>
+    <string name="comanda_quitar_linea">Quitar</string>
+    <string name="comanda_quitar_linea_descripcion">Quitar %1$s de la comanda</string>
+    <string name="comanda_no_quitar_en_preparacion">La cocina ya está preparando esta comanda: puedes agregar productos, pero no quitar.</string>
+    <string name="comanda_quitar_titulo">¿Quitar este producto?</string>
+    <string name="comanda_quitar_texto">Se quitará %1$d × %2$s y el total se recalculará.</string>
+    <string name="comanda_quitar_si">Quitar</string>
+    <string name="comanda_cancelar">Cancelar comanda</string>
+    <string name="comanda_cancelar_titulo">¿Cancelar la comanda?</string>
+    <string name="comanda_cancelar_texto">Saldrá de cocina, la mesa quedará libre y los productos volverán al inventario. No se puede deshacer.</string>
+    <string name="comanda_cancelar_motivo">Motivo</string>
+    <string name="comanda_cancelar_motivo_ayuda">Opcional, máximo %1$d caracteres</string>
+    <string name="comanda_cancelar_si">Cancelar comanda</string>
+    <string name="comanda_confirmar_no">Volver</string>
+    <string name="comanda_procesando">Actualizando la comanda</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -23,7 +24,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,12 +45,14 @@ import com.appresso.app.R
 import com.appresso.app.data.comandas.CalculadoraComanda
 import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.comandas.EstadoComanda
+import com.appresso.app.data.comandas.LineaComanda
 import com.appresso.app.data.menu.MenuProducto
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.menu.formatoPesos
 import com.appresso.app.ui.theme.Caramel
 import com.appresso.app.ui.theme.Cream
+import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 import com.appresso.app.ui.theme.Muted
@@ -53,7 +61,10 @@ import com.appresso.app.ui.theme.Warning
 import com.appresso.app.ui.theme.White
 import java.math.BigDecimal
 
-/** Armado, resumen previo y detalle guardado con los importes del servidor. */
+/**
+ * Armado, resumen previo y detalle guardado con los importes del servidor. Desde el detalle se
+ * agregan productos, se quitan (si la cocina no empezó) y se cancela la comanda (4.2.2).
+ */
 @Composable
 fun ComandaScreen(
     estado: ComandaUiState,
@@ -68,21 +79,34 @@ fun ComandaScreen(
     onReintentarDetalle: () -> Unit,
     onVolverAMesas: () -> Unit,
     modifier: Modifier = Modifier,
+    onEmpezarAAgregar: () -> Unit = {},
+    onDescartarAgregado: () -> Unit = {},
+    onPedirQuitarLinea: (LineaComanda) -> Unit = {},
+    onPedirCancelar: () -> Unit = {},
+    onConfirmar: (String?) -> Unit = {},
+    onDescartarConfirmacion: () -> Unit = {},
 ) {
-    val titulo = when (estado.paso) {
-        PasoComanda.ARMAR -> stringResource(R.string.comanda_titulo, estado.mesaNombre)
-        PasoComanda.RESUMEN -> stringResource(R.string.comanda_resumen_titulo, estado.mesaNombre)
-        PasoComanda.DETALLE -> stringResource(R.string.comanda_titulo, estado.mesaNombre)
+    val agregando = estado.agregandoAGuardada && estado.guardada != null
+    val titulo = when {
+        agregando && estado.paso == PasoComanda.ARMAR ->
+            stringResource(R.string.comanda_agregar_titulo, estado.guardada!!.id, estado.mesaNombre)
+        estado.paso == PasoComanda.RESUMEN -> stringResource(R.string.comanda_resumen_titulo, estado.mesaNombre)
+        else -> stringResource(R.string.comanda_titulo, estado.mesaNombre)
     }
+    // Mientras se agregan productos, "volver" regresa al detalle de la comanda, no a las mesas.
+    val volver = if (agregando) onDescartarAgregado else onVolverAMesas
     PantallaProvisional(titulo = titulo, modifier = modifier) {
         when (estado.paso) {
             PasoComanda.ARMAR -> Armar(
-                estado, onFiltrar, onAgregar, onQuitar, onObservaciones, onVerResumen, onReintentarMenu, onVolverAMesas,
+                estado, onFiltrar, onAgregar, onQuitar, onObservaciones, onVerResumen, onReintentarMenu, volver,
             )
-            PasoComanda.RESUMEN -> Resumen(estado, onSeguirEditando, onGuardar, onReintentarMenu, onVolverAMesas)
-            PasoComanda.DETALLE -> Detalle(estado, onReintentarDetalle, onVolverAMesas)
+            PasoComanda.RESUMEN -> Resumen(estado, onSeguirEditando, onGuardar, onReintentarMenu, volver)
+            PasoComanda.DETALLE -> Detalle(
+                estado, onReintentarDetalle, onVolverAMesas, onEmpezarAAgregar, onPedirQuitarLinea, onPedirCancelar,
+            )
         }
     }
+    estado.confirmacion?.let { DialogoConfirmacion(it, estado.procesando, onConfirmar, onDescartarConfirmacion) }
 }
 
 // ------------------------------------------------------------------------------------ armar
@@ -98,7 +122,10 @@ private fun ColumnScope.Armar(
     onReintentarMenu: () -> Unit,
     onVolverAMesas: () -> Unit,
 ) {
-    BotonSecundario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas)
+    BotonSecundario(
+        stringResource(if (estado.agregandoAGuardada) R.string.comanda_volver_detalle else R.string.comanda_volver_mesas),
+        onVolverAMesas,
+    )
 
     if (estado.categorias.size > 1) {
         Row(
@@ -355,6 +382,15 @@ private fun ColumnScope.Resumen(
             }
         }
         item { Importes(estado.importes.subtotal, estado.importes.descuento, estado.importes.total) }
+        estado.guardada?.takeIf { estado.agregandoAGuardada }?.let { comanda ->
+            item {
+                Text(
+                    stringResource(R.string.comanda_agregar_nota, comanda.id, formatoPesos(comanda.total)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Cream,
+                )
+            }
+        }
     }
 
     estado.error?.let { MensajeConBorde(textoDe(it)) }
@@ -365,7 +401,13 @@ private fun ColumnScope.Resumen(
         BotonSecundario(stringResource(R.string.cat_reintentar), onReintentarMenu)
     }
     BotonPrimario(
-        stringResource(if (estado.guardando) R.string.comanda_guardando else R.string.comanda_guardar),
+        stringResource(
+            when {
+                estado.guardando -> R.string.comanda_guardando
+                estado.agregandoAGuardada -> R.string.comanda_agregar_confirmar
+                else -> R.string.comanda_guardar
+            },
+        ),
         onClick = onGuardar,
         habilitado = estado.puedeGuardar,
         modifier = Modifier.fillMaxWidth(),
@@ -378,7 +420,7 @@ private fun ColumnScope.Resumen(
     )
     if (estado.error != null) {
         BotonSecundario(
-            stringResource(R.string.comanda_volver_mesas),
+            stringResource(if (estado.agregandoAGuardada) R.string.comanda_volver_detalle else R.string.comanda_volver_mesas),
             onVolverAMesas,
             habilitado = !estado.guardando,
         )
@@ -388,10 +430,41 @@ private fun ColumnScope.Resumen(
 // ------------------------------------------------------------------------------------ detalle
 
 @Composable
-private fun ColumnScope.Detalle(estado: ComandaUiState, onReintentar: () -> Unit, onVolverAMesas: () -> Unit) {
+private fun ColumnScope.Detalle(
+    estado: ComandaUiState,
+    onReintentar: () -> Unit,
+    onVolverAMesas: () -> Unit,
+    onEmpezarAAgregar: () -> Unit,
+    onPedirQuitarLinea: (LineaComanda) -> Unit,
+    onPedirCancelar: () -> Unit,
+) {
     val guardada = estado.guardada
     if (guardada != null) {
-        DetalleGuardado(guardada)
+        DetalleGuardado(guardada, onQuitar = onPedirQuitarLinea.takeIf { estado.puedeQuitarLineas })
+        estado.error?.let { MensajeConBorde(textoDe(it)) }
+        if (estado.procesando) Cargando(stringResource(R.string.comanda_procesando))
+        if (guardada.sePuedeAgregar) {
+            BotonPrimario(
+                stringResource(R.string.comanda_agregar_productos),
+                onEmpezarAAgregar,
+                Modifier.fillMaxWidth(),
+                habilitado = estado.puedeAgregarAGuardada,
+            )
+        }
+        if (guardada.sePuedeCancelar) {
+            TextButton(
+                onClick = onPedirCancelar,
+                enabled = estado.puedeCancelar,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    stringResource(R.string.comanda_cancelar),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (estado.puedeCancelar) Error else Error.copy(alpha = 0.4f),
+                )
+            }
+        }
+        BotonSecundario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas, Modifier.fillMaxWidth())
     } else {
         Centrado {
             if (estado.cargandoDetalle) Cargando(stringResource(R.string.comanda_cargando_detalle))
@@ -400,12 +473,13 @@ private fun ColumnScope.Detalle(estado: ComandaUiState, onReintentar: () -> Unit
                 BotonSecundario(stringResource(R.string.cat_reintentar), onReintentar)
             }
         }
+        BotonPrimario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas, Modifier.fillMaxWidth())
     }
-    BotonPrimario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas, Modifier.fillMaxWidth())
 }
 
+/** [onQuitar] null: no se muestra "Quitar" (la cocina ya empezó o queda un solo producto). */
 @Composable
-private fun ColumnScope.DetalleGuardado(comanda: Comanda) {
+private fun ColumnScope.DetalleGuardado(comanda: Comanda, onQuitar: ((LineaComanda) -> Unit)? = null) {
     val estado = stringResource(
         when (comanda.estado) {
             EstadoComanda.PENDIENTE -> R.string.comanda_estado_pendiente
@@ -429,12 +503,79 @@ private fun ColumnScope.DetalleGuardado(comanda: Comanda) {
                         detalle = stringResource(R.string.comanda_linea_cantidad, linea.cantidad, formatoPesos(linea.precioUnitario)),
                         subtotal = formatoPesos(linea.subtotal),
                         observaciones = linea.observaciones,
+                        marca = stringResource(R.string.comanda_agregado_despues).takeIf { linea.agregadoDespuesDeEnvio },
+                        onQuitar = if (onQuitar != null && linea.id != null) ({ onQuitar(linea) }) else null,
+                        descripcionQuitar = stringResource(R.string.comanda_quitar_linea_descripcion, linea.productoNombre),
                     )
                 }
             }
         }
         item { Importes(comanda.subtotal, comanda.descuento, comanda.total) }
+        if (comanda.estado == EstadoComanda.EN_PREPARACION || comanda.estado == EstadoComanda.LISTA) {
+            item {
+                Text(
+                    stringResource(R.string.comanda_no_quitar_en_preparacion),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Cream,
+                )
+            }
+        }
     }
+}
+
+/** Confirma antes de quitar un producto o cancelar la comanda; al cancelar se puede dar un motivo. */
+@Composable
+private fun DialogoConfirmacion(
+    confirmacion: Confirmacion,
+    procesando: Boolean,
+    onConfirmar: (String?) -> Unit,
+    onDescartar: () -> Unit,
+) {
+    var motivo by rememberSaveable { mutableStateOf("") }
+    val cancelar = confirmacion is Confirmacion.Cancelar
+    AlertDialog(
+        onDismissRequest = onDescartar,
+        title = {
+            Text(stringResource(if (cancelar) R.string.comanda_cancelar_titulo else R.string.comanda_quitar_titulo))
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (confirmacion) {
+                    is Confirmacion.QuitarLinea -> Text(
+                        stringResource(
+                            R.string.comanda_quitar_texto,
+                            confirmacion.linea.cantidad,
+                            confirmacion.linea.productoNombre,
+                        ),
+                    )
+                    Confirmacion.Cancelar -> {
+                        Text(stringResource(R.string.comanda_cancelar_texto))
+                        CampoTexto(
+                            etiqueta = stringResource(R.string.comanda_cancelar_motivo),
+                            placeholder = stringResource(R.string.comanda_cancelar_motivo_ayuda, MAX_MOTIVO_CANCELACION),
+                            valor = motivo,
+                            onValorChange = { motivo = it.take(MAX_MOTIVO_CANCELACION) },
+                            teclado = KeyboardOptions.Default,
+                            soloLectura = procesando,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(motivo.takeIf { cancelar }) }, enabled = !procesando) {
+                Text(
+                    stringResource(if (cancelar) R.string.comanda_cancelar_si else R.string.comanda_quitar_si),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDescartar, enabled = !procesando) {
+                Text(stringResource(R.string.comanda_confirmar_no), color = Espresso)
+            }
+        },
+    )
 }
 
 // ------------------------------------------------------------------------------------ piezas
@@ -455,7 +596,15 @@ private fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun FilaLinea(nombre: String, detalle: String, subtotal: String, observaciones: String?) {
+private fun FilaLinea(
+    nombre: String,
+    detalle: String,
+    subtotal: String,
+    observaciones: String?,
+    marca: String? = null,
+    onQuitar: (() -> Unit)? = null,
+    descripcionQuitar: String? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -465,8 +614,19 @@ private fun FilaLinea(nombre: String, detalle: String, subtotal: String, observa
             Text(nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
             Text(detalle, style = MaterialTheme.typography.bodyMedium, color = Muted)
             observaciones?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink) }
+            marca?.let { ChipEstado(it, Caramel, Modifier.padding(top = 4.dp)) }
         }
-        Text(subtotal, style = MaterialTheme.typography.titleMedium, color = Espresso)
+        Column(horizontalAlignment = Alignment.End) {
+            Text(subtotal, style = MaterialTheme.typography.titleMedium, color = Espresso)
+            if (onQuitar != null) {
+                TextButton(
+                    onClick = onQuitar,
+                    modifier = Modifier.semantics { descripcionQuitar?.let { contentDescription = it } },
+                ) {
+                    Text(stringResource(R.string.comanda_quitar_linea), color = Error)
+                }
+            }
+        }
     }
 }
 

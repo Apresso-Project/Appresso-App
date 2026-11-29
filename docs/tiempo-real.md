@@ -15,7 +15,7 @@ Después de conectar, el cliente se **suscribe** a los tópicos que necesite:
 
 | Tópico | Eventos | Roles autorizados |
 |---|---|---|
-| `/topic/comandas` | `COMANDA_CREADA`, `COMANDA_MODIFICADA`, `COMANDA_ESTADO_CAMBIADO` | administrador, mesero, cajero y cocinero |
+| `/topic/comandas` | `COMANDA_CREADA`, `COMANDA_MODIFICADA`, `COMANDA_ESTADO_CAMBIADO`, `COMANDA_CANCELADA` | administrador, mesero, cajero y cocinero |
 | `/topic/catalogo` | `PRODUCTO_CREADO`, `PRODUCTO_ACTUALIZADO`, `EXISTENCIAS_ACTUALIZADAS`, `CATEGORIA_CREADA`, `CATEGORIA_ACTUALIZADA` | administrador, mesero y cliente |
 
 Los clientes solo **reciben**; no envían mensajes por el WebSocket. Los cambios se hacen por la API REST y el servidor los difunde.
@@ -51,7 +51,7 @@ Todos los mensajes llevan el mismo sobre (`EventoTiempoReal`), en JSON:
 | `fecha` | Momento en que el servidor lo envió (ISO-8601, UTC). |
 | `datos` | `ComandaEventoDatos` (tópico de comandas) o `ProductoEventoDatos` (catálogo). |
 
-`estadoAnterior` solo viene en `COMANDA_ESTADO_CAMBIADO`; `itemsAgregados` solo en `COMANDA_MODIFICADA` (es lo que cocina resalta, RF-21). El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
+`estadoAnterior` solo viene en `COMANDA_ESTADO_CAMBIADO` y `COMANDA_CANCELADA` (en qué estado estaba al cancelarse); `itemsAgregados` solo en `COMANDA_MODIFICADA` (es lo que cocina resalta, RF-21). Un `COMANDA_MODIFICADA` con `itemsAgregados` vacío significa que se **quitó** un producto (4.2.2): el total ya viene recalculado. El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
 
 Datos de un producto (`ProductoEventoDatos`): `productoId`, `categoriaId`, `nombre`, `precio`, `stockActual`, `umbralMinimo`, `activo`.
 
@@ -126,7 +126,8 @@ Dónde publicar:
 |---|---|
 | se abre una comanda | `COMANDA_CREADA` |
 | el mesero la envía, cocina la prepara o la termina, o caja la cierra | `COMANDA_ESTADO_CAMBIADO` |
-| se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` |
+| se agregan o se quitan productos (4.2.2) | `COMANDA_MODIFICADA` |
+| se cancela una comanda (4.2.2, RF-63): queda `CERRADA`, cocina debe quitarla de su lista | `COMANDA_CANCELADA` |
 | se crea un producto | `PRODUCTO_CREADO` |
 | cambia nombre, descripción, precio, categoría, imagen, umbral mínimo o activo (3.1.1) | `PRODUCTO_ACTUALIZADO` |
 | se crea una categoría (3.1.1) | `CATEGORIA_CREADA` |
@@ -141,7 +142,9 @@ Los endpoints del catálogo llegan con 3.1.1 (ver `api-catalogo.md`); los de inv
 |---|---|---|
 | `ComandaService` | `crear` (ocupa la mesa; una sola comanda abierta por mesa, RF-15) | `COMANDA_CREADA` |
 | `ComandaService` | `cambiarEstado` (solo al estado siguiente y solo el rol autorizado; guarda historial) | `COMANDA_ESTADO_CAMBIADO` |
-| `ComandaService` | `agregarProducto` (RF-20: permitido hasta que se pague; marca `agregadoDespuesDeEnvio`; recalcula total) | `COMANDA_MODIFICADA` |
+| `ComandaService` | `agregarProductos` (RF-20: permitido hasta que se pague; marca `agregadoDespuesDeEnvio`; recalcula total) | `COMANDA_MODIFICADA` |
+| `ComandaService` | `quitarLinea` (4.2.2: solo en `PENDIENTE` o `ENVIADA`; repone el stock si ya se envió) | `COMANDA_MODIFICADA` |
+| `ComandaService` | `cancelar` (4.2.2: deja `CERRADA`, libera la mesa y repone el stock) | `COMANDA_CANCELADA` |
 | `ProductoService` | `crear` | `PRODUCTO_CREADO` |
 | `ProductoService` | `actualizar` | `PRODUCTO_ACTUALIZADO` |
 | `ProductoService` | `ajustarExistencias` (RF-07: exige justificación; no deja el stock en negativo) y `descontarPorVenta` | `EXISTENCIAS_ACTUALIZADAS` |

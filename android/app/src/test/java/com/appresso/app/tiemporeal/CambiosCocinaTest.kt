@@ -18,17 +18,18 @@ class CambiosCocinaTest {
         EventoTiempoReal("id-$tipo", 1, tipo, fecha, JsonObject())
 
     @Test
-    fun `solo pasan los cambios de estado y los productos agregados`() = runBlocking {
+    fun `solo pasan los cambios de estado, las modificaciones y las cancelaciones`() = runBlocking {
         val eventos = flowOf(
             evento("COMANDA_CREADA"),
             evento("COMANDA_ESTADO_CAMBIADO"),
             evento("PRODUCTO_ACTUALIZADO"),
             evento("COMANDA_MODIFICADA"),
             evento("EXISTENCIAS_ACTUALIZADAS"),
+            evento("COMANDA_CANCELADA"),
         )
 
         assertEquals(
-            listOf("COMANDA_ESTADO_CAMBIADO", "COMANDA_MODIFICADA"),
+            listOf("COMANDA_ESTADO_CAMBIADO", "COMANDA_MODIFICADA", "COMANDA_CANCELADA"),
             eventos.cambiosDeCocina(reloj).toList().map { it.tipo },
         )
     }

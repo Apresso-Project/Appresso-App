@@ -19,7 +19,7 @@ PENDIENTE → ENVIADA → EN_PREPARACION → LISTA → CERRADA
 
 El **administrador** puede ejecutar cualquier transición. La regla vive en `PoliticaTransiciones` (única fuente) y cada cambio queda en `historial_comanda` y se publica por tiempo real (`COMANDA_ESTADO_CAMBIADO`, ver `tiempo-real.md`).
 
-El pedido se entrega al cliente cuando está listo. En la operación final, el módulo de pagos (6.x) confirma el cobro y cierra la comanda. 4.1.1 implementa las reglas del ciclo de vida y deja la integración del pago al módulo correspondiente. La cancelación (RF-63) corresponde a 4.2.2.
+El pedido se entrega al cliente cuando está listo. En la operación final, el módulo de pagos (6.x) confirma el cobro y cierra la comanda. 4.1.1 implementa las reglas del ciclo de vida y deja la integración del pago al módulo correspondiente. La modificación y la cancelación (RF-20, RF-63) se describen en [Modificar y cancelar](#modificar-y-cancelar-una-comanda-422).
 
 ### `PATCH /comandas/{id}/estado`
 
@@ -73,6 +73,46 @@ Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta
 | **409** | La mesa ya tiene una comanda abierta (RF-15), producto desactivado o con stock insuficiente (RF-16), o el total vigente difiere del revisado |
 | **401 / 403** | Sin sesión / rol sin permiso (cajero, cocinero, cliente) |
 
+## Modificar y cancelar una comanda (4.2.2)
+
+Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones responden `200` con la `ComandaRespuesta` actualizada (importes ya recalculados), dejan constancia en `historial_comanda` y avisan por tiempo real.
+
+| Estado de la comanda | Agregar productos | Quitar un producto | Cancelar |
+|---|:-:|:-:|:-:|
+| `PENDIENTE` | ✅ | ✅ | ✅ (no hay stock que devolver) |
+| `ENVIADA` (cocina aún no empieza) | ✅ marcados para cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `EN_PREPARACION`, `LISTA` | ✅ marcados para cocina | ❌ 409: los ítems en preparación no se alteran | ✅ devuelve el stock |
+| `CERRADA` (pagada o cancelada) | ❌ 409 | ❌ 409 | ❌ 409 |
+
+### `POST /comandas/{id}/productos` — agregar
+
+Cuerpo: `{"items": [{"productoId": 7, "cantidad": 1, "observaciones": "tibio"}]}`. Todo o nada: si un producto no se puede agregar, no se agrega ninguno.
+
+- Las líneas que ya estaban **no cambian**.
+- Si la comanda ya se envió, cada línea nueva llega con `agregadoDespuesDeEnvio: true` (cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
+- Publica `COMANDA_MODIFICADA` con los productos agregados.
+- Errores: `items` vacío, cantidad < 1 u observaciones > 100 → **400**; comanda cerrada, producto desactivado o sin stock → **409**; comanda inexistente → **404**.
+
+### `DELETE /comandas/{id}/lineas/{lineaId}` — quitar un producto
+
+`lineaId` es el `id` de la línea en `ComandaRespuesta.lineas`.
+
+- Solo mientras la cocina no ha empezado (`PENDIENTE` o `ENVIADA`). Si la comanda ya se envió, las unidades **vuelven al inventario**.
+- No se puede quitar la **única** línea: para anularla completa se cancela (**409**).
+- Publica `COMANDA_MODIFICADA` con `itemsAgregados` vacío.
+- Errores: comanda en preparación, lista o cerrada → **409**; comanda o línea inexistente (o de otra comanda) → **404**.
+
+### `POST /comandas/{id}/cancelar` — cancelar (RF-63)
+
+Cuerpo opcional: `{"motivo": "El cliente se fue"}` (hasta 200 caracteres; queda en el historial).
+
+- La comanda queda **`CERRADA`** y la mesa vuelve a **`DISPONIBLE`**.
+- Si ya se había enviado, **todo lo descontado vuelve al inventario** (movimientos `ENTRADA_MANUAL` ligados a la comanda, con la justificación "Cancelación de la comanda N").
+- Publica `COMANDA_CANCELADA` con `estadoAnterior`: la comanda **desaparece de cocina** en todos los dispositivos.
+- Errores: ya cerrada (pagada o cancelada) → **409**; motivo de más de 200 caracteres → **400**; inexistente → **404**.
+
+La cancelación se distingue de un pago por el historial (`descripcion` "Comanda cancelada…") y por el evento. No se agregó un estado nuevo para no cambiar el esquema de la base (las restricciones de `comandas.estado` y `historial_comanda` solo admiten los cinco estados).
+
 ## Mesas (RF-64)
 
 | Método y ruta | Quién | Descripción | Respuesta |
@@ -97,3 +137,4 @@ Todas corren con `cd backend && ./gradlew test` (H2, mismas migraciones de Flywa
 | `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, descuentos válidos y rechazados sin crear nada, mesa ocupada, stock), ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía, y el **contrato** (campos exactos del JSON y formato de error) |
 | `ComandasConcurrenciaTest` | Dos solicitudes simultáneas dejan una sola comanda activa por mesa y una sola mesa por nombre normalizado. |
 | `ServiciosTiempoRealTest` (existente) | Cada operación publica su evento de tiempo real |
+| `ModificacionCancelacionTest` (4.2.2, SCRUM-121) | Agregar a cada estado (líneas existentes intactas, stock y total), quitar líneas (stock repuesto, estados permitidos, única línea, línea ajena), cancelar (stock repuesto, mesa libre, sale de cocina, historial, ya cerrada), eventos publicados, permisos por rol y contrato JSON |

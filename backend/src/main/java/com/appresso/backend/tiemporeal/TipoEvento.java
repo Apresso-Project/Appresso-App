@@ -7,10 +7,18 @@ public enum TipoEvento {
 
 	/** Se abrió una comanda (estado PENDIENTE: todavía no se envía a cocina). */
 	COMANDA_CREADA(Destinos.COMANDAS),
-	/** Se agregaron productos a una comanda ya enviada (RF-20, RF-21). */
+	/**
+	 * Cambiaron los productos de una comanda (RF-20, RF-21, 4.2.2): {@code itemsAgregados} trae lo que se
+	 * añadió; si viene vacío, se quitó un producto. En ambos casos el total ya viene recalculado.
+	 */
 	COMANDA_MODIFICADA(Destinos.COMANDAS),
 	/** La comanda cambió de estado: enviada a cocina, en preparación, lista o cerrada (RF-18, RF-25, RF-28). */
 	COMANDA_ESTADO_CAMBIADO(Destinos.COMANDAS),
+	/**
+	 * La comanda se canceló (4.2.2, RF-63): queda CERRADA, la mesa se libera y el stock se devuelve.
+	 * {@code estadoAnterior} dice en qué estado estaba. Cocina debe quitarla de su lista.
+	 */
+	COMANDA_CANCELADA(Destinos.COMANDAS),
 
 	/** Se creó una categoría del catálogo (3.1.1). */
 	CATEGORIA_CREADA(Destinos.CATALOGO),

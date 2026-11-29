@@ -2,7 +2,9 @@ package com.appresso.app.data.comandas
 
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.catalogo.ejecutarConsulta
+import com.appresso.app.data.remote.AgregarProductosDto
 import com.appresso.app.data.remote.CambioEstadoDto
+import com.appresso.app.data.remote.CancelarComandaDto
 import com.appresso.app.data.remote.ComandaDto
 import com.appresso.app.data.remote.ComandasApi
 import com.appresso.app.data.remote.CrearComandaDto
@@ -32,6 +34,17 @@ class ComandasRepositoryRemoto(private val api: ComandasApi) : ComandasRepositor
 
     override suspend fun cambiarEstado(id: Long, estado: EstadoComanda): ResultadoCatalogo<Comanda> =
         ejecutarConsulta({ api.cambiarEstado(id, CambioEstadoDto(estado.name)) }) { it.aComanda() }
+
+    override suspend fun agregarProductos(id: Long, items: List<ItemPedido>): ResultadoCatalogo<Comanda> =
+        ejecutarConsulta({ api.agregarProductos(id, AgregarProductosDto(items.map { it.aDto() })) }) { it.aComanda() }
+
+    override suspend fun quitarLinea(id: Long, lineaId: Long): ResultadoCatalogo<Comanda> =
+        ejecutarConsulta({ api.quitarLinea(id, lineaId) }) { it.aComanda() }
+
+    override suspend fun cancelar(id: Long, motivo: String?): ResultadoCatalogo<Comanda> =
+        ejecutarConsulta({ api.cancelar(id, CancelarComandaDto(motivo?.trim()?.takeIf(String::isNotEmpty))) }) {
+            it.aComanda()
+        }
 }
 
 /** Un estado desconocido se muestra como ocupada: así nadie intenta abrir una comanda en ella. */
@@ -44,11 +57,14 @@ private fun MesaDto.aMesa() = Mesa(
 
 private fun NuevaComanda.aDto() = CrearComandaDto(
     mesaId = mesaId,
-    items = items.map { ItemComandaDto(it.productoId, it.cantidad, it.observaciones?.trim()?.takeIf(String::isNotEmpty)) },
+    items = items.map { it.aDto() },
     clienteId = clienteId,
     recompensaId = recompensaId,
     totalEsperado = totalEsperado,
 )
+
+private fun ItemPedido.aDto() =
+    ItemComandaDto(productoId, cantidad, observaciones?.trim()?.takeIf(String::isNotEmpty))
 
 /**
  * Un estado que la app no conoce no debería llegar (el backend solo tiene estos cinco); si llega, es
@@ -73,4 +89,6 @@ private fun LineaComandaDto.aLinea() = LineaComanda(
     precioUnitario = precioUnitario,
     subtotal = subtotal,
     observaciones = observaciones?.trim()?.takeIf { it.isNotEmpty() },
+    id = id,
+    agregadoDespuesDeEnvio = agregadoDespuesDeEnvio,
 )

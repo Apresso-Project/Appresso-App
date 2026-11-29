@@ -1,6 +1,7 @@
 package com.appresso.app.ui.comandas
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +14,14 @@ fun ComandaRoute(
     modifier: Modifier = Modifier,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+
+    // Cancelada la comanda (4.2.2), la mesa quedó libre: se vuelve al mapa de mesas.
+    LaunchedEffect(estado.cancelada) {
+        if (estado.cancelada) {
+            viewModel.cancelacionAtendida()
+            onVolverAMesas()
+        }
+    }
 
     ComandaScreen(
         estado = estado,
@@ -27,5 +36,11 @@ fun ComandaRoute(
         onReintentarDetalle = viewModel::cargarDetalle,
         onVolverAMesas = onVolverAMesas,
         modifier = modifier,
+        onEmpezarAAgregar = viewModel::empezarAAgregar,
+        onDescartarAgregado = viewModel::descartarAgregado,
+        onPedirQuitarLinea = viewModel::pedirQuitar,
+        onPedirCancelar = viewModel::pedirCancelar,
+        onConfirmar = viewModel::confirmar,
+        onDescartarConfirmacion = viewModel::descartarConfirmacion,
     )
 }

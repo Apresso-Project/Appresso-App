@@ -57,7 +57,9 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | Otros | `/api/mesas/**` | | | | | | — |
 | PATCH | `/api/comandas/*/estado` ([qué estado pone cada rol](api-comandas.md#ciclo-de-vida)) | ✅ | ✅ | ✅ | ✅ | | RF-25, RF-COMANDA-ESTADO |
 | POST | `/api/comandas` | ✅ | | ✅ | | | RF-15 |
-| POST | `/api/comandas/*/productos` | ✅ | | ✅ | | | RF-16, RF-20 |
+| POST | `/api/comandas/*/productos` (agregar productos) | ✅ | | ✅ | | | RF-16, RF-20 |
+| DELETE | `/api/comandas/*/lineas/*` (quitar un producto) | ✅ | | ✅ | | | RF-20, 4.2.2 |
+| POST | `/api/comandas/*/cancelar` | ✅ | | ✅ | | | RF-63 |
 | POST | `/api/comandas/*/confirmar` | ✅ | | ✅ | | | RF-18 |
 | PUT | `/api/comandas/*/cliente` | ✅ | | ✅ | | | RF-22 |
 | POST | `/api/comandas/*/recompensa` | ✅ | | ✅ | | | RF-58 |

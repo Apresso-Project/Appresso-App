@@ -71,6 +71,7 @@ public final class PoliticaPermisos {
 	private static final HttpMethod POST = HttpMethod.POST;
 	private static final HttpMethod PUT = HttpMethod.PUT;
 	private static final HttpMethod PATCH = HttpMethod.PATCH;
+	private static final HttpMethod DELETE = HttpMethod.DELETE;
 	private static final HttpMethod CUALQUIERA = null;
 
 	public static final List<Regla> REGLAS = List.of(
@@ -100,6 +101,9 @@ public final class PoliticaPermisos {
 					solo(ADMINISTRADOR, CAJERO, MESERO, COCINERO), "RF-25, RF-COMANDA-ESTADO"),
 			regla(POST, "/api/comandas", "/api/comandas", solo(ADMINISTRADOR, MESERO), "RF-15"),
 			regla(POST, "/api/comandas/*/productos", "/api/comandas/1/productos", solo(ADMINISTRADOR, MESERO), "RF-16, RF-20"),
+			regla(DELETE, "/api/comandas/*/lineas/*", "/api/comandas/1/lineas/1", solo(ADMINISTRADOR, MESERO),
+					"RF-20, 4.2.2"),
+			regla(POST, "/api/comandas/*/cancelar", "/api/comandas/1/cancelar", solo(ADMINISTRADOR, MESERO), "RF-63"),
 			regla(POST, "/api/comandas/*/confirmar", "/api/comandas/1/confirmar", solo(ADMINISTRADOR, MESERO), "RF-18"),
 			regla(PUT, "/api/comandas/*/cliente", "/api/comandas/1/cliente", solo(ADMINISTRADOR, MESERO), "RF-22"),
 			regla(POST, "/api/comandas/*/recompensa", "/api/comandas/1/recompensa", solo(ADMINISTRADOR, MESERO), "RF-58"),
