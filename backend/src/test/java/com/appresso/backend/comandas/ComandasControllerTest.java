@@ -7,11 +7,14 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -30,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 import com.appresso.backend.auth.JwtService;
+import com.appresso.backend.fidelizacion.CanjeRecompensa;
 import com.appresso.backend.fidelizacion.Cliente;
 import com.appresso.backend.fidelizacion.ClienteRepository;
 import com.appresso.backend.fidelizacion.Recompensa;
@@ -45,9 +49,12 @@ import com.appresso.backend.usuarios.Usuario;
 import com.appresso.backend.usuarios.UsuarioRepository;
 import com.jayway.jsonpath.JsonPath;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 /**
- * SCRUM-96: mesas, creación de comandas con cálculos, ciclo de vida completo y contrato JSON de punta a
- * punta (HU 4.1.1), con la cadena de seguridad real. Cada prueba corre en una transacción que se
+ * SCRUM-96 y SCRUM-128: mesas, creación, ciclo de vida, consulta y vinculación de clientes,
+ * con la cadena de seguridad real. Cada prueba corre en una transacción que se
  * deshace; el publicador de tiempo real es un doble (lo que viaja por WebSocket lo prueba TiempoRealTest).
  */
 @SpringBootTest
@@ -70,6 +77,8 @@ class ComandasControllerTest {
 	@Autowired RecompensaRepository recompensas;
 	@Autowired PasswordEncoder codificador;
 	@Autowired JwtService jwt;
+	@Autowired Clock reloj;
+	@PersistenceContext EntityManager em;
 
 	MockMvc mvc;
 	Usuario admin;
@@ -163,6 +172,158 @@ class ComandasControllerTest {
 
 	private ResultActions enviar(MockHttpServletRequestBuilder peticion) throws Exception {
 		return mvc.perform(peticion);
+	}
+
+	@Test
+	void listadoDelDiaUsaFechaLocalYCombinaFiltros() throws Exception {
+		LocalDate hoy = LocalDate.now(reloj);
+		Instant inicio = hoy.atStartOfDay(reloj.getZone()).toInstant();
+		Instant manana = hoy.plusDays(1).atStartOfDay(reloj.getZone()).toInstant();
+		Mesa otraMesa = mesa();
+		Comanda pendiente = comandaDeListado(mesa, mesero, EstadoComanda.PENDIENTE, inicio);
+		Comanda enviada = comandaDeListado(mesa, mesero, EstadoComanda.ENVIADA, inicio.plusSeconds(30));
+		Comanda cerrada = comandaDeListado(otraMesa, admin, EstadoComanda.CERRADA, inicio.plusSeconds(30));
+		comandaDeListado(mesa, mesero, EstadoComanda.LISTA, inicio.minusSeconds(1));
+		comandaDeListado(mesa, mesero, EstadoComanda.LISTA, manana);
+
+		enviar(como(get("/api/comandas"), mesero)).andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(3)))
+				.andExpect(jsonPath("$[0].id").value(cerrada.getId()))
+				.andExpect(jsonPath("$[1].id").value(enviada.getId()))
+				.andExpect(jsonPath("$[2].id").value(pendiente.getId()))
+				.andExpect(jsonPath("$[2].mesaId").value(mesa.getId()))
+				.andExpect(jsonPath("$[2].mesaNombre").value(mesa.getNombre()))
+				.andExpect(jsonPath("$[2].estado").value("PENDIENTE"))
+				.andExpect(jsonPath("$[2].total").value(4500))
+				.andExpect(jsonPath("$[2].fechaCreacion").value(inicio.toString()))
+				.andExpect(jsonPath("$[2].lineas").doesNotExist());
+		enviar(como(get("/api/comandas").param("estado", "CERRADA"), admin)).andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(1))).andExpect(jsonPath("$[0].id").value(cerrada.getId()));
+		enviar(como(get("/api/comandas").param("mesaId", mesa.getId().toString()), admin)).andExpect(status().isOk())
+				.andExpect(jsonPath("$", hasSize(2)));
+		enviar(como(get("/api/comandas").param("estado", "ENVIADA").param("mesaId", mesa.getId().toString()), admin))
+				.andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].id").value(enviada.getId()));
+		enviar(como(get("/api/comandas").param("estado", "CERRADA").param("mesaId", mesa.getId().toString()), admin))
+				.andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
+	}
+
+	@Test
+	void listadoDelDiaRechazaFiltrosInvalidosYRolesSinPermiso() throws Exception {
+		enviar(como(get("/api/comandas").param("estado", "NUEVA"), mesero)).andExpect(status().isBadRequest());
+		enviar(como(get("/api/comandas").param("mesaId", "abc"), mesero)).andExpect(status().isBadRequest());
+		enviar(como(get("/api/comandas").param("mesaId", "0"), mesero)).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.campos.mesaId").exists());
+		enviar(get("/api/comandas")).andExpect(status().isUnauthorized());
+		for (Usuario sinPermiso : new Usuario[] { cajero, cocinero, clienteApp }) {
+			enviar(como(get("/api/comandas"), sinPermiso)).andExpect(status().isForbidden());
+		}
+	}
+
+	@Test
+	void vinculaPorDocumentoNormalizadoYDevuelveSoloRecompensasDisponibles() throws Exception {
+		Cliente cliente = cliente(100);
+		LocalDate hoy = LocalDate.now(reloj);
+		Recompensa disponible = recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", hoy, hoy);
+		recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", hoy.minusDays(2), hoy.minusDays(1));
+		recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", hoy.plusDays(1), null);
+		recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null).setActiva(false);
+		recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null).setPuntosMinimos(101);
+		recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null).setCostoPuntos(101);
+		Recompensa usada = recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null);
+		usada.setUsoUnico(true);
+		Comanda anterior = comandaDeListado(mesa(), mesero, EstadoComanda.CERRADA, reloj.instant().minusSeconds(60));
+		CanjeRecompensa canje = new CanjeRecompensa();
+		canje.setCliente(cliente);
+		canje.setComanda(anterior);
+		canje.setUsuario(mesero);
+		canje.setRecompensa(usada);
+		canje.setValorDescontado(new BigDecimal("500"));
+		canje.setPuntosDescontados(100);
+		em.persist(canje);
+		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), null, null)));
+		String documento = cliente.getDocumento();
+		String conSeparadores = documento.substring(0, 3) + ". " + documento.substring(3, 6) + "-" + documento.substring(6);
+
+		vincular(id, conSeparadores, mesero).andExpect(status().isOk())
+				.andExpect(jsonPath("$.comandaId").value(id))
+				.andExpect(jsonPath("$.clienteId").value(cliente.getId()))
+				.andExpect(jsonPath("$.nombre").value(cliente.getNombre()))
+				.andExpect(jsonPath("$.apellido").value(cliente.getApellido()))
+				.andExpect(jsonPath("$.puntos").value(100))
+				.andExpect(jsonPath("$.recompensas", hasSize(1)))
+				.andExpect(jsonPath("$.recompensas[0].id").value(disponible.getId()))
+				.andExpect(jsonPath("$.recompensas[0].tipo").value("DESCUENTO_VALOR"))
+				.andExpect(jsonPath("$.recompensas[0].valor").value(500))
+				.andExpect(jsonPath("$.recompensas[0].puntosMinimos").value(100))
+				.andExpect(jsonPath("$.recompensas[0].costoPuntos").value(100))
+				.andExpect(jsonPath("$.documento").doesNotExist())
+				.andExpect(jsonPath("$.celular").doesNotExist());
+		vincular(id, documento, admin).andExpect(status().isOk());
+		em.flush();
+		em.clear();
+
+		enviar(como(get("/api/comandas/{id}", id), mesero)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.clienteId").value(cliente.getId()))
+				.andExpect(jsonPath("$.estado").value("PENDIENTE"))
+				.andExpect(jsonPath("$.total").value(4500));
+		assertThat(clientes.findById(cliente.getId()).orElseThrow().getPuntos()).isEqualTo(100);
+		assertThat(em.createQuery("""
+				select count(h) from HistorialComanda h
+				where h.comanda.id = :id and h.descripcion = 'Cliente vinculado'
+				""", Long.class).setParameter("id", id).getSingleResult()).isEqualTo(1L);
+	}
+
+	@Test
+	void documentoDesconocidoPermiteContinuarSinClienteYUnaComandaActivaSinPremiosSePuedeVincular() throws Exception {
+		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), null, null)));
+		vincular(id, "AB", mesero).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campos.documento").exists());
+		vincular(id, "NOEXISTE", mesero).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.mensaje").value("Cliente no encontrado"));
+		Cliente sinConsentimiento = cliente(12);
+		sinConsentimiento.setAceptoTratamientoDatos(false);
+		vincular(id, sinConsentimiento.getDocumento(), mesero).andExpect(status().isNotFound());
+		enviar(como(get("/api/comandas/{id}", id), mesero)).andExpect(jsonPath("$.clienteId").doesNotExist());
+
+		enviar(como(post("/api/comandas/{id}/confirmar", id), mesero)).andExpect(status().isOk());
+		Cliente registrado = cliente(12);
+		vincular(id, registrado.getDocumento(), mesero).andExpect(status().isOk())
+				.andExpect(jsonPath("$.puntos").value(12)).andExpect(jsonPath("$.recompensas", hasSize(0)));
+	}
+
+	@Test
+	void vinculoRespetaPermisosYNoCambiaClienteDeComandaCerradaOConDescuento() throws Exception {
+		Cliente cliente = cliente(100);
+		Cliente otro = cliente(100);
+		Recompensa recompensa = recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null);
+		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), cliente.getId(), recompensa.getId())));
+		Comanda cerrada = comandaDeListado(mesa(), mesero, EstadoComanda.CERRADA, reloj.instant());
+		enviar(put("/api/comandas/{id}/cliente", id)).andExpect(status().isUnauthorized());
+		for (Usuario sinPermiso : new Usuario[] { cajero, cocinero, clienteApp }) {
+			vincular(id, otro.getDocumento(), sinPermiso).andExpect(status().isForbidden());
+		}
+		vincular(Long.MAX_VALUE, otro.getDocumento(), admin).andExpect(status().isNotFound());
+		vincular(cerrada.getId(), otro.getDocumento(), admin).andExpect(status().isConflict());
+		vincular(id, otro.getDocumento(), mesero).andExpect(status().isConflict());
+		enviar(como(get("/api/comandas/{id}", id), mesero)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.clienteId").value(cliente.getId()))
+				.andExpect(jsonPath("$.descuento").value(500));
+	}
+
+	private Comanda comandaDeListado(Mesa mesa, Usuario autor, EstadoComanda estado, Instant fechaCreacion) {
+		Comanda comanda = new Comanda();
+		comanda.setMesa(mesa);
+		comanda.setMesero(autor);
+		comanda.setEstado(estado);
+		comanda.setFechaCreacion(fechaCreacion);
+		comanda.setSubtotal(new BigDecimal("4500"));
+		comanda.setTotal(new BigDecimal("4500"));
+		return comandas.saveAndFlush(comanda);
+	}
+
+	private ResultActions vincular(long id, String documento, Usuario quien) throws Exception {
+		return enviar(json(como(put("/api/comandas/{id}/cliente", id), quien),
+				"{\"documento\":\"%s\"}".formatted(documento)));
 	}
 
 	private static String cuerpoMesa(String nombre) {
@@ -398,8 +559,8 @@ class ComandasControllerTest {
 	@Test
 	void unDescuentoPorPorcentajeAutorizadoSeRefleja() throws Exception {
 		Cliente cliente = cliente(250);
-		Recompensa diez = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", LocalDate.now().minusDays(2),
-				LocalDate.now().plusDays(2));
+		LocalDate hoy = LocalDate.now(reloj);
+		Recompensa diez = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.minusDays(2), hoy.plusDays(2));
 		// subtotal 9.000,00 · descuento 10 % = 900,00 · total 8.100,00
 		ResultActions r = crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 2, null), cliente.getId(), diez.getId()))
 				.andExpect(status().isCreated())
@@ -439,9 +600,9 @@ class ComandasControllerTest {
 	void unDescuentoNoAutorizadoOVencidoSeRechazaSinCrearLaComanda() throws Exception {
 		Cliente cliente = cliente(250);
 		Cliente pobre = cliente(10);
-		Recompensa vencida = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", LocalDate.now().minusDays(10),
-				LocalDate.now().minusDays(1));
-		Recompensa futura = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", LocalDate.now().plusDays(1), null);
+		LocalDate hoy = LocalDate.now(reloj);
+		Recompensa vencida = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.minusDays(10), hoy.minusDays(1));
+		Recompensa futura = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.plusDays(1), null);
 		Recompensa inactiva = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", null, null);
 		inactiva.setActiva(false);
 		recompensas.saveAndFlush(inactiva);

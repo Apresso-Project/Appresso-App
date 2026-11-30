@@ -1,4 +1,4 @@
-# API de comandas y mesas (HU 4.1.1)
+# API de comandas y mesas (4.1.1 y 4.2.1)
 
 Base: `/api`. Autenticación: `Authorization: Bearer <JWT>`. Quién entra a cada ruta lo define `PoliticaPermisos` (ver `permisos-por-rol.md`). Errores con el formato de siempre: `{"mensaje", "campos"?}`.
 
@@ -55,7 +55,7 @@ Administrador y mesero. El mesero queda registrado como autor. Cuerpo:
 
 `clienteId` y `recompensaId` son opcionales (el descuento exige cliente). Android envía `totalEsperado` con el importe que vio el mesero. Si difiere del cálculo vigente, el servidor devuelve **409** con `campos.totalEsperado`. La app actualiza el resumen para que el mesero decida si quiere guardar con el precio nuevo. Los consumidores que omiten el campo reciben el cálculo vigente del servidor.
 
-Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta (`201` + `Location`) trae los subtotales, el descuento y el total oficiales. La creación bloquea la fila de la mesa mientras comprueba si tiene una comanda activa. El flujo de envío desde Android pertenece a 4.2.1.
+Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta (`201` + `Location`) trae los subtotales, el descuento y el total oficiales. La creación bloquea la fila de la mesa mientras comprueba si tiene una comanda activa. El envío a cocina usa la confirmación descrita abajo.
 
 ### Cómo se calcula (`CalculadoraComanda`)
 
@@ -72,6 +72,51 @@ Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta
 | **400** | Sin productos o `items` vacío (`campos.items`), cantidad < 1, observaciones > 100, `mesaId` / `clienteId` / producto / recompensa inexistente, descuento no autorizado |
 | **409** | La mesa ya tiene una comanda abierta (RF-15), producto desactivado o con stock insuficiente (RF-16), o el total vigente difiere del revisado |
 | **401 / 403** | Sin sesión / rol sin permiso (cajero, cocinero, cliente) |
+
+## Envío, consulta y vinculación de clientes (4.2.1)
+
+Las tres operaciones de esta sección requieren un JWT de administrador o mesero. Sin sesión devuelven **401**. Cajero, cocinero y cliente reciben **403**.
+
+### Confirmar el envío a cocina (SCRUM-125, RF-18)
+
+`POST /comandas/{id}/confirmar` sin cuerpo. Responde **200** con `ComandaRespuesta` en estado `ENVIADA` y con `fechaEnvio` en UTC.
+
+La confirmación usa la misma transición que `PATCH /comandas/{id}/estado`. Guarda el cambio y el historial junto con el descuento de inventario. Después del commit se emite `COMANDA_ESTADO_CAMBIADO` en `/topic/comandas`, con `estadoAnterior: PENDIENTE` y `estado: ENVIADA`. `GET /comandas/cocina` incluye entonces la comanda bajo la etiqueta **Pendiente** de la pantalla de cocina.
+
+| Resultado | Cuándo |
+|---|---|
+| **400** | La comanda está vacía o ya salió de `PENDIENTE`. Repetir la confirmación no descuenta stock otra vez. |
+| **404** | La comanda no existe. |
+| **409** | Hay un producto sin existencias suficientes o que dejó de estar disponible. `campos.items` identifica el producto. Se revierten todos los descuentos y no se publica el cambio. |
+
+### Consultar las comandas del día (SCRUM-126, RF-19)
+
+`GET /comandas` devuelve **200** con un arreglo de resúmenes `[{id, mesaId, mesaNombre, estado, total, fechaCreacion}]`. Incluye las creadas desde las 00:00 de hoy hasta antes de las 00:00 de mañana en la zona del negocio, `America/Bogota` por defecto. Ambos roles ven las comandas de todas las mesas, incluidas las cerradas, de la más reciente a la más antigua. `GET /comandas/{id}` conserva el detalle con sus productos.
+
+- `estado` filtra por uno de los cinco valores del ciclo de vida, en mayúsculas.
+- `mesaId` filtra por identificador positivo de la mesa (ver `GET /mesas`).
+- Ambos son opcionales y se combinan. Ejemplo `GET /comandas?estado=ENVIADA&mesaId=3`. Un filtro inválido devuelve **400** y una consulta sin coincidencias devuelve `[]`.
+
+### Vincular un cliente por documento (SCRUM-127, RF-22)
+
+`PUT /comandas/{id}/cliente` recibe `{"documento":"1.234.567"}`. Usa la misma normalización que el registro de clientes (quita espacios, puntos y guiones y convierte a mayúsculas). Se permite en los cuatro estados activos, incluida `LISTA` antes del pago.
+
+Devuelve **200** con `{comandaId, clienteId, nombre, apellido, puntos, recompensas}`. Cada recompensa disponible incluye `{id, nombre, descripcion, tipo, valor, productoGratisId, puntosMinimos, costoPuntos}`. El servidor devuelve recompensas activas y vigentes, cuyo mínimo y costo cubre el saldo, y excluye las de un solo uso que ese cliente ya canjeó. Sin recompensas, la respuesta incluye los puntos y `recompensas: []`. Los valores opcionales `descripcion` y `productoGratisId` pueden ser nulos.
+
+Repetir el mismo documento solo vuelve a consultar la ficha. En una comanda activa sin recompensa aplicada, enviar otro documento válido corrige la vinculación. El historial registra el usuario que vinculó al cliente. La operación guarda `clienteId` para que el módulo de fidelización identifique al beneficiario cuando se confirme el pago. La acumulación de puntos y el canje corresponden a sus entregables de fidelización.
+
+| Resultado | Cuándo |
+|---|---|
+| **400** | Falta el documento o su formato es inválido (`campos.documento`). |
+| **404** | Comanda inexistente o «Cliente no encontrado». Si la comanda existe y el cliente no, la comanda conserva su vínculo previo, si lo había. |
+| **409** | Comanda cerrada o cambio de cliente en una comanda que ya tiene una recompensa aplicada. |
+
+### Integración con Android para el PR
+
+- Usar `POST /comandas/{id}/confirmar` y actualizar el estado local con su respuesta. Ante falla de red, avisar y conservar el estado de pantalla hasta consultar `GET /comandas/{id}`. La respuesta HTTP podría perderse después de que el servidor haya confirmado el envío.
+- Cargar `GET /comandas` con los filtros seleccionados. Los eventos de `/topic/comandas` permiten volver a consultar el listado con los mismos filtros. Al tocar una fila, solicitar el detalle mediante su `id`.
+- Enviar el documento al `PUT` y mostrar la ficha devuelta. Con «Cliente no encontrado», permitir continuar con la comanda sin asociar y ofrecer el registro según el flujo de clientes. Con `recompensas: []`, mostrar el saldo y el estado vacío.
+- La prueba del servidor cubre el disparo del envío, STOMP y la consulta de cocina en menos de 3 segundos en local. El manejo de errores de red en la app y la verificación del plazo en el dispositivo de cocina forman parte de la integración Android.
 
 ## Mesas (RF-64)
 
@@ -97,3 +142,11 @@ Todas corren con `cd backend && ./gradlew test` (H2, mismas migraciones de Flywa
 | `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, descuentos válidos y rechazados sin crear nada, mesa ocupada, stock), ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía, y el **contrato** (campos exactos del JSON y formato de error) |
 | `ComandasConcurrenciaTest` | Dos solicitudes simultáneas dejan una sola comanda activa por mesa y una sola mesa por nombre normalizado. |
 | `ServiciosTiempoRealTest` (existente) | Cada operación publica su evento de tiempo real |
+
+## Pruebas de backend de 4.2.1 (SCRUM-128)
+
+| Clase | Cobertura |
+|---|---|
+| `ComandasControllerTest` | Listado por jornada y sus límites, filtros, acceso, vinculación persistida por documento normalizado, auditoría, recompensas elegibles y errores sin alterar la comanda. |
+| `CocinaTiempoRealTest` | Confirmación por API, entrega real por STOMP, aparición en el listado de cocina, reintento sin descuento duplicado y reversión completa por stock insuficiente. |
+| `InventarioTest` y `PoliticaPermisosTest` | Envíos concurrentes con bloqueo de inventario y matriz de permisos de los endpoints. |

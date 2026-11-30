@@ -3,9 +3,12 @@ package com.appresso.backend.fidelizacion;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
@@ -14,6 +17,14 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 	boolean existsByDocumento(String documento);
 
 	Optional<Cliente> findByUsuarioId(Long usuarioId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Cliente c where c.documento = :documento and c.aceptoTratamientoDatos = true")
+	Optional<Cliente> bloquearRegistradoPorDocumento(@Param("documento") String documento);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select c from Cliente c where c.id = :id")
+	Optional<Cliente> bloquearPorId(@Param("id") Long id);
 
 	/** Comandas del cliente: son registros comerciales que se conservan (Ley 1581, art. 15). */
 	@Query("select case when count(c) > 0 then true else false end from Comanda c where c.cliente.id = :id")
