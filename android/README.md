@@ -114,6 +114,8 @@ El contrato del inicio de sesión que consume la app está en [`docs/api-auth.md
 
 El resumen previo muestra los subtotales y el total. Para guardar, el servidor recalcula el pedido y compara el importe con el total revisado en Android. Si cambió, la app actualiza el resumen y solicita una nueva confirmación. Si coincide, el pedido queda `PENDIENTE` y la app muestra los importes guardados. El envío a cocina corresponde a 4.2.1. [Contrato de comandas y mesas](../docs/api-comandas.md)
 
+**Envío y seguimiento de comandas (4.2.1).** Abre una comanda pendiente desde el mapa de mesas o **Comandas del día** y toca **Confirmar y enviar a cocina**. Si se pierde la conexión, la app conserva el último estado mostrado y habilita **Consultar estado** para comprobar si el servidor recibió el envío. **Comandas del día** combina los filtros de mesa y estado y vuelve a consultar al recibir cambios por WebSocket. En una comanda activa, **Vincular cliente** busca por documento y muestra su saldo y las recompensas disponibles. Si el documento no está registrado, puedes continuar sin vincular. [Contrato de integración](../docs/api-comandas.md#integración-con-android)
+
 **Existencias, menú y cocina.** El administrador ajusta stock, consulta el historial y ve alertas de stock bajo. El menú se actualiza con eventos de catálogo. Cocina muestra las comandas activas por orden de envío y refresca con eventos de comandas. Las pantallas releen por REST tras recibir la confirmación de suscripción y suspenden sus reintentos automáticos al salir o pasar a segundo plano. [Contrato de inventario](../docs/api-inventario.md) · [Contrato de menú y cocina](../docs/api-menu-cocina.md)
 
 ### Pruebas en teléfono y evidencia

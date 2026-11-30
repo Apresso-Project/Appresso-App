@@ -111,12 +111,12 @@ Repetir el mismo documento solo vuelve a consultar la ficha. En una comanda acti
 | **404** | Comanda inexistente o «Cliente no encontrado». Si la comanda existe y el cliente no, la comanda conserva su vínculo previo, si lo había. |
 | **409** | Comanda cerrada o cambio de cliente en una comanda que ya tiene una recompensa aplicada. |
 
-### Integración con Android para el PR
+### Integración con Android
 
 - Usar `POST /comandas/{id}/confirmar` y actualizar el estado local con su respuesta. Ante falla de red, avisar y conservar el estado de pantalla hasta consultar `GET /comandas/{id}`. La respuesta HTTP podría perderse después de que el servidor haya confirmado el envío.
 - Cargar `GET /comandas` con los filtros seleccionados. Los eventos de `/topic/comandas` permiten volver a consultar el listado con los mismos filtros. Al tocar una fila, solicitar el detalle mediante su `id`.
 - Enviar el documento al `PUT` y mostrar la ficha devuelta. Con «Cliente no encontrado», permitir continuar con la comanda sin asociar y ofrecer el registro según el flujo de clientes. Con `recompensas: []`, mostrar el saldo y el estado vacío.
-- La prueba del servidor cubre el disparo del envío, STOMP y la consulta de cocina en menos de 3 segundos en local. El manejo de errores de red en la app y la verificación del plazo en el dispositivo de cocina forman parte de la integración Android.
+- Las pruebas unitarias de Android cubren el manejo de pérdida de conexión al confirmar, la consulta posterior del estado, los filtros del listado y la vinculación por documento. La prueba del servidor cubre la entrega por STOMP y la consulta de cocina en menos de 3 segundos en local. Para medir el plazo en el dispositivo de cocina, usa el registro de la prueba piloto.
 
 ## Mesas (RF-64)
 

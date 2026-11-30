@@ -54,6 +54,77 @@ class ComandasRepositoryRemotoTest {
     private fun json(codigo: Int, cuerpo: String) =
         MockResponse().setResponseCode(codigo).setHeader("Content-Type", "application/json").setBody(cuerpo)
 
+    @Test
+    fun `confirmar envia un POST sin cuerpo y usa el estado de la respuesta`() = runTest {
+        servidor.enqueue(json(200, comandaJson.replace("PENDIENTE", "ENVIADA")))
+
+        val resultado = repositorio.confirmar(12) as ResultadoCatalogo.Exito
+
+        val solicitud = servidor.takeRequest()
+        assertEquals("POST", solicitud.method)
+        assertEquals("/api/comandas/12/confirmar", solicitud.path)
+        assertEquals(0L, solicitud.bodySize)
+        assertEquals(EstadoComanda.ENVIADA, resultado.valor.estado)
+    }
+
+    @Test
+    fun `el listado usa filtros opcionales y lee el resumen y total exacto`() = runTest {
+        servidor.enqueue(json(200, "[]"))
+        servidor.enqueue(
+            json(
+                200,
+                """[{"id":12,"mesaId":3,"mesaNombre":"Mesa 3","estado":"CERRADA","total":17500.50,"fechaCreacion":"2026-11-26T15:00:00Z"}]""",
+            ),
+        )
+
+        assertEquals(ResultadoCatalogo.Exito(emptyList<ComandaResumen>()), repositorio.listarDelDia(null, null))
+        assertEquals("/api/comandas", servidor.takeRequest().path)
+        val resultado = repositorio.listarDelDia(EstadoComanda.CERRADA, 3) as ResultadoCatalogo.Exito
+
+        val solicitud = servidor.takeRequest()
+        assertEquals("GET", solicitud.method)
+        assertEquals("/api/comandas", solicitud.requestUrl?.encodedPath)
+        assertEquals("CERRADA", solicitud.requestUrl?.queryParameter("estado"))
+        assertEquals("3", solicitud.requestUrl?.queryParameter("mesaId"))
+        assertEquals(listOf(ComandaResumen(12, 3, "Mesa 3", EstadoComanda.CERRADA, BigDecimal("17500.50"))), resultado.valor)
+    }
+
+    @Test
+    fun `vincular envia un PUT por documento y recibe puntos y recompensas`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """{"comandaId":12,"clienteId":7,"nombre":"Ana","apellido":"Pérez","puntos":20,
+                   "recompensas":[{"id":8,"nombre":"Café gratis","descripcion":null,"tipo":"PRODUCTO_GRATIS",
+                   "valor":0,"productoGratisId":5,"puntosMinimos":10,"costoPuntos":15}]}""",
+            ),
+        )
+
+        val resultado = repositorio.vincularCliente(12, "AB12345") as ResultadoCatalogo.Exito
+
+        val solicitud = servidor.takeRequest()
+        assertEquals("PUT", solicitud.method)
+        assertEquals("/api/comandas/12/cliente", solicitud.path)
+        assertEquals("""{"documento":"AB12345"}""", solicitud.body.readUtf8())
+        assertEquals(
+            ClienteVinculado(7, "Ana", "Pérez", 20, listOf(RecompensaDisponible(8, "Café gratis", null, 15))),
+            resultado.valor,
+        )
+    }
+
+    @Test
+    fun `distingue un cliente sin recompensas un documento no registrado y una comanda inexistente`() = runTest {
+        servidor.enqueue(json(200, """{"comandaId":12,"clienteId":7,"nombre":"Ana","apellido":"Pérez","puntos":2,"recompensas":[]}"""))
+        servidor.enqueue(json(404, """{"mensaje":"Cliente no encontrado"}"""))
+        servidor.enqueue(json(404, """{"mensaje":"Comanda 12 no existe"}"""))
+
+        val encontrado = repositorio.vincularCliente(12, "12345") as ResultadoCatalogo.Exito
+        assertEquals(2, encontrado.valor?.puntos)
+        assertEquals(emptyList<RecompensaDisponible>(), encontrado.valor?.recompensas)
+        assertEquals(ResultadoCatalogo.Exito(null), repositorio.vincularCliente(12, "98765"))
+        assertEquals(ResultadoCatalogo.NoEncontrado, repositorio.vincularCliente(12, "99999"))
+    }
+
     // ---------------------------------------------------------------- mesas
 
     @Test
