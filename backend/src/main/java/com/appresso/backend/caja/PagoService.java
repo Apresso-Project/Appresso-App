@@ -56,7 +56,8 @@ public class PagoService {
 	private final RegistroAuditoriaRepository auditoria;
 
 	public PagoService(PagoRepository pagos, ComandaRepository comandas, UsuarioRepository usuarios,
-			JornadaRepository jornadas, MovimientoCajaRepository movimientos, ComandaService comandaService, RegistroAuditoriaRepository auditoria) {
+			JornadaRepository jornadas, MovimientoCajaRepository movimientos, ComandaService comandaService,
+			RegistroAuditoriaRepository auditoria) {
 		this.pagos = pagos;
 		this.comandas = comandas;
 		this.usuarios = usuarios;
@@ -71,7 +72,8 @@ public class PagoService {
 		Usuario actor = usuarios.findById(actorId)
 				.orElseThrow(() -> new EntityNotFoundException("Usuario " + actorId + " no existe"));
 		exigirPermiso(actor.getRol(), medio);
-		Comanda comanda = comandas.findById(comandaId)
+		// Con bloqueo: dos confirmaciones simultáneas de la misma comanda se atienden una tras otra.
+		Comanda comanda = comandas.bloquearPorId(comandaId)
 				.orElseThrow(() -> new EntityNotFoundException("Comanda " + comandaId + " no existe"));
 
 		Optional<Pago> previo = pagos.findByComandaId(comandaId);

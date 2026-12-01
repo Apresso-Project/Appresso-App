@@ -18,7 +18,7 @@ class PermisosTest {
     fun `el administrador ve todas las secciones de trabajo`() {
         assertEquals(
             listOf(
-                Opcion.USUARIOS, Opcion.PRODUCTOS_E_INVENTARIO, Opcion.MESAS_Y_COMANDAS, Opcion.COCINA,
+                Opcion.USUARIOS, Opcion.PRODUCTOS_E_INVENTARIO, Opcion.MENU, Opcion.MESAS_Y_COMANDAS, Opcion.COCINA,
                 Opcion.COBROS, Opcion.CAJA, Opcion.SOLICITUDES_RETIRO, Opcion.CLIENTES,
                 Opcion.RECOMPENSAS_Y_PROMOCIONES,
             ),
@@ -35,8 +35,11 @@ class PermisosTest {
     }
 
     @Test
-    fun `el mesero ve mesas y comandas cobros y clientes`() {
-        assertEquals(listOf(Opcion.MESAS_Y_COMANDAS, Opcion.COBROS, Opcion.CLIENTES), opcionesPara(Rol.MESERO))
+    fun `el mesero ve mesas y comandas menu cobros y clientes`() {
+        assertEquals(
+            listOf(Opcion.MESAS_Y_COMANDAS, Opcion.MENU, Opcion.COBROS, Opcion.CLIENTES),
+            opcionesPara(Rol.MESERO),
+        )
     }
 
     @Test
@@ -45,8 +48,21 @@ class PermisosTest {
     }
 
     @Test
-    fun `el cliente ve sus puntos y las recompensas`() {
-        assertEquals(listOf(Opcion.MIS_PUNTOS, Opcion.RECOMPENSAS_Y_PROMOCIONES), opcionesPara(Rol.CLIENTE))
+    fun `el cliente ve el menu sus puntos las recompensas y sus datos`() {
+        assertEquals(
+            listOf(Opcion.MENU, Opcion.MIS_PUNTOS, Opcion.RECOMPENSAS_Y_PROMOCIONES, Opcion.MIS_DATOS),
+            opcionesPara(Rol.CLIENTE),
+        )
+    }
+
+    @Test
+    fun `el menu lo ven administrador mesero y cliente pero no cajero ni cocinero`() {
+        // GET /api/menu del backend (PoliticaPermisos, RF-11).
+        Rol.entries.forEach { rol ->
+            val esperado = rol in setOf(Rol.ADMINISTRADOR, Rol.MESERO, Rol.CLIENTE)
+            assertEquals(rol.name, esperado, puedeVer(rol, Opcion.MENU))
+            assertEquals(rol.name, esperado, puede(rol, Accion.VER_MENU))
+        }
     }
 
     @Test
@@ -66,6 +82,7 @@ class PermisosTest {
             Accion.CREAR_COMANDA to Rol.MESERO, // RF-15
             Accion.CERRAR_CAJA to Rol.CAJERO, // RF-44
             Accion.DECIDIR_RETIRO to Rol.ADMINISTRADOR, // RF-36
+            Accion.CREAR_MESA to Rol.ADMINISTRADOR, // RF-64
         )
         // El administrador puede además hacer lo de los demás roles (decisión del equipo).
         exclusivas.forEach { (accion, unico) ->
@@ -76,18 +93,26 @@ class PermisosTest {
     }
 
     @Test
-    fun `los puntos de un cliente son solo del cliente`() {
+    fun `el mapa de mesas lo ven administrador y mesero pero solo el administrador crea mesas`() {
         Rol.entries.forEach { rol ->
-            assertEquals(rol.name, rol == Rol.CLIENTE, puede(rol, Accion.VER_MIS_PUNTOS))
+            assertEquals(rol.name, rol == Rol.ADMINISTRADOR || rol == Rol.MESERO, puede(rol, Accion.VER_MESAS))
+            assertEquals(rol.name, rol == Rol.ADMINISTRADOR, puede(rol, Accion.CREAR_MESA))
         }
     }
 
     @Test
-    fun `el administrador puede hacer todo lo que hace cualquier otro rol salvo ver puntos de cliente`() {
-        Accion.entries.filter { it != Accion.VER_MIS_PUNTOS }.forEach { accion ->
+    fun `los puntos y los datos de un cliente son solo del cliente`() {
+        Rol.entries.forEach { rol ->
+            SOLO_CLIENTE.forEach { assertEquals("$it / $rol", rol == Rol.CLIENTE, puede(rol, it)) }
+        }
+    }
+
+    @Test
+    fun `el administrador puede hacer todo lo que hace cualquier otro rol salvo lo propio del cliente`() {
+        Accion.entries.filter { it !in SOLO_CLIENTE }.forEach { accion ->
             assertTrue("ADMINISTRADOR / $accion", puede(Rol.ADMINISTRADOR, accion))
         }
-        assertFalse(puede(Rol.ADMINISTRADOR, Accion.VER_MIS_PUNTOS))
+        SOLO_CLIENTE.forEach { assertFalse(puede(Rol.ADMINISTRADOR, it)) }
     }
 
     // ---------------------------------------------------------------- coherencia
@@ -116,5 +141,9 @@ class PermisosTest {
     @Test
     fun `todos los roles tienen al menos una opcion`() {
         Rol.entries.forEach { rol -> assertTrue(rol.name, opcionesPara(rol).isNotEmpty()) }
+    }
+
+    private companion object {
+        val SOLO_CLIENTE = setOf(Accion.VER_MIS_PUNTOS, Accion.ELIMINAR_MIS_DATOS)
     }
 }

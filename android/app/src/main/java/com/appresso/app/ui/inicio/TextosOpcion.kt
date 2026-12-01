@@ -9,6 +9,7 @@ import com.appresso.app.permisos.Opcion
 @StringRes
 fun Opcion.titulo(): Int = when (this) {
     Opcion.USUARIOS -> R.string.opcion_usuarios
+    Opcion.MENU -> R.string.opcion_menu
     Opcion.PRODUCTOS_E_INVENTARIO -> R.string.opcion_productos_inventario
     Opcion.MESAS_Y_COMANDAS -> R.string.opcion_mesas_comandas
     Opcion.PEDIDOS -> R.string.opcion_pedidos
@@ -19,11 +20,13 @@ fun Opcion.titulo(): Int = when (this) {
     Opcion.CLIENTES -> R.string.opcion_clientes
     Opcion.RECOMPENSAS_Y_PROMOCIONES -> R.string.opcion_recompensas_promociones
     Opcion.MIS_PUNTOS -> R.string.opcion_mis_puntos
+    Opcion.MIS_DATOS -> R.string.opcion_mis_datos
 }
 
 @StringRes
 fun Opcion.descripcion(): Int = when (this) {
     Opcion.USUARIOS -> R.string.opcion_usuarios_desc
+    Opcion.MENU -> R.string.opcion_menu_desc
     Opcion.PRODUCTOS_E_INVENTARIO -> R.string.opcion_productos_inventario_desc
     Opcion.MESAS_Y_COMANDAS -> R.string.opcion_mesas_comandas_desc
     Opcion.PEDIDOS -> R.string.opcion_pedidos_desc
@@ -34,6 +37,7 @@ fun Opcion.descripcion(): Int = when (this) {
     Opcion.CLIENTES -> R.string.opcion_clientes_desc
     Opcion.RECOMPENSAS_Y_PROMOCIONES -> R.string.opcion_recompensas_promociones_desc
     Opcion.MIS_PUNTOS -> R.string.opcion_mis_puntos_desc
+    Opcion.MIS_DATOS -> R.string.opcion_mis_datos_desc
 }
 
 @StringRes

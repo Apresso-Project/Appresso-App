@@ -2,19 +2,22 @@
     <string name="app_name">Appresso</string>
 
     <!-- Login -->
-    <string name="login_subtitle">Ingresa con tu correo y contraseña.</string>
+    <string name="login_subtitle">El personal ingresa con su correo; los clientes, con su número de documento.</string>
     <string name="login_title">Inicia sesión</string>
-    <string name="login_email_label">Correo electrónico</string>
-    <string name="login_email_placeholder">tu@correo.co</string>
+    <string name="login_identifier_label">Correo o número de documento</string>
+    <string name="login_identifier_placeholder">tu@correo.co o 1234567890</string>
     <string name="login_password_label">Contraseña</string>
     <string name="login_password_placeholder">Tu contraseña</string>
     <string name="login_show_password">Mostrar</string>
     <string name="login_hide_password">Ocultar</string>
     <string name="login_submit">Entrar</string>
     <string name="login_loading">Iniciando sesión</string>
+    <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="login_client_question">¿Eres cliente y aún no tienes cuenta?</string>
+    <string name="login_create_account">Crear cuenta</string>
 
     <!-- Login: errores. Sin datos técnicos y sin decir qué dato falló en las credenciales. -->
-    <string name="login_error_email_invalid">El correo no tiene un formato válido.</string>
+    <string name="login_error_identifier_invalid">Escribe tu correo (personal) o tu número de documento (clientes).</string>
     <string name="login_error_password_too_long">La contraseña no puede superar 72 caracteres.</string>
     <string name="login_error_credentials">Credenciales inválidas</string>
     <string name="login_error_locked">Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intenta de nuevo más tarde.</string>
@@ -102,6 +105,8 @@
     <!-- Opciones del menú (ver permisos/Permisos.kt) -->
     <string name="opcion_usuarios">Usuarios</string>
     <string name="opcion_usuarios_desc">Crea, edita y desactiva las cuentas del equipo.</string>
+    <string name="opcion_menu">Menú</string>
+    <string name="opcion_menu_desc">Productos disponibles con su precio y existencias.</string>
     <string name="opcion_productos_inventario">Productos e inventario</string>
     <string name="opcion_productos_inventario_desc">Catálogo, existencias, alertas y movimientos.</string>
     <string name="opcion_mesas_comandas">Mesas y comandas</string>
@@ -117,11 +122,312 @@
     <string name="opcion_solicitudes_retiro">Solicitudes de retiro</string>
     <string name="opcion_solicitudes_retiro_desc">Pide o aprueba retiros de dinero de la caja.</string>
     <string name="opcion_clientes">Clientes</string>
-    <string name="opcion_clientes_desc">Registra clientes y consulta sus puntos.</string>
+    <string name="opcion_clientes_desc">Busca clientes por documento y consulta sus puntos.</string>
     <string name="opcion_recompensas_promociones">Recompensas y promociones</string>
     <string name="opcion_recompensas_promociones_desc">Beneficios disponibles para los clientes.</string>
     <string name="opcion_mis_puntos">Mis puntos</string>
     <string name="opcion_mis_puntos_desc">Tus puntos de fidelidad acumulados.</string>
+    <string name="opcion_mis_datos">Mis datos</string>
+    <string name="opcion_mis_datos_desc">Tu autorización y la eliminación de tus datos personales.</string>
+
+    <!-- Cuenta del cliente: registro (RF-50) y recuperación de contraseña (RF-65) -->
+    <string name="cuenta_volver">Volver</string>
+    <string name="cuenta_ir_login">Iniciar sesión</string>
+    <string name="cuenta_enviando">Enviando</string>
+
+    <string name="registro_titulo">Crea tu cuenta</string>
+    <string name="registro_subtitulo">Suma puntos de fidelidad cada vez que pagues tu pedido.</string>
+    <string name="registro_nombre">Nombre</string>
+    <string name="registro_nombre_placeholder">Ana</string>
+    <string name="registro_apellido">Apellido</string>
+    <string name="registro_apellido_placeholder">Pérez</string>
+    <string name="registro_documento">Número de documento</string>
+    <string name="registro_documento_placeholder">1234567890</string>
+    <string name="registro_celular">Celular</string>
+    <string name="registro_celular_placeholder">300 123 4567</string>
+    <string name="registro_correo">Correo electrónico</string>
+    <string name="registro_correo_placeholder">tu@correo.co</string>
+    <string name="registro_correo_ayuda">Lo usamos para enviarte un código si olvidas tu contraseña.</string>
+    <string name="registro_contrasena">Contraseña</string>
+    <string name="registro_contrasena_placeholder">Entre 8 y 72 caracteres</string>
+    <string name="registro_enviar">Registrarme</string>
+    <string name="registro_enviando">Registrando</string>
+    <string name="registro_exito">Registro exitoso. ¡Ya puedes empezar a acumular tus puntos de fidelidad!</string>
+    <string name="registro_exito_ingreso">Inicia sesión con tu número de documento y tu contraseña.</string>
+
+    <string name="registro_error_incompleto">Completa todos los datos y acepta el tratamiento de datos personales.</string>
+    <string name="registro_error_requerido">Este campo es obligatorio.</string>
+    <string name="registro_error_nombre_largo">No puede superar 80 caracteres.</string>
+    <string name="registro_error_documento">El documento debe tener entre 5 y 20 letras o números.</string>
+    <string name="registro_error_celular">Ingresa un número de celular válido.</string>
+    <string name="registro_error_correo">Ingresa un correo electrónico válido.</string>
+    <string name="registro_error_contrasena">La contraseña debe tener entre 8 y 72 caracteres.</string>
+    <string name="registro_error_acepto">Debes aceptar el tratamiento de datos personales.</string>
+
+    <string name="cliente_autorizacion_titulo">Autorización de Datos Personales (Ley 1581 de 2012)</string>
+    <string name="cliente_autorizacion_texto">De conformidad con la Ley Estatutaria 1581 de 2012 y el Decreto Reglamentario 1377 de 2013 de Colombia, autorizo de manera voluntaria, previa, explícita e informada a Cafetería CaffeBar (Appresso), como responsable del tratamiento, para recolectar, almacenar, procesar y utilizar mis datos personales (nombre, apellidos, documento de identidad, número de celular y correo electrónico) con la finalidad de gestionar mi registro en el programa de fidelización, registrar la acumulación y canje de puntos por compras, permitirme recuperar el acceso a mi cuenta y remitir notificaciones sobre promociones y recompensas vigentes.\n\nComo titular de los datos, fui informado de que tengo derecho a: conocer, actualizar y rectificar mis datos personales; solicitar prueba de esta autorización; ser informado sobre el uso que se ha dado a mis datos; presentar quejas ante la Superintendencia de Industria y Comercio por infracciones a la ley; y revocar la autorización y solicitar la supresión de mis datos en cualquier momento. Puedo ejercer estos derechos mediante los mecanismos dispuestos en la aplicación o a través del canal oficial de atención (privacidad@appresso.com). El plazo máximo de respuesta a mis reclamos, incluidos los de supresión, es de 15 días hábiles conforme al artículo 15 de la Ley 1581.\n\nNo se recolectan datos sensibles. Mi autorización es voluntaria, pero sin ella no es posible registrarme como cliente.</string>
+    <string name="cliente_checkbox_aceptacion">Acepto explícitamente el tratamiento de mis datos personales conforme a la Ley 1581 de 2012.</string>
+
+    <!-- Mis datos: eliminación de los datos por el propio cliente (Ley 1581, 8.4.1) -->
+    <string name="misdatos_titulo">Mis datos</string>
+    <string name="misdatos_subtitulo">La autorización que diste y cómo eliminar tus datos personales.</string>
+    <string name="misdatos_eliminar_titulo">Eliminar mis datos</string>
+    <string name="misdatos_eliminar_texto">Se borran tu nombre, documento, celular y correo, tus notificaciones y tu cuenta, y pierdes los puntos acumulados. Las compras que la ley obliga a conservar quedan sin ningún dato que te identifique. Ocurre de inmediato y no se puede deshacer.</string>
+    <string name="misdatos_contrasena">Contraseña</string>
+    <string name="misdatos_contrasena_placeholder">Escríbela para confirmar que eres tú</string>
+    <string name="misdatos_eliminar">Eliminar mis datos</string>
+    <string name="misdatos_eliminando">Eliminando</string>
+    <string name="misdatos_confirmar_titulo">¿Eliminar tus datos?</string>
+    <string name="misdatos_confirmar_texto">Tu cuenta dejará de existir y perderás tus puntos. Esta acción no se puede deshacer.</string>
+    <string name="misdatos_confirmar_si">Sí, eliminar</string>
+    <string name="misdatos_confirmar_no">Cancelar</string>
+    <string name="misdatos_exito">Tus datos personales se eliminaron y tu cuenta se cerró.</string>
+    <string name="misdatos_entendido">Entendido</string>
+    <string name="misdatos_error_contrasena">Escribe tu contraseña para confirmar.</string>
+    <string name="misdatos_error_rechazado">No se pudo confirmar tu contraseña.</string>
+
+    <string name="recuperar_titulo">Recupera tu contraseña</string>
+    <string name="recuperar_subtitulo_documento">Escribe tu número de documento y te enviaremos un código al correo de tu cuenta.</string>
+    <string name="recuperar_subtitulo_codigo">Escribe el código de 6 dígitos y tu contraseña nueva.</string>
+    <string name="recuperar_subtitulo_listo">Ya puedes entrar con tu contraseña nueva.</string>
+    <string name="recuperar_enviar_codigo">Enviar código</string>
+    <string name="recuperar_aviso">Si el documento está registrado, enviamos un código al correo asociado.</string>
+    <string name="recuperar_codigo">Código</string>
+    <string name="recuperar_codigo_placeholder">123456</string>
+    <string name="recuperar_nueva">Contraseña nueva</string>
+    <string name="recuperar_confirmar">Confirma la contraseña</string>
+    <string name="recuperar_confirmar_placeholder">Escríbela de nuevo</string>
+    <string name="recuperar_cambiar">Cambiar contraseña</string>
+    <string name="recuperar_reenviar">Reenviar código</string>
+    <string name="recuperar_otro_documento">Usar otro documento</string>
+    <string name="recuperar_exito">Tu contraseña se actualizó. Ya puedes iniciar sesión.</string>
+    <string name="recuperar_error_codigo">El código tiene 6 dígitos.</string>
+    <string name="recuperar_error_no_coinciden">Las contraseñas no coinciden.</string>
+    <string name="recuperar_error_codigo_servidor">El código no es válido o venció. Solicita uno nuevo.</string>
+
+    <!-- Búsqueda de clientes por el mesero y el administrador (RF-51) -->
+    <string name="clientes_titulo">Clientes</string>
+    <string name="clientes_descripcion">Busca al cliente por su número de documento para ver sus puntos.</string>
+    <string name="clientes_buscar">Buscar</string>
+    <string name="clientes_buscando">Buscando</string>
+    <string name="cliente_documento_formato">Documento: %1$s</string>
+    <plurals name="cliente_puntos">
+        <item quantity="one">%1$d punto</item>
+        <item quantity="many">%1$d puntos</item>
+        <item quantity="other">%1$d puntos</item>
+    </plurals>
+    <string name="cliente_no_encontrado">Cliente no encontrado</string>
+    <string name="cliente_no_encontrado_ayuda">El cliente puede crear su cuenta desde la app, con la opción «Crear cuenta» de la pantalla de inicio de sesión.</string>
+
+    <!-- Categorías del catálogo (3.1.1) -->
+    <string name="cat_titulo">Categorías</string>
+    <string name="cat_nueva">Nueva categoría</string>
+    <string name="cat_volver">Volver</string>
+    <string name="cat_cargando">Cargando categorías</string>
+    <string name="cat_vacio">Aún no hay categorías. Crea la primera con «Nueva categoría».</string>
+    <string name="cat_reintentar">Reintentar</string>
+    <string name="cat_renombrar">Renombrar</string>
+    <string name="cat_desactivar">Desactivar</string>
+    <string name="cat_activar">Activar</string>
+    <string name="cat_estado_activa">Activa</string>
+    <string name="cat_estado_inactiva">Desactivada</string>
+    <string name="cat_inactiva_aviso">Sus productos no aparecen en el menú mientras esté desactivada.</string>
+    <string name="cat_productos_ninguno">Sin productos</string>
+    <plurals name="cat_productos">
+        <item quantity="one">%1$d producto</item>
+        <item quantity="many">%1$d productos</item>
+        <item quantity="other">%1$d productos</item>
+    </plurals>
+    <string name="cat_form_titulo_nueva">Nueva categoría</string>
+    <string name="cat_form_titulo_renombrar">Renombrar categoría</string>
+    <string name="cat_form_nombre">Nombre de la categoría</string>
+    <string name="cat_form_crear">Crear categoría</string>
+    <string name="cat_form_guardar_nombre">Guardar nombre</string>
+    <string name="cat_form_guardando">Guardando</string>
+    <string name="cat_form_cancelar">Cancelar</string>
+    <string name="cat_confirmar_titulo">¿Desactivar «%1$s»?</string>
+    <string name="cat_confirmar_con_productos">%1$s dejarán de aparecer en el menú. Podrás reactivar la categoría cuando quieras y sus productos volverán.</string>
+    <string name="cat_confirmar_sin_productos">La categoría no tiene productos. Podrás reactivarla cuando quieras.</string>
+    <string name="cat_confirmar_accion">Sí, desactivar</string>
+    <string name="cat_error_nombre_obligatorio">Escribe el nombre de la categoría.</string>
+    <plurals name="cat_error_nombre_largo">
+        <item quantity="one">El nombre no puede superar %1$d carácter.</item>
+        <item quantity="many">El nombre no puede superar %1$d caracteres.</item>
+        <item quantity="other">El nombre no puede superar %1$d caracteres.</item>
+    </plurals>
+    <string name="cat_error_nombre_repetido">Ya existe una categoría con ese nombre.</string>
+    <string name="cat_error_servidor">Algo salió mal. Intenta de nuevo en unos minutos.</string>
+    <string name="cat_error_no_encontrada">Esa categoría ya no existe. Se actualizó la lista.</string>
+    <string name="cat_error_datos">Revisa los datos ingresados.</string>
+
+    <!-- Productos del catálogo (3.1.1) -->
+    <string name="cat_ver_productos">Ver productos</string>
+    <string name="prod_titulo">Productos</string>
+    <string name="prod_nuevo">Nuevo producto</string>
+    <string name="prod_ver_categorias">Categorías</string>
+    <string name="prod_cargando">Cargando productos</string>
+    <string name="prod_vacio">Aún no hay productos. Crea el primero con «Nuevo producto».</string>
+    <string name="prod_vacio_categoria">Esta categoría no tiene productos.</string>
+    <string name="prod_filtro_todas">Todas</string>
+    <string name="prod_precio_categoria">%1$s · %2$s</string>
+    <string name="prod_imagen_ninguna">Sin imagen</string>
+    <string name="prod_imagen_fallo">No se pudo cargar</string>
+    <string name="prod_stock_agotado">Agotado: 0 unidades</string>
+    <string name="prod_stock_pocas">Pocas unidades: %1$d</string>
+    <string name="prod_stock_disponible">Disponible: %1$d</string>
+    <string name="prod_en_menu">En el menú</string>
+    <string name="prod_fuera_desactivado">Fuera del menú: producto desactivado</string>
+    <string name="prod_fuera_categoria">Fuera del menú: su categoría está desactivada</string>
+    <string name="prod_editar">Editar</string>
+    <string name="prod_desactivar">Desactivar</string>
+    <string name="prod_activar">Activar</string>
+    <string name="prod_confirmar_titulo">¿Desactivar «%1$s»?</string>
+    <string name="prod_confirmar_texto">El producto dejará de aparecer en el menú. Podrás reactivarlo cuando quieras.</string>
+    <string name="prod_confirmar_accion">Sí, desactivar</string>
+    <string name="prod_form_titulo_nuevo">Nuevo producto</string>
+    <string name="prod_form_titulo_editar">Editar producto</string>
+    <string name="prod_form_nombre">Nombre del producto</string>
+    <string name="prod_form_descripcion">Descripción (opcional)</string>
+    <string name="prod_form_precio">Precio en pesos</string>
+    <string name="prod_form_categoria_elegir">Elige una categoría</string>
+    <string name="prod_form_sin_categorias">No hay categorías activas. Crea o activa una primero.</string>
+    <string name="prod_form_imagen">Enlace de la imagen (opcional)</string>
+    <string name="prod_form_existencias">Existencias iniciales (opcional)</string>
+    <string name="prod_form_existencias_fijas">Existencias actuales: %1$d. Se cambian con un ajuste de inventario, no aquí.</string>
+    <string name="prod_form_umbral">Aviso de pocas unidades (opcional)</string>
+    <string name="prod_form_crear">Crear producto</string>
+    <string name="prod_form_guardar">Guardar cambios</string>
+    <string name="prod_error_obligatorio">Este dato es obligatorio.</string>
+    <string name="prod_error_precio">Escribe el precio solo con números, mayor que cero y con hasta 2 decimales. Ejemplo: 6500 o 6500.50.</string>
+    <string name="prod_error_url">El enlace debe empezar por http:// o https://.</string>
+    <plurals name="prod_error_largo">
+        <item quantity="one">No puede superar %1$d carácter.</item>
+        <item quantity="many">No puede superar %1$d caracteres.</item>
+        <item quantity="other">No puede superar %1$d caracteres.</item>
+    </plurals>
+    <string name="prod_error_numero">Escribe un número entero entre 0 y %1$d.</string>
+    <string name="prod_error_no_encontrado">Ese producto ya no existe. Se actualizó la lista.</string>
+
+    <!-- Menú de solo lectura (3.3.1, SCRUM-91) -->
+    <string name="menu_titulo">Menú</string>
+    <string name="menu_volver">Volver al inicio</string>
+    <string name="menu_cargando">Cargando el menú</string>
+    <string name="menu_vacio">Por ahora no hay productos disponibles.</string>
+    <string name="menu_filtro_todas">Todas</string>
+    <string name="menu_stock_disponible">Disponible: %1$d</string>
+    <string name="menu_desactualizado">No se pudo actualizar el menú. Se muestra el último recibido; reintentando.</string>
+    <string name="menu_stock_pocas">Pocas unidades: %1$d</string>
+
+    <!-- Pantalla de cocina (3.3.1, SCRUM-92) -->
+    <string name="cocina_titulo">Cocina</string>
+    <string name="cocina_volver">Volver al inicio</string>
+    <string name="cocina_cargando">Cargando las comandas</string>
+    <string name="cocina_vacio">No hay comandas en cocina por ahora.</string>
+    <string name="cocina_conectando">Conectando para recibir comandas al instante…</string>
+    <string name="cocina_sin_conexion">Sin conexión. Las comandas pueden estar desactualizadas; reintentando.</string>
+    <string name="cocina_sin_conexion_reintento">Sin conexión. Las comandas pueden estar desactualizadas; reintentando en %1$d s.</string>
+    <string name="cocina_desactualizada">No se pudo actualizar la lista. Se muestra la última recibida y puede estar atrasada; reintentando.</string>
+    <string name="cocina_enviada_a_las">Enviada a las %1$s</string>
+    <string name="cocina_estado_pendiente">Pendiente</string>
+    <string name="cocina_estado_en_preparacion">En preparación</string>
+    <string name="cocina_estado_lista">Lista</string>
+    <string name="cocina_item">%1$d × %2$s</string>
+    <string name="cocina_agregado">Agregado</string>
+    <string name="cocina_observaciones">Observaciones: %1$s</string>
+
+    <string name="inv_ajustar">Ajustar existencias</string>
+    <string name="inv_ajuste_titulo">Ajustar existencias de %1$s</string>
+    <string name="inv_stock_actual">Existencias actuales: %1$d</string>
+    <string name="inv_entrada">Entrada manual</string>
+    <string name="inv_salida">Salida manual</string>
+    <string name="inv_merma">Merma</string>
+    <string name="inv_venta">Venta</string>
+    <string name="inv_movimiento_generico">Movimiento</string>
+    <string name="inv_cantidad">Cantidad de unidades</string>
+    <string name="inv_concepto">Concepto del ajuste</string>
+    <string name="inv_cantidad_invalida">Ingresa una cantidad entera mayor que cero.</string>
+    <string name="inv_concepto_invalido">Ingresa un concepto de hasta 255 caracteres.</string>
+    <string name="inv_fecha_invalida">Usa una fecha válida con formato AAAA-MM-DD.</string>
+    <string name="inv_rango_invalido">La fecha final debe ser igual o posterior a la inicial.</string>
+    <string name="inv_producto_no_encontrado">El producto ya no está disponible. Actualiza la lista.</string>
+    <string name="inv_error">No se pudo completar la operación de inventario.</string>
+    <string name="inv_historial">Historial de inventario</string>
+    <string name="inv_volver">Volver a productos</string>
+    <string name="inv_filtrar">Filtrar</string>
+    <string name="inv_filtro_producto">Nombre del producto</string>
+    <string name="inv_desde">Desde (AAAA-MM-DD)</string>
+    <string name="inv_hasta">Hasta (AAAA-MM-DD)</string>
+    <string name="inv_sin_movimientos">No hay movimientos para estos filtros.</string>
+    <string name="inv_movimiento">%1$s · %2$d unidades</string>
+    <string name="inv_cambio_stock">Existencias: %1$d → %2$d</string>
+    <string name="inv_fecha_usuario">%1$s · %2$s</string>
+    <string name="inv_alertas_titulo">Productos que requieren reposición</string>
+    <string name="inv_alerta_producto">%1$s · %2$d de %3$d unidades mínimas</string>
+    <plurals name="inv_alertas_restantes">
+        <item quantity="one">%d producto más</item>
+        <item quantity="other">%d productos más</item>
+    </plurals>
+    <string name="inv_ver_inventario">Ver inventario</string>
+
+    <!-- Mesas y comandas (4.1.1) -->
+    <string name="mesas_titulo">Mapa de mesas</string>
+    <string name="mesas_nueva">Nueva mesa</string>
+    <string name="mesas_volver">Volver</string>
+    <string name="mesas_cargando">Cargando mesas</string>
+    <string name="mesas_vacio_admin">Aún no hay mesas. Crea la primera con «Nueva mesa».</string>
+    <string name="mesas_vacio_mesero">Aún no hay mesas. Pídele al administrador que las cree.</string>
+    <string name="mesas_resumen">%1$d disponibles · %2$d ocupadas</string>
+    <string name="mesas_ayuda">Elige una mesa disponible para armar una comanda o una ocupada para abrir la que ya tiene.</string>
+    <string name="mesa_estado_disponible">Disponible</string>
+    <string name="mesa_estado_ocupada">Ocupada</string>
+    <string name="mesa_abrir_comanda">Abrir comanda existente</string>
+    <string name="mesas_actualizar">Actualizar mesas</string>
+    <string name="mesa_descripcion">%1$s, %2$s</string>
+    <string name="mesa_creada">Mesa «%1$s» creada. Ya aparece disponible.</string>
+    <string name="mesa_form_titulo">Nueva mesa</string>
+    <string name="mesa_form_nombre">Nombre de la mesa</string>
+    <string name="mesa_form_placeholder">Ej.: Mesa 5, Terraza 2</string>
+    <string name="mesa_form_crear">Crear mesa</string>
+    <string name="mesa_form_guardando">Creando…</string>
+    <string name="mesa_form_cancelar">Cancelar</string>
+    <string name="mesa_error_vacio">Escribe el nombre de la mesa.</string>
+    <string name="mesa_error_largo">El nombre no puede superar 30 caracteres.</string>
+    <string name="mesa_error_repetido">Ya existe una mesa con ese nombre.</string>
+
+    <string name="comanda_titulo">Comanda · %1$s</string>
+    <string name="comanda_resumen_titulo">Resumen · %1$s</string>
+    <string name="comanda_volver_mesas">Volver a las mesas</string>
+    <string name="comanda_cargando_menu">Cargando productos</string>
+    <string name="comanda_actualizando_menu">Actualizando productos y precios</string>
+    <string name="comanda_cargando_detalle">Cargando comanda</string>
+    <string name="comanda_no_encontrada">Esta comanda ya no está disponible.</string>
+    <string name="comanda_menu_vacio">No hay productos disponibles en el menú.</string>
+    <string name="comanda_filtro_todas">Todas</string>
+    <string name="comanda_agregar">Agregar una unidad de %1$s</string>
+    <string name="comanda_quitar">Quitar una unidad de %1$s</string>
+    <string name="comanda_cantidad">%1$d unidades de %2$s</string>
+    <string name="comanda_sin_mas_stock">Sin más unidades</string>
+    <string name="comanda_observaciones">Observaciones</string>
+    <string name="comanda_observaciones_ayuda">Opcional, máximo %1$d caracteres</string>
+    <string name="comanda_precio_unidad">%1$s c/u</string>
+    <string name="comanda_linea_cantidad">%1$d × %2$s</string>
+    <plurals name="comanda_unidades">
+        <item quantity="one">%d producto</item>
+        <item quantity="other">%d productos</item>
+    </plurals>
+    <string name="comanda_ver_resumen">Ver resumen</string>
+    <string name="comanda_vacia_ayuda">Agrega al menos un producto para continuar.</string>
+    <string name="comanda_error_vacia">La comanda está vacía: agrega al menos un producto.</string>
+    <string name="comanda_subtotal">Subtotal</string>
+    <string name="comanda_descuento">Descuento</string>
+    <string name="comanda_total">Total</string>
+    <string name="comanda_guardar">Guardar comanda</string>
+    <string name="comanda_guardando">Guardando…</string>
+    <string name="comanda_seguir_editando">Seguir editando</string>
+    <string name="comanda_detalle_estado">Comanda #%1$d · %2$s</string>
+    <string name="comanda_estado_pendiente">Pendiente de envío</string>
+    <string name="comanda_estado_enviada">Enviada a cocina</string>
+    <string name="comanda_estado_cerrada">Cerrada</string>
 
     <!-- Cobros y confirmación de pago (6.1.1) -->
     <string name="cobros_titulo">Cobros</string>

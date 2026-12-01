@@ -39,11 +39,11 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 
 ## Stack tecnológico
 
-- **Frontend/Mobile:** Android (Kotlin/Java)
-- **Backend:** Spring Boot
-- **Tiempo real:** WebSocket STOMP sobre SockJS (para cocina y notificaciones)
-- **Notificaciones push:** Firebase Cloud Messaging (FCM)
-- **Red:** Requiere Wi-Fi local para comunicación cocina; admin puede acceder remotamente vía internet
+- **App:** Android 8.0 o superior, Kotlin y Jetpack Compose
+- **Backend:** Java 21, Spring Boot, PostgreSQL y migraciones Flyway
+- **Tiempo real:** STOMP sobre WebSocket para comandas y catálogo. Android usa WebSocket directo al endpoint SockJS del backend.
+- **Alojamiento acordado:** backend en Render y PostgreSQL gestionado en Neon
+- **Notificaciones push previstas:** Firebase Cloud Messaging (FCM)
 - **Seguridad:** Contraseñas con bcrypt, HTTPS, tokens en Android Keystore
 
 ---
@@ -51,18 +51,25 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 ## Roles del sistema (5 roles)
 
 1. **Administrador** — gestión de productos, inventario, usuarios, caja, recompensas; acceso remoto
-2. **Mesero** — crear comandas por mesa, enviar a cocina, cobrar, buscar clientes
+2. **Mesero** — crear comandas por mesa, enviar a cocina, cobrar, buscar clientes por documento
 3. **Cajero** — registrar pagos en efectivo, solicitar retiros, cierre de caja
 4. **Cocinero** — ver comandas en tiempo real, cambiar estado (pendiente → en preparación → listo)
-5. **Cliente** — registrarse, acumular puntos de fidelidad, canjear recompensas, ver promociones
+5. **Cliente** — crear su cuenta desde la app, iniciar sesión con su documento, recuperar su contraseña por correo, acumular puntos de fidelidad, canjear recompensas, ver promociones
 
 ---
 
-## Módulos principales
+## Estado del código y guías
+
+- `main` incorpora **3.2.1 Control de existencias** (PR #27) y **3.3.1 Menú y cocina** (PR #29). El control de existencias incluye ajustes e historial, alerta de stock bajo y descuento al confirmar una comanda. El menú oculta agotados. Cocina muestra comandas activas de solo lectura y recarga tras la confirmación de la suscripción en tiempo real.
+- El backend y la app también incluyen autenticación, administración del personal, permisos, catálogo, búsqueda de clientes y las funciones de cuenta y protección de datos de 7.1.1 y 8.4.1. Los módulos que se describen abajo incluyen funciones planificadas.
+- [Arranque local del backend y variables de despliegue](backend/README.md) · [Compilar Android y probar en teléfono](android/README.md) · [Evidencia pendiente de dispositivo](android/README.md#pruebas-en-teléfono-y-evidencia).
+- El equipo y el patrocinador aprobaron el **21/11/2026 (CC-03)** iniciar los despliegues internos continuos con Render y Neon durante el desarrollo. La **v1.0 de producción** corresponde al cierre de **8.5.1**. La evidencia del primer despliegue interno está pendiente en el seguimiento del proyecto.
+
+## Módulos del alcance
 
 ### Módulo 1 — Usuarios y permisos (RF-01 a RF-05)
-- Login con email/contraseña
-- CRUD de usuarios + asignación de roles (solo admin)
+- Login: el personal con correo y contraseña; el cliente con su número de documento y contraseña
+- CRUD de las cuentas del personal + asignación de roles (solo admin); las cuentas de cliente las crea el propio cliente
 - Control de acceso: 403 en API + mensaje en UI para acciones no autorizadas
 - Acceso remoto del admin desde cualquier red
 
@@ -72,6 +79,7 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 - Ajustes manuales de inventario con justificación
 - Umbral mínimo de stock por producto → alerta visual al admin
 - Historial de movimientos de inventario con filtros
+- Menú de solo lectura por categoría con precio y existencias vigentes para mesero y cliente, también accesible al administrador
 
 ### Módulo 3 — Comandas y Pedidos (RF-15 a RF-27)
 - Mapa de mesas → abrir comanda por mesa
@@ -98,11 +106,12 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 - Apertura de nueva jornada con base del cierre anterior
 
 ### Módulo 6 — Fidelización (RF-50 a RF-62)
-- Registro de clientes: nombre, apellido, documento, celular + aceptación Ley 1581
+- Registro del cliente desde la app: nombre, apellido, documento, celular, correo y contraseña + aceptación Ley 1581
+- Recuperación de la contraseña del cliente con un código enviado a su correo
 - 1 punto por pedido pagado (RF-52); el saldo se guarda en el cliente y los puntos no vencen
 - Descuento de puntos al canjear una recompensa o una promoción
 - Admin configura recompensas (puntos mínimos, costo en puntos, beneficio) y promociones temporales con costo en puntos (p. ej. 2x1, 50 % de descuento); puede crearlas y desactivarlas
-- Búsqueda de cliente por documento en ≤ 2 s
+- Búsqueda de cliente por documento en ≤ 2 s (mesero y administrador)
 - Recompensas de un solo uso marcadas como usadas para evitar doble canje
 - Notificaciones push al cliente sobre nuevas recompensas y promociones vigentes
 
@@ -113,9 +122,9 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 | Hito | Fecha |
 |---|---|
 | Inicio de desarrollo (Sprint 0) | 28/10/2026 |
-| Módulos admin, pedidos y cocina terminados | 15/11/2026 |
-| Módulo fidelización + pago QR terminados | 29/11/2026 |
-| Prueba piloto y entrega final v1.0 | 15/12/2026 |
+| Inicio acordado del despliegue continuo interno (CC-03) | 21/11/2026 |
+| Fin de la línea base planificada tras CC-03 | 12/12/2026 |
+| Fecha límite del curso para la entrega y el piloto de la v1.0 | 15/12/2026 |
 
 ---
 
@@ -126,13 +135,14 @@ La cafetería registraba pedidos e inventario a mano, lo que generaba:
 - Sin integración con pasarela de pagos (el QR es solo visual; la confirmación es manual)
 - Sin pedidos a domicilio
 - Sin compra de insumos
+- Las vistas independientes de consulta de caja del cajero y de consulta financiera del administrador (RF-38 y RF-39) se retiraron de la v1.0 en CC-03. El alcance conserva el historial de movimientos y los informes de cierre.
 
 ---
 
 ## Repositorios
 
 - **Este repo** — código fuente de la app Android + backend
-- **Documentation-Repo** — acta de constitución, EDT, historias de usuario, requerimientos, cronograma
+- **Documentation-Repo** — acta, EDT y su diccionario, historias, requisitos, cronograma vigente y seguimiento de riesgos. [Documentación del proyecto](https://github.com/Apresso-Project/Documentation-Repo)
 
 ---
 

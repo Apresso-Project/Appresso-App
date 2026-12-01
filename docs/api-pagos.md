@@ -92,12 +92,15 @@ La jornada actual es la abierta; si no hay ninguna, la última que existió (o `
 
 - **Jornada automática.** Mientras no exista el flujo de apertura de jornada (RF-49), si se confirma un pago sin jornada abierta se abre una con saldo inicial de efectivo 0 y queda auditado (`JORNADA_ABIERTA_AUTOMATICA`). Cuando se implemente RF-49, esto debería pasar a rechazar el pago con un mensaje.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
-- **El cajero ya no cierra comandas a mano:** el cierre ocurre al confirmar el pago. (`ComandaService.cambiarEstado` hacia `CERRADA` sigue existiendo y no genera pago; se revisará con la cancelación de comandas, RF-63.)
+- **El cierre normal de una comanda es el pago.** Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. El `PATCH /api/comandas/{id}/estado` hacia `CERRADA` (HU 4.1.1) sigue existiendo y **no genera pago**: una comanda cerrada sin pago se trata como cancelada. Se revisará con la cancelación de comandas (RF-63, entregable 4.2.2).
 - **Pendiente en otras historias:** consultar pagos del día (RF-38), puntos de fidelización por pago (RF-52), QR (6.2.1), ingresos y retiros (6.3.1).
 
 ## Ejemplos
 
 ```bash
+# Administrador consulta los saldos
+curl http://localhost:8080/api/caja/saldos -H "Authorization: Bearer $TOKEN_ADMIN"
+
 # Cajero cobra en efectivo
 curl -X POST http://localhost:8080/api/pagos/efectivo \
   -H "Authorization: Bearer $TOKEN_CAJERO" -H "Content-Type: application/json" \
@@ -108,10 +111,17 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
   -H "Authorization: Bearer $TOKEN_MESERO" -H "Content-Type: application/json" \
   -d '{"comandaId":18}'
 
-# Administrador consulta los saldos
-curl http://localhost:8080/api/caja/saldos -H "Authorization: Bearer $TOKEN_ADMIN"
 ```
 
+## Pruebas (SCRUM-108)
+
+`cd backend && ./gradlew test` ejecuta `PagoControllerTest` (seguridad real, H2 y las mismas migraciones de producción). Cubre:
+
+- **Quién confirma qué:** el cajero y el administrador, efectivo y transferencia; el mesero, solo transferencia (403 en efectivo); cocinero y cliente, ninguno (403); sin sesión, 401.
+- **Un solo pago por comanda:** el segundo intento responde 409 aunque cambie el medio o el usuario, y no cambia ningún saldo; el reintento con el mismo identificador de operación devuelve el pago de antes sin sumar otra vez.
+- **Los saldos no se cruzan:** un pago en efectivo solo sube el efectivo; una transferencia solo sube las transferencias; varios pagos mezclados suman cada uno a su saldo; un retiro en efectivo solo baja el efectivo; un pago rechazado no mueve ningún saldo.
+- **Contrato:** campos exactos de la respuesta, formato de los errores (400, 404, 409) y quién consulta `GET /api/caja/saldos`.
+- **Efectos:** la comanda queda `CERRADA`, la mesa `DISPONIBLE`, se publica el evento de tiempo real y el pago queda en el libro de caja y en la auditoría.
 ## En la app Android
 
 - `PagosApi` y `PagosRepository` (`data/remote`, `data/pagos`): cada código de este contrato se traduce a un `ResultadoPago`. El valor se lee como `BigDecimal`, nunca como `Double`.
