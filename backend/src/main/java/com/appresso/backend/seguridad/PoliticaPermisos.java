@@ -103,7 +103,8 @@ public final class PoliticaPermisos {
 			regla(POST, "/api/comandas/*/confirmar", "/api/comandas/1/confirmar", solo(ADMINISTRADOR, MESERO), "RF-18"),
 			regla(PUT, "/api/comandas/*/cliente", "/api/comandas/1/cliente", solo(ADMINISTRADOR, MESERO), "RF-22"),
 			regla(POST, "/api/comandas/*/recompensa", "/api/comandas/1/recompensa", solo(ADMINISTRADOR, MESERO), "RF-58"),
-			regla(GET, "/api/comandas/**", "/api/comandas", solo(ADMINISTRADOR, MESERO, CAJERO, COCINERO),
+			regla(GET, "/api/comandas", "/api/comandas", solo(ADMINISTRADOR, MESERO), "RF-19"),
+			regla(GET, "/api/comandas/**", "/api/comandas/1", solo(ADMINISTRADOR, MESERO, CAJERO, COCINERO),
 					"RF-19, RF-23"),
 			regla(CUALQUIERA, "/api/comandas/**", "/api/comandas/1", NADIE, "—"),
 

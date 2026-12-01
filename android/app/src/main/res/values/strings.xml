@@ -428,6 +428,38 @@
     <string name="comanda_estado_pendiente">Pendiente de envío</string>
     <string name="comanda_estado_enviada">Enviada a cocina</string>
     <string name="comanda_estado_cerrada">Cerrada</string>
+    <string name="comanda_confirmar_envio">Confirmar y enviar a cocina</string>
+    <string name="comanda_enviando">Enviando a cocina…</string>
+    <string name="comanda_envio_sin_conexion">Se perdió la conexión durante el envío. Consulta el estado antes de volver a intentarlo.</string>
+    <string name="comanda_envio_sin_confirmar">No se pudo verificar el envío. Consulta el estado de la comanda.</string>
+    <string name="comanda_consultar_estado">Consultar estado</string>
+    <string name="comanda_vincular_cliente">Vincular cliente</string>
+    <string name="comanda_buscar_vincular">Buscar y vincular</string>
+    <string name="comanda_vinculando">Vinculando…</string>
+    <string name="comanda_continuar_sin_cliente">Continuar sin vincular</string>
+    <string name="comanda_cliente_vinculado">Cliente vinculado</string>
+    <string name="comanda_consultar_cliente">Consultar cliente por documento</string>
+    <string name="comanda_recompensas_disponibles">Recompensas disponibles</string>
+    <string name="comanda_sin_recompensas">Sin recompensas disponibles.</string>
+    <plurals name="comanda_costo_recompensa">
+        <item quantity="one">Canje por %1$d punto</item>
+        <item quantity="other">Canje por %1$d puntos</item>
+    </plurals>
+    <string name="comandas_del_dia">Comandas del día</string>
+    <string name="comanda_volver_listado">Volver al listado</string>
+    <string name="comandas_filtro_estado">Estado</string>
+    <string name="comandas_filtro_mesa">Mesa</string>
+    <string name="comandas_todos_estados">Todos los estados</string>
+    <string name="comandas_todas_mesas">Todas las mesas</string>
+    <string name="comandas_quitar_filtros">Quitar filtros</string>
+    <plurals name="comandas_resultados">
+        <item quantity="one">%1$d comanda</item>
+        <item quantity="other">%1$d comandas</item>
+    </plurals>
+    <string name="comandas_cargando">Cargando comandas del día</string>
+    <string name="comandas_sin_resultados">No hay comandas para estos filtros.</string>
+    <string name="comandas_error_mesas">No se pudo cargar el filtro de mesas. %1$s</string>
+    <string name="comandas_fila">Comanda #%1$d · %2$s</string>
 
     <!-- Cobros y confirmación de pago (6.1.1) -->
     <string name="cobros_titulo">Cobros</string>

@@ -238,7 +238,8 @@ public class ClienteService {
 		clientes.borrarNotificaciones(clienteId);
 		dispositivos.borrarDeCuenta(usuarioId);
 		codigos.borrarDeCuenta(usuarioId);
-		Cliente cliente = clientes.findById(clienteId).orElseThrow(ClienteNoEncontradoException::new);
+		// Serializa la supresión con la vinculación a comandas antes de decidir entre borrar y anonimizar.
+		Cliente cliente = clientes.bloquearPorId(clienteId).orElseThrow(ClienteNoEncontradoException::new);
 		Usuario cuenta = cliente.getUsuario();
 
 		cliente.setUsuario(null);

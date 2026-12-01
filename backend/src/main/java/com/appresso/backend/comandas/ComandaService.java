@@ -1,7 +1,7 @@
 package com.appresso.backend.comandas;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.appresso.backend.fidelizacion.Cliente;
 import com.appresso.backend.fidelizacion.ClienteRepository;
+import com.appresso.backend.fidelizacion.DocumentoIdentidad;
 import com.appresso.backend.fidelizacion.Recompensa;
 import com.appresso.backend.fidelizacion.RecompensaRepository;
 import com.appresso.backend.inventario.Producto;
@@ -52,10 +53,12 @@ public class ComandaService {
 	private final HistorialComandaRepository historial;
 	private final ProductoService productoService;
 	private final PublicadorTiempoReal publicador;
+	private final Clock reloj;
 
 	public ComandaService(ComandaRepository comandas, MesaRepository mesas, ProductoRepository productos,
 			UsuarioRepository usuarios, ClienteRepository clientes, RecompensaRepository recompensas,
-			HistorialComandaRepository historial, ProductoService productoService, PublicadorTiempoReal publicador) {
+			HistorialComandaRepository historial, ProductoService productoService, PublicadorTiempoReal publicador,
+			Clock reloj) {
 		this.comandas = comandas;
 		this.mesas = mesas;
 		this.productos = productos;
@@ -65,6 +68,7 @@ public class ComandaService {
 		this.historial = historial;
 		this.productoService = productoService;
 		this.publicador = publicador;
+		this.reloj = reloj;
 	}
 
 	/** Crea una comanda PENDIENTE sin cliente ni descuento. */
@@ -100,10 +104,11 @@ public class ComandaService {
 			}
 			recompensa = recompensas.findById(recompensaId).orElseThrow(() -> new SolicitudComandaInvalidaException(
 					"recompensaId", "La recompensa " + recompensaId + " no existe"));
-			CalculadoraComanda.validarAutorizado(recompensa, cliente.getPuntos(), LocalDate.now());
+			CalculadoraComanda.validarAutorizado(recompensa, cliente.getPuntos(), LocalDate.now(reloj));
 		}
 
 		Comanda comanda = new Comanda();
+		comanda.setFechaCreacion(reloj.instant());
 		comanda.setMesa(mesa);
 		comanda.setMesero(mesero);
 		comanda.setCliente(cliente);
@@ -145,7 +150,7 @@ public class ComandaService {
 
 		comanda.setEstado(nuevo);
 		if (nuevo == EstadoComanda.ENVIADA) {
-			comanda.setFechaEnvio(Instant.now());
+			comanda.setFechaEnvio(reloj.instant());
 			// Las comandas toman los bloqueos de productos en el mismo orden.
 			List<DetalleComanda> detalles = comanda.getDetalles().stream()
 					.sorted(Comparator.comparing(d -> d.getProducto().getId()))
@@ -161,6 +166,32 @@ public class ComandaService {
 
 		publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, datos(comanda, anterior, List.of()));
 		return comanda;
+	}
+
+	/** Vincula una comanda activa a un cliente por documento (RF-22). */
+	@Transactional
+	public Cliente vincularCliente(Long comandaId, String documento, Long usuarioId) {
+		String normalizado = DocumentoIdentidad.normalizar(documento);
+		if (!DocumentoIdentidad.esValido(normalizado)) {
+			throw new SolicitudComandaInvalidaException("documento", DocumentoIdentidad.MENSAJE_INVALIDO);
+		}
+		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
+		EstadoComanda estado = comanda.getEstado();
+		if (estado == EstadoComanda.CERRADA) {
+			throw new ConflictoComandaException("Una comanda cerrada no admite cambios de cliente");
+		}
+		Cliente cliente = clientes.bloquearRegistradoPorDocumento(normalizado)
+				.orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
+		if (comanda.getCliente() != null && cliente.getId().equals(comanda.getCliente().getId())) {
+			return cliente;
+		}
+		if (comanda.getRecompensa() != null) {
+			throw new ConflictoComandaException("documento", "No se puede cambiar el cliente de una comanda con recompensa");
+		}
+		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
+		comanda.setCliente(cliente);
+		registrar(comanda, estado, estado, "Cliente vinculado", usuario);
+		return cliente;
 	}
 
 	/**

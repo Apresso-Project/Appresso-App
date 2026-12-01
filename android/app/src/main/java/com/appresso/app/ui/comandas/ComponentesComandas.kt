@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
+import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.ui.theme.Caramel
 import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Error
@@ -174,6 +175,19 @@ internal fun textoDe(error: ErrorComanda): String = when (error) {
     ErrorComanda.SinConexion -> stringResource(R.string.error_sin_conexion)
     ErrorComanda.ErrorDelServidor -> stringResource(R.string.cat_error_servidor)
     ErrorComanda.NoEncontrada -> stringResource(R.string.comanda_no_encontrada)
+    ErrorComanda.DocumentoInvalido -> stringResource(R.string.registro_error_documento)
+    ErrorComanda.ClienteNoEncontrado -> stringResource(R.string.cliente_no_encontrado)
     is ErrorComanda.SinPermiso -> error.mensajeServidor ?: stringResource(R.string.error_prohibido)
     is ErrorComanda.DelServidor -> error.mensaje
 }
+
+@Composable
+internal fun textoDe(estado: EstadoComanda): String = stringResource(
+    when (estado) {
+        EstadoComanda.PENDIENTE -> R.string.comanda_estado_pendiente
+        EstadoComanda.ENVIADA -> R.string.comanda_estado_enviada
+        EstadoComanda.EN_PREPARACION -> R.string.cocina_estado_en_preparacion
+        EstadoComanda.LISTA -> R.string.cocina_estado_lista
+        EstadoComanda.CERRADA -> R.string.comanda_estado_cerrada
+    },
+)

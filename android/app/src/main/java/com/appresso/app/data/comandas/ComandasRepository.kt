@@ -26,6 +26,13 @@ interface ComandasRepository {
 
     suspend fun consultarComanda(id: Long): ResultadoCatalogo<Comanda>
 
+    suspend fun confirmar(id: Long): ResultadoCatalogo<Comanda>
+
+    suspend fun listarDelDia(estado: EstadoComanda?, mesaId: Long?): ResultadoCatalogo<List<ComandaResumen>>
+
+    /** Un documento no registrado devuelve una ficha nula; una comanda inexistente devuelve NoEncontrado. */
+    suspend fun vincularCliente(id: Long, documento: String): ResultadoCatalogo<ClienteVinculado?>
+
     /** Transición no permitida o de un rol que no corresponde → `DatosInvalidos`. */
     suspend fun cambiarEstado(id: Long, estado: EstadoComanda): ResultadoCatalogo<Comanda>
 }
