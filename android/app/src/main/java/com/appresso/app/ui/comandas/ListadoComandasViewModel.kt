@@ -69,6 +69,13 @@ class ListadoComandasViewModel(private val repositorio: ComandasRepository) : Vi
 
     fun filtrarPorMesa(id: Long?) = filtrar(_estado.value.filtroEstado, id)
 
+    fun quitarFiltros() = filtrar(null, null)
+
+    fun cerrar() {
+        pausar()
+        _estado.value = ListadoComandasUiState()
+    }
+
     private fun filtrar(estado: EstadoComanda?, mesaId: Long?) {
         val actual = _estado.value
         if (actual.filtroEstado == estado && actual.filtroMesaId == mesaId) return

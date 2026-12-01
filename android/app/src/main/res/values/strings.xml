@@ -451,6 +451,11 @@
     <string name="comandas_filtro_mesa">Mesa</string>
     <string name="comandas_todos_estados">Todos los estados</string>
     <string name="comandas_todas_mesas">Todas las mesas</string>
+    <string name="comandas_quitar_filtros">Quitar filtros</string>
+    <plurals name="comandas_resultados">
+        <item quantity="one">%1$d comanda</item>
+        <item quantity="other">%1$d comandas</item>
+    </plurals>
     <string name="comandas_cargando">Cargando comandas del día</string>
     <string name="comandas_sin_resultados">No hay comandas para estos filtros.</string>
     <string name="comandas_error_mesas">No se pudo cargar el filtro de mesas. %1$s</string>

@@ -209,6 +209,34 @@ class ComandasControllerTest {
 	}
 
 	@Test
+	void elFiltroIncluyeTodasLasEnviadasYElHistorialDeCadaMesa() throws Exception {
+		Mesa otraMesa = mesa();
+		long primera = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), null, null)));
+		long segunda = idDe(crearComanda(mesero, cuerpoComanda(otraMesa, item(cafe, 1, null), null, null)));
+		enviar(como(post("/api/comandas/{id}/confirmar", primera), mesero)).andExpect(status().isOk());
+		enviar(como(post("/api/comandas/{id}/confirmar", segunda), mesero)).andExpect(status().isOk());
+
+		enviar(como(get("/api/comandas").param("estado", "ENVIADA"), mesero))
+				.andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+				.andExpect(jsonPath("$[0].id").value(segunda))
+				.andExpect(jsonPath("$[1].id").value(primera));
+
+		pasarA(primera, "EN_PREPARACION", cocinero).andExpect(status().isOk());
+		pasarA(primera, "LISTA", cocinero).andExpect(status().isOk());
+		pasarA(primera, "CERRADA", cajero).andExpect(status().isOk());
+		long tercera = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), null, null)));
+		enviar(como(post("/api/comandas/{id}/confirmar", tercera), mesero)).andExpect(status().isOk());
+
+		enviar(como(get("/api/comandas").param("mesaId", mesa.getId().toString()), mesero))
+				.andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(2)))
+				.andExpect(jsonPath("$[0].id").value(tercera)).andExpect(jsonPath("$[0].estado").value("ENVIADA"))
+				.andExpect(jsonPath("$[1].id").value(primera)).andExpect(jsonPath("$[1].estado").value("CERRADA"));
+		enviar(como(get("/api/comandas").param("estado", "ENVIADA").param("mesaId", mesa.getId().toString()), mesero))
+				.andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)))
+				.andExpect(jsonPath("$[0].id").value(tercera));
+	}
+
+	@Test
 	void listadoDelDiaRechazaFiltrosInvalidosYRolesSinPermiso() throws Exception {
 		enviar(como(get("/api/comandas").param("estado", "NUEVA"), mesero)).andExpect(status().isBadRequest());
 		enviar(como(get("/api/comandas").param("mesaId", "abc"), mesero)).andExpect(status().isBadRequest());

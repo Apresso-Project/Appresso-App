@@ -17,12 +17,15 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,52 +48,96 @@ fun ListadoComandasRoute(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     PantallaProvisional(titulo = stringResource(R.string.comandas_del_dia)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            val estados = listOf(null to stringResource(R.string.comandas_todos_estados)) +
-                EstadoComanda.entries.map { it to textoDe(it) }
-            val mesas = listOf(null to stringResource(R.string.comandas_todas_mesas)) +
-                estado.mesas.map { it.id to it.nombre }
-            Selector(
-                etiqueta = stringResource(R.string.comandas_filtro_estado),
-                opciones = estados,
-                seleccionado = estado.filtroEstado,
-                onSeleccionar = viewModel::filtrarPorEstado,
-                modifier = Modifier.weight(1f),
-            )
-            Selector(
-                etiqueta = stringResource(R.string.comandas_filtro_mesa),
-                opciones = mesas,
-                seleccionado = estado.filtroMesaId,
-                onSeleccionar = viewModel::filtrarPorMesa,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        estado.errorMesas?.takeUnless { it == estado.error }?.let {
-            MensajeConBorde(stringResource(R.string.comandas_error_mesas, textoDe(it)))
-        }
-        estado.error?.let { MensajeConBorde(textoDe(it)) }
-        when {
-            estado.cargando && estado.comandas.isEmpty() ->
-                Centrado { Cargando(stringResource(R.string.comandas_cargando)) }
-            estado.comandas.isEmpty() -> Centrado {
-                if (estado.error == null) Text(stringResource(R.string.comandas_sin_resultados), color = Muted)
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "filtros") {
+                Filtros(estado, viewModel::filtrarPorEstado, viewModel::filtrarPorMesa)
             }
-            else -> LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                items(estado.comandas, key = { it.id }) { comanda ->
-                    FilaComanda(comanda) { onAbrir(comanda) }
+            val hayFiltros = estado.filtroEstado != null || estado.filtroMesaId != null
+            if (hayFiltros || estado.comandas.isNotEmpty()) {
+                item(key = "resumen") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val cantidad = estado.comandas.size
+                        if (cantidad > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.comandas_resultados, cantidad, cantidad),
+                                color = Muted,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        if (hayFiltros) {
+                            TextButton(onClick = viewModel::quitarFiltros) {
+                                Text(stringResource(R.string.comandas_quitar_filtros), color = Espresso)
+                            }
+                        }
+                    }
                 }
             }
+            estado.errorMesas?.takeUnless { it == estado.error }?.let {
+                item(key = "error-mesas") { MensajeConBorde(stringResource(R.string.comandas_error_mesas, textoDe(it))) }
+            }
+            estado.error?.let { item(key = "error") { MensajeConBorde(textoDe(it)) } }
+            if (estado.comandas.isEmpty() && (estado.cargando || estado.error == null)) {
+                item(key = "estado") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (estado.cargando) {
+                            Cargando(stringResource(R.string.comandas_cargando))
+                        } else {
+                            Text(stringResource(R.string.comandas_sin_resultados), color = Muted)
+                        }
+                    }
+                }
+            }
+            items(estado.comandas, key = { it.id }) { comanda ->
+                FilaComanda(comanda) { onAbrir(comanda) }
+            }
         }
-        BotonSecundario(
-            stringResource(R.string.mesas_actualizar),
-            viewModel::actualizar,
-            Modifier.fillMaxWidth(),
-            habilitado = !estado.cargando && !estado.cargandoMesas,
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            BotonSecundario(stringResource(R.string.mesas_titulo), onVolver, Modifier.weight(1f))
+            BotonSecundario(
+                stringResource(R.string.mesas_actualizar),
+                viewModel::actualizar,
+                Modifier.weight(1f),
+                habilitado = !estado.cargando && !estado.cargandoMesas,
+            )
+        }
+    }
+}
+
+@Composable
+private fun Filtros(
+    estado: ListadoComandasUiState,
+    onEstado: (EstadoComanda?) -> Unit,
+    onMesa: (Long?) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        val estados = listOf(null to stringResource(R.string.comandas_todos_estados)) +
+            EstadoComanda.entries.map { it to textoDe(it) }
+        val mesas = listOf(null to stringResource(R.string.comandas_todas_mesas)) +
+            estado.mesas.map { it.id to it.nombre }
+        Selector(
+            etiqueta = stringResource(R.string.comandas_filtro_estado),
+            opciones = estados,
+            seleccionado = estado.filtroEstado,
+            onSeleccionar = onEstado,
+            modifier = Modifier.weight(1f),
         )
-        BotonSecundario(stringResource(R.string.comanda_volver_mesas), onVolver, Modifier.fillMaxWidth())
+        Selector(
+            etiqueta = stringResource(R.string.comandas_filtro_mesa),
+            opciones = mesas,
+            seleccionado = estado.filtroMesaId,
+            onSeleccionar = onMesa,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 

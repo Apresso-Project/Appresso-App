@@ -73,7 +73,10 @@ class ComandasRepositoryRemotoTest {
         servidor.enqueue(
             json(
                 200,
-                """[{"id":12,"mesaId":3,"mesaNombre":"Mesa 3","estado":"CERRADA","total":17500.50,"fechaCreacion":"2026-11-26T15:00:00Z"}]""",
+                """[
+                  {"id":12,"mesaId":3,"mesaNombre":"Mesa 3","estado":"CERRADA","total":17500.50,"fechaCreacion":"2026-11-26T15:00:00Z"},
+                  {"id":11,"mesaId":3,"mesaNombre":"Mesa 3","estado":"CERRADA","total":6000.00,"fechaCreacion":"2026-11-26T14:00:00Z"}
+                ]""",
             ),
         )
 
@@ -86,7 +89,13 @@ class ComandasRepositoryRemotoTest {
         assertEquals("/api/comandas", solicitud.requestUrl?.encodedPath)
         assertEquals("CERRADA", solicitud.requestUrl?.queryParameter("estado"))
         assertEquals("3", solicitud.requestUrl?.queryParameter("mesaId"))
-        assertEquals(listOf(ComandaResumen(12, 3, "Mesa 3", EstadoComanda.CERRADA, BigDecimal("17500.50"))), resultado.valor)
+        assertEquals(
+            listOf(
+                ComandaResumen(12, 3, "Mesa 3", EstadoComanda.CERRADA, BigDecimal("17500.50")),
+                ComandaResumen(11, 3, "Mesa 3", EstadoComanda.CERRADA, BigDecimal("6000.00")),
+            ),
+            resultado.valor,
+        )
     }
 
     @Test

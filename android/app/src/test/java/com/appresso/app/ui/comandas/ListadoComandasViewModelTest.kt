@@ -26,6 +26,7 @@ class ListadoComandasViewModelTest {
     private val vm = ListadoComandasViewModel(repo)
     private val mesa = Mesa(3, "Mesa 3", EstadoMesa.OCUPADA)
     private val enviada = ComandaResumen(12, mesa.id, mesa.nombre, EstadoComanda.ENVIADA, BigDecimal("6500"))
+    private val otraEnviada = enviada.copy(id = 11, mesaId = 4, mesaNombre = "Mesa 4")
 
     @Before fun iniciar() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun detener() = Dispatchers.resetMain()
@@ -33,12 +34,11 @@ class ListadoComandasViewModelTest {
     @Test
     fun `combina estado y mesa y conserva ambos al refrescar por un evento`() {
         repo.mesas = ResultadoCatalogo.Exito(listOf(mesa))
-        repo.alListar = { estado, mesaId ->
-            ResultadoCatalogo.Exito(if (estado == enviada.estado && mesaId == mesa.id) listOf(enviada) else emptyList())
-        }
+        prepararVariasComandas()
 
         vm.reanudar()
         vm.filtrarPorEstado(EstadoComanda.ENVIADA)
+        assertEquals(listOf(enviada, otraEnviada), vm.estado.value.comandas)
         vm.filtrarPorMesa(mesa.id)
         vm.recargarComandas()
 
@@ -48,6 +48,38 @@ class ListadoComandasViewModelTest {
         )
         assertEquals(listOf(mesa), vm.estado.value.mesas)
         assertEquals(listOf(enviada), vm.estado.value.comandas)
+    }
+
+    @Test
+    fun `quitar filtros vuelve a mostrar todas las comandas con una sola consulta`() {
+        prepararVariasComandas()
+        vm.reanudar()
+        vm.filtrarPorMesa(mesa.id)
+        vm.filtrarPorEstado(EstadoComanda.ENVIADA)
+        repo.filtrosConsultados.clear()
+
+        vm.quitarFiltros()
+
+        assertEquals(listOf(null to null), repo.filtrosConsultados)
+        assertEquals(listOf(enviada, otraEnviada), vm.estado.value.comandas)
+    }
+
+    @Test
+    fun `volver de detalle conserva filtros y cerrar el listado inicia una consulta nueva sin ellos`() {
+        prepararVariasComandas()
+        vm.reanudar()
+        vm.filtrarPorMesa(mesa.id)
+        vm.filtrarPorEstado(EstadoComanda.ENVIADA)
+
+        vm.pausar()
+        vm.reanudar()
+        assertEquals(EstadoComanda.ENVIADA to mesa.id, repo.filtrosConsultados.last())
+        assertEquals(listOf(enviada), vm.estado.value.comandas)
+
+        vm.cerrar()
+        vm.reanudar()
+        assertEquals(null to null, repo.filtrosConsultados.last())
+        assertEquals(listOf(enviada, otraEnviada), vm.estado.value.comandas)
     }
 
     @Test
@@ -80,5 +112,15 @@ class ListadoComandasViewModelTest {
 
         assertNull(vm.estado.value.error)
         assertEquals(listOf(enviada), vm.estado.value.comandas)
+    }
+
+    private fun prepararVariasComandas() {
+        repo.alListar = { estado, mesaId ->
+            ResultadoCatalogo.Exito(
+                listOf(enviada, otraEnviada).filter { comanda ->
+                    (estado == null || comanda.estado == estado) && (mesaId == null || comanda.mesaId == mesaId)
+                },
+            )
+        }
     }
 }

@@ -465,7 +465,6 @@ private fun MesasYComandasSeccion(rol: Rol, contenedor: ContenedorApp, token: St
             listadoAbierto = false
             mesas.recargarEnSilencio()
         }
-        BackHandler(onBack = alMapa)
         ListadoComandasSeccion(
             contenedor = contenedor,
             token = token,
@@ -538,5 +537,10 @@ private fun ListadoComandasSeccion(
             tiempoReal.estado.filter { it.estado == EstadoConexion.CONECTADO }.map { Unit },
         ).collect { viewModel.recargarComandas() }
     }
-    ListadoComandasRoute(viewModel, onAbrir, onVolver)
+    val cerrar = {
+        viewModel.cerrar()
+        onVolver()
+    }
+    BackHandler(onBack = cerrar)
+    ListadoComandasRoute(viewModel, onAbrir, cerrar)
 }
