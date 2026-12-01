@@ -470,7 +470,10 @@
     <string name="pago_resumen_comanda">Comanda %1$d · %2$s</string>
     <string name="pago_resumen_comanda_sin_mesa">Comanda %1$d</string>
     <string name="pago_total">Total: %1$s</string>
-    <string name="pago_total_lo_calcula_el_servidor">El valor es el total de la comanda y lo calcula el sistema.</string>
+    <string name="pago_cargando_comanda">Consultando la comanda y su total…</string>
+    <string name="pago_comanda_no_cobrable">La comanda debe estar lista y tener un importe por cobrar.</string>
+    <string name="pago_intento_pendiente">Queda un cobro por verificar. Reintenta con el medio y el importe del intento original.</string>
+    <string name="pago_reintentar_confirmacion">Reintentar confirmación</string>
     <string name="pago_elige_medio">Medio de pago</string>
     <string name="pago_medio_efectivo">Efectivo</string>
     <string name="pago_medio_transferencia">Transferencia</string>

@@ -288,6 +288,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             rol = destino.rol,
             token = token,
             repositorio = contenedor.pagosRepository,
+            consultarComanda = contenedor.comandasRepository::consultarComanda,
             onVolver = onVolver,
         )
 

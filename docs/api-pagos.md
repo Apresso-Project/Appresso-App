@@ -19,11 +19,11 @@ Todas las peticiones llevan `Authorization: Bearer <token>` (ver [`api-auth.md`]
 Cuerpo:
 
 ```json
-{ "comandaId": 17, "identificadorOperacion": "3f2b6c1e-8d4a-4c55-9a0b-1d2e3f4a5b6c" }
+{ "comandaId": 17, "identificadorOperacion": "3f2b6c1e-8d4a-4c55-9a0b-1d2e3f4a5b6c", "totalEsperado": "12500.00" }
 ```
 
 - `comandaId` es obligatorio.
-- **El valor no se envía**: es el total de la comanda y lo calcula el servidor.
+- El servidor toma el valor del total vigente de la comanda. Android envía `totalEsperado` con el importe mostrado al confirmar. Los clientes anteriores pueden omitirlo.
 - `identificadorOperacion` (UUID) es opcional pero **la app debe enviarlo**: se genera una vez por intento de pago y se reenvía igual si no se supo si la petición llegó (RNF-11). Así un reintento no se confunde con un segundo pago.
 
 Respuesta **201** (pago registrado):
@@ -59,8 +59,9 @@ Respuesta **201** (pago registrado):
 | **409** | `La comanda fue cancelada y no admite pagos.` | Está `CERRADA` sin pago: una comanda cerrada sin pago es una cancelada (RF-63) |
 | **409** | `La comanda aún no está lista para pagar.` | Su estado no es `LISTA` |
 | **409** | `La comanda no tiene un valor por cobrar.` | El total es 0 o menos |
+| **409** | `El total de la comanda cambió. Revisa el nuevo importe antes de confirmar.` | El total vigente difiere de `totalEsperado`. Android recarga la comanda y requiere otra confirmación |
 
-La app debe mostrar el `mensaje` tal cual y, ante un 409 de "ya fue pagada", refrescar la comanda (puede que otro dispositivo la haya cobrado).
+La app muestra el `mensaje` del servidor y refresca el detalle de la comanda después de un 409. Si otro dispositivo ya cobró, el estado `CERRADA` impide otro intento.
 
 ## Qué pasa al confirmar
 
@@ -75,7 +76,7 @@ Todo ocurre en una sola transacción: si algo falla, no queda nada a medias.
 
 ## Saldos
 
-`GET /api/caja/saldos` — solo administrador (RF-39).
+`GET /api/caja/saldos` — solo administrador. Consulta técnica de saldos separados (RF-31).
 
 ```json
 { "efectivo": 62500.00, "transferencias": 37500.00, "jornadaId": 2, "calculadoEn": "2026-11-18T15:45:00Z" }
@@ -90,10 +91,10 @@ La jornada actual es la abierta; si no hay ninguna, la última que existió (o `
 
 ## Decisiones tomadas
 
-- **Jornada automática.** Mientras no exista el flujo de apertura de jornada (RF-49), si se confirma un pago sin jornada abierta se abre una con saldo inicial de efectivo 0 y queda auditado (`JORNADA_ABIERTA_AUTOMATICA`). Cuando se implemente RF-49, esto debería pasar a rechazar el pago con un mensaje.
+- **Jornada provisional.** El primer cobro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
 - **El cierre normal de una comanda es el pago.** Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. El `PATCH /api/comandas/{id}/estado` hacia `CERRADA` (HU 4.1.1) sigue existiendo y **no genera pago**: una comanda cerrada sin pago se trata como cancelada. Se revisará con la cancelación de comandas (RF-63, entregable 4.2.2).
-- **Pendiente en otras historias:** consultar pagos del día (RF-38), puntos de fidelización por pago (RF-52), QR (6.2.1), ingresos y retiros (6.3.1).
+- El QR corresponde a 6.2.1, los ingresos y retiros a 6.3.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
 
 ## Ejemplos
 
@@ -119,14 +120,14 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 
 - **Quién confirma qué:** el cajero y el administrador, efectivo y transferencia; el mesero, solo transferencia (403 en efectivo); cocinero y cliente, ninguno (403); sin sesión, 401.
 - **Un solo pago por comanda:** el segundo intento responde 409 aunque cambie el medio o el usuario, y no cambia ningún saldo; el reintento con el mismo identificador de operación devuelve el pago de antes sin sumar otra vez.
-- **Los saldos no se cruzan:** un pago en efectivo solo sube el efectivo; una transferencia solo sube las transferencias; varios pagos mezclados suman cada uno a su saldo; un retiro en efectivo solo baja el efectivo; un pago rechazado no mueve ningún saldo.
+- **Los saldos no se cruzan:** cada pago suma a su medio, incluso cuando la primera transferencia abre una jornada tras un cierre. `PagosConcurrenciaTest` verifica que los primeros cobros simultáneos comparten una jornada.
 - **Contrato:** campos exactos de la respuesta, formato de los errores (400, 404, 409) y quién consulta `GET /api/caja/saldos`.
 - **Efectos:** la comanda queda `CERRADA`, la mesa `DISPONIBLE`, se publica el evento de tiempo real y el pago queda en el libro de caja y en la auditoría.
 ## En la app Android
 
 - `PagosApi` y `PagosRepository` (`data/remote`, `data/pagos`): cada código de este contrato se traduce a un `ResultadoPago`. El valor se lee como `BigDecimal`, nunca como `Double`.
 - Pantalla de confirmación (`ui/pagos`): resumen de la comanda, elección del medio y una pregunta «¿Confirmar pago por …?» antes de enviar. Efectivo solo aparece para cajero y administrador; al mesero solo se le ofrece transferencia (ya elegida). El backend igual lo valida (403).
-- La pantalla genera **un** identificador de operación al abrirse y lo reenvía en cada intento. Si falla la red o el servidor, el mensaje pide volver a confirmar: es seguro, el servidor devuelve el pago ya registrado y no cobra dos veces.
+- Si el resultado es incierto, la pantalla conserva el identificador, el medio y el importe revisado. El reintento envía los mismos datos y devuelve el pago anterior si ya estaba registrado.
 - Una doble pulsación no envía dos pagos (el botón se deshabilita y el ViewModel ignora la segunda llamada).
-- Entrada provisional: la sección «Cobros» pide el número de la comanda. Cuando exista la lista de comandas listas para pagar, esa lista abrirá `PagoRoute` con la comanda elegida (id, mesa y total) y la entrada manual se quita.
+- «Cobros» consulta la comanda por número mediante `GET /api/comandas/{id}`. Cuando está `LISTA` y tiene un importe positivo, la pantalla y el diálogo muestran el importe revisado y permiten confirmar.
 - Pendiente (6.2.1): mostrar el código QR antes de confirmar una transferencia.

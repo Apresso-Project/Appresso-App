@@ -54,10 +54,11 @@ public class PagoService {
 	private final MovimientoCajaRepository movimientos;
 	private final ComandaService comandaService;
 	private final RegistroAuditoriaRepository auditoria;
+	private final SaldoCajaService saldos;
 
 	public PagoService(PagoRepository pagos, ComandaRepository comandas, UsuarioRepository usuarios,
 			JornadaRepository jornadas, MovimientoCajaRepository movimientos, ComandaService comandaService,
-			RegistroAuditoriaRepository auditoria) {
+			RegistroAuditoriaRepository auditoria, SaldoCajaService saldos) {
 		this.pagos = pagos;
 		this.comandas = comandas;
 		this.usuarios = usuarios;
@@ -65,10 +66,12 @@ public class PagoService {
 		this.movimientos = movimientos;
 		this.comandaService = comandaService;
 		this.auditoria = auditoria;
+		this.saldos = saldos;
 	}
 
 	@Transactional
-	public Resultado registrar(Long comandaId, MedioPago medio, UUID identificadorOperacion, Long actorId) {
+	public Resultado registrar(Long comandaId, MedioPago medio, UUID identificadorOperacion,
+			BigDecimal totalEsperado, Long actorId) {
 		Usuario actor = usuarios.findById(actorId)
 				.orElseThrow(() -> new EntityNotFoundException("Usuario " + actorId + " no existe"));
 		exigirPermiso(actor.getRol(), medio);
@@ -100,6 +103,9 @@ public class PagoService {
 		BigDecimal valor = comanda.getTotal();
 		if (valor == null || valor.signum() <= 0) {
 			throw new ConflictoPagoException("La comanda no tiene un valor por cobrar.");
+		}
+		if (totalEsperado != null && valor.compareTo(totalEsperado) != 0) {
+			throw new ConflictoPagoException("El total de la comanda cambió. Revisa el nuevo importe antes de confirmar.");
 		}
 
 		Pago pago = new Pago();
@@ -148,15 +154,21 @@ public class PagoService {
 	}
 
 	/**
-	 * La jornada abierta. Mientras no exista el flujo de apertura (RF-49), si no hay ninguna se abre
-	 * una con saldo inicial de efectivo en cero, para que el primer pago no quede bloqueado.
+	 * La jornada abierta. Hasta RF-49, el primer pago abre una jornada provisional que conserva
+	 * el efectivo que mostraba caja antes del cobro. La primera jornada parte de cero.
 	 */
 	private Jornada jornadaActual(Usuario actor) {
+		var abierta = jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA);
+		if (abierta.isPresent()) {
+			return abierta.get();
+		}
+		jornadas.bloquearApertura();
 		return jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA).orElseGet(() -> {
+			BigDecimal efectivo = saldos.efectivoDe(jornadas.findFirstByOrderByFechaAperturaDesc().orElse(null));
 			Jornada nueva = new Jornada();
 			nueva.setEstado(EstadoJornada.ABIERTA);
 			nueva.setFechaApertura(Instant.now());
-			nueva.setSaldoInicialEfectivo(BigDecimal.ZERO);
+			nueva.setSaldoInicialEfectivo(efectivo);
 			nueva.setAbiertaPor(actor);
 			Jornada guardada = jornadas.save(nueva);
 			RegistroAuditoria r = new RegistroAuditoria();
@@ -164,7 +176,7 @@ public class PagoService {
 			r.setTipoOperacion("JORNADA_ABIERTA_AUTOMATICA");
 			r.setEntidad("Jornada");
 			r.setEntidadId(guardada.getId());
-			r.setDetalle("No había jornada abierta; se abrió una con saldo inicial de efectivo 0 al registrar un pago.");
+			r.setDetalle("Jornada provisional abierta al registrar un pago. Saldo inicial de efectivo: " + efectivo);
 			auditoria.save(r);
 			return guardada;
 		});

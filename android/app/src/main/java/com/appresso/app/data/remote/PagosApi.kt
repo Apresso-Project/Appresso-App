@@ -19,7 +19,7 @@ import retrofit2.http.POST
  * Confirmación de pagos del backend (6.1.1). Contrato en docs/api-pagos.md. Se crea con el
  * Retrofit compartido (`ContenedorApp.retrofit`), que agrega el token y cierra la sesión ante un 401.
  *
- * El valor no se envía: es el total de la comanda y lo calcula el servidor.
+ * El servidor calcula el valor y lo compara con el importe confirmado en pantalla.
  * Respuestas: 201 pago registrado; 200 reintento de un pago ya registrado (mismo identificador).
  */
 interface PagosApi {
@@ -39,6 +39,7 @@ interface PagosApi {
 data class PagoBody(
     val comandaId: Long,
     val identificadorOperacion: String,
+    @Serializable(with = DineroSerializer::class) val totalEsperado: BigDecimal? = null,
 )
 
 /** Medio de pago como lo escribe el backend. */

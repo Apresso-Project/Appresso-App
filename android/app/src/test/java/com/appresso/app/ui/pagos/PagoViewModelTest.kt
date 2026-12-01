@@ -1,10 +1,15 @@
 package com.appresso.app.ui.pagos
 
+import androidx.lifecycle.SavedStateHandle
 import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.catalogo.ResultadoCatalogo
+import com.appresso.app.data.comandas.Comanda
+import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.pagos.MedioPago
 import com.appresso.app.data.pagos.PagoConfirmado
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.ResultadoPago
+import com.appresso.app.ui.comandas.comanda
 import java.math.BigDecimal
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
@@ -33,8 +38,13 @@ class PagoViewModelTest {
     @After
     fun detener() = Dispatchers.resetMain()
 
-    private fun vm(rol: Rol, comandaId: Long = 17, total: BigDecimal? = BigDecimal("12500")) =
-        PagoViewModel(comandaId, "Mesa 3", total, rol, repo, nuevoIdentificador = { "operacion-1" })
+    private var consulta: suspend (Long) -> ResultadoCatalogo<Comanda> =
+        { ResultadoCatalogo.Exito(comanda(it, EstadoComanda.LISTA, "12500")) }
+
+    private fun vm(rol: Rol, guardado: SavedStateHandle = SavedStateHandle()) =
+        PagoViewModel(17, rol, repo, { consulta(it) }, guardado, nuevoIdentificador = { "operacion-1" }).also {
+            it.cargarComanda()
+        }
 
     private fun pago(medio: MedioPago, valor: String = "12500.00") = PagoConfirmado(
         id = 5, comandaId = 17, mesa = "Mesa 3", valor = BigDecimal(valor), medio = medio,
@@ -122,6 +132,7 @@ class PagoViewModelTest {
         v.confirmar()
 
         assertEquals(listOf(Triple(17L, MedioPago.EFECTIVO, "operacion-1")), repo.llamadas)
+        assertEquals(listOf(BigDecimal("12500")), repo.importes)
         val estado = v.estado.value
         assertNotNull(estado.pagado)
         assertEquals(MedioPago.EFECTIVO, estado.pagado!!.medio)
@@ -201,6 +212,11 @@ class PagoViewModelTest {
 
     @Test
     fun `un conflicto muestra el mensaje del servidor y no deja el pago registrado`() {
+        var consultas = 0
+        consulta = {
+            val estado = if (consultas++ == 0) EstadoComanda.LISTA else EstadoComanda.CERRADA
+            ResultadoCatalogo.Exito(comanda(it, estado, "12500"))
+        }
         repo.respuestas += ResultadoPago.Conflicto("Esta comanda ya fue pagada.")
         val v = vm(Rol.CAJERO)
         v.seleccionarMedio(MedioPago.EFECTIVO)
@@ -211,6 +227,9 @@ class PagoViewModelTest {
         assertEquals(ErrorPago.Conflicto("Esta comanda ya fue pagada."), estado.error)
         assertNull(estado.pagado)
         assertFalse(estado.procesando)
+        assertEquals(2, consultas)
+        assertEquals(EstadoComanda.CERRADA, estado.comanda?.estado)
+        assertFalse(estado.puedeConfirmar)
     }
 
     @Test
@@ -276,15 +295,71 @@ class PagoViewModelTest {
     }
 
     @Test
-    fun `elegir otro medio o descartar quita el error`() {
+    fun `si el resultado es incierto se conserva el medio y el importe incluso al recrear la pantalla`() {
+        val guardado = SavedStateHandle()
         repo.respuestas += ResultadoPago.ErrorDelServidor
-        val v = vm(Rol.CAJERO)
+        repo.respuestas += ResultadoPago.Exito(pago(MedioPago.EFECTIVO), repetido = true)
+        val v = vm(Rol.CAJERO, guardado)
         v.seleccionarMedio(MedioPago.EFECTIVO)
         v.confirmar()
 
         v.seleccionarMedio(MedioPago.TRANSFERENCIA)
+        assertEquals(MedioPago.EFECTIVO, v.estado.value.medio)
+        assertEquals(ErrorPago.ErrorDelServidor, v.estado.value.error)
 
-        assertNull(v.estado.value.error)
+        consulta = { ResultadoCatalogo.Exito(comanda(it, EstadoComanda.CERRADA, "13000")) }
+        val recreado = vm(Rol.CAJERO, guardado)
+        assertEquals(BigDecimal("12500"), recreado.estado.value.total)
+        recreado.confirmar()
+        assertEquals(repo.llamadas[0], repo.llamadas[1])
+        assertEquals(repo.importes[0], repo.importes[1])
+        assertTrue(recreado.estado.value.yaEstabaRegistrado)
+    }
+
+    @Test
+    fun `bloquea el cobro hasta cargar una comanda lista con importe positivo`() {
+        val espera = CompletableDeferred<ResultadoCatalogo<Comanda>>()
+        consulta = { espera.await() }
+        val v = vm(Rol.MESERO)
+        assertTrue(v.estado.value.cargandoComanda)
+        v.confirmar()
+        assertTrue(repo.llamadas.isEmpty())
+
+        espera.complete(ResultadoCatalogo.Exito(comanda(17, EstadoComanda.ENVIADA, "12500")))
+        assertFalse(v.estado.value.puedeConfirmar)
+        consulta = { ResultadoCatalogo.Exito(comanda(it, EstadoComanda.LISTA, "0")) }
+        v.cargarComanda()
+        assertFalse(v.estado.value.puedeConfirmar)
+        consulta = { ResultadoCatalogo.Exito(comanda(it, EstadoComanda.LISTA, "12500")) }
+        v.cargarComanda()
+        assertEquals("Mesa 3", v.estado.value.mesa)
+        assertEquals(BigDecimal("12500"), v.estado.value.total)
+        assertTrue(v.estado.value.puedeConfirmar)
+    }
+
+    @Test
+    fun `si falla la recarga tras un conflicto conserva el mensaje y bloquea otro cobro`() {
+        val v = vm(Rol.MESERO)
+        repo.respuestas += ResultadoPago.Conflicto("Esta comanda ya fue pagada.")
+        consulta = { ResultadoCatalogo.SinConexion }
+
+        v.confirmar()
+        v.confirmar()
+
+        assertEquals(ErrorPago.Conflicto("Esta comanda ya fue pagada."), v.estado.value.error)
+        assertNull(v.estado.value.comanda)
+        assertEquals(1, repo.llamadas.size)
+    }
+
+    @Test
+    fun `si cambia el importe recarga la comanda y espera una nueva confirmacion`() {
+        val v = vm(Rol.MESERO)
+        consulta = { ResultadoCatalogo.Exito(comanda(it, EstadoComanda.LISTA, "14000")) }
+        repo.respuestas += ResultadoPago.Conflicto("El total de la comanda cambió.")
+        v.confirmar()
+        assertEquals(BigDecimal("14000"), v.estado.value.total)
+        assertEquals(listOf(BigDecimal("12500")), repo.importes)
+        assertFalse(v.estado.value.confirmando)
     }
 
     // ------------------------------------------------------------ utilidades de la pantalla
@@ -307,12 +382,19 @@ class PagoViewModelTest {
     private class RepositorioFalso : PagosRepository {
         val respuestas = ArrayDeque<ResultadoPago>()
         val llamadas = mutableListOf<Triple<Long, MedioPago, String>>()
+        val importes = mutableListOf<BigDecimal?>()
 
         /** Si se asigna, la siguiente llamada espera a que se complete (para simular una petición en curso). */
         var pendiente: CompletableDeferred<ResultadoPago>? = null
 
-        override suspend fun confirmar(comandaId: Long, medio: MedioPago, identificadorOperacion: String): ResultadoPago {
+        override suspend fun confirmar(
+            comandaId: Long,
+            medio: MedioPago,
+            identificadorOperacion: String,
+            totalEsperado: BigDecimal?,
+        ): ResultadoPago {
             llamadas += Triple(comandaId, medio, identificadorOperacion)
+            importes += totalEsperado
             pendiente?.let { return it.await() }
             return respuestas.removeFirst()
         }

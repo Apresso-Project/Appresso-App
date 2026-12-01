@@ -34,14 +34,17 @@ public class SaldoCajaService {
 	public SaldosRespuesta saldos() {
 		Jornada jornada = jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA)
 				.or(jornadas::findFirstByOrderByFechaAperturaDesc).orElse(null);
-		BigDecimal efectivo = BigDecimal.ZERO;
-		if (jornada != null) {
-			efectivo = jornada.getSaldoInicialEfectivo()
-					.add(cero(movimientos.sumarPorMedioEnJornada(MedioPago.EFECTIVO, jornada.getId())));
-		}
 		BigDecimal transferencias = cero(movimientos.sumarPorMedio(MedioPago.TRANSFERENCIA));
-		return new SaldosRespuesta(efectivo, transferencias, jornada == null ? null : jornada.getId(),
+		return new SaldosRespuesta(efectivoDe(jornada), transferencias, jornada == null ? null : jornada.getId(),
 				Instant.now());
+	}
+
+	BigDecimal efectivoDe(Jornada jornada) {
+		if (jornada == null) {
+			return BigDecimal.ZERO;
+		}
+		return jornada.getSaldoInicialEfectivo()
+				.add(cero(movimientos.sumarPorMedioEnJornada(MedioPago.EFECTIVO, jornada.getId())));
 	}
 
 	private static BigDecimal cero(BigDecimal valor) {

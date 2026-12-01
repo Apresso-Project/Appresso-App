@@ -39,6 +39,7 @@ fun PagoScreen(
     estado: PagoUiState,
     onSeleccionarMedio: (MedioPago) -> Unit,
     onConfirmar: () -> Unit,
+    onActualizar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,27 +91,34 @@ fun PagoScreen(
                     color = Muted,
                 )
             } else {
+                val mesa = estado.mesa
+                val total = estado.total
                 Text(
-                    text = if (estado.mesa != null) {
-                        stringResource(R.string.pago_resumen_comanda, estado.comandaId, estado.mesa)
+                    text = if (mesa != null) {
+                        stringResource(R.string.pago_resumen_comanda, estado.comandaId, mesa)
                     } else {
                         stringResource(R.string.pago_resumen_comanda_sin_mesa, estado.comandaId)
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                 )
-                if (estado.total != null) {
+                if (total != null) {
                     Text(
-                        text = stringResource(R.string.pago_total, formatoPesos(estado.total)),
+                        text = stringResource(R.string.pago_total, formatoPesos(total)),
                         style = MaterialTheme.typography.headlineSmall,
                         color = Espresso,
                     )
-                } else {
+                }
+                if (estado.cargandoComanda) {
                     Text(
-                        text = stringResource(R.string.pago_total_lo_calcula_el_servidor),
+                        text = stringResource(R.string.pago_cargando_comanda),
                         style = MaterialTheme.typography.bodyMedium,
                         color = Muted,
                     )
+                } else if (estado.totalPendiente != null && !estado.procesando && estado.error == null) {
+                    Text(stringResource(R.string.pago_intento_pendiente), color = Muted)
+                } else if (estado.comanda != null && !estado.disponibleParaCobrar && estado.totalPendiente == null && estado.error == null) {
+                    Text(stringResource(R.string.pago_comanda_no_cobrable), color = Muted)
                 }
 
                 if (estado.medios.isEmpty()) {
@@ -126,7 +134,7 @@ fun PagoScreen(
                         color = Espresso,
                     )
                     estado.medios.forEach { medio ->
-                        val habilitado = !estado.procesando
+                        val habilitado = estado.puedeElegirMedio
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -150,7 +158,15 @@ fun PagoScreen(
                 }
 
                 estado.error?.let {
-                    Text(textoDe(it), color = Error, style = MaterialTheme.typography.bodyMedium)
+                    val mensaje = when {
+                        estado.totalPendiente == null && it == ErrorPago.SinConexion -> stringResource(R.string.error_sin_conexion)
+                        estado.totalPendiente == null && it == ErrorPago.ErrorDelServidor -> stringResource(R.string.cat_error_servidor)
+                        else -> textoDe(it)
+                    }
+                    Text(mensaje, color = Error, style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(onClick = onActualizar, enabled = !estado.cargandoComanda && !estado.procesando) {
+                        Text(stringResource(R.string.comanda_consultar_estado))
+                    }
                 }
             }
         }
@@ -166,11 +182,16 @@ fun PagoScreen(
         } else {
             Button(
                 onClick = onConfirmar,
-                enabled = estado.medio != null && !estado.procesando,
+                enabled = estado.puedeConfirmar,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Espresso),
             ) {
-                Text(stringResource(if (estado.procesando) R.string.pago_confirmando else R.string.pago_confirmar))
+                val texto = when {
+                    estado.procesando -> R.string.pago_confirmando
+                    estado.totalPendiente != null -> R.string.pago_reintentar_confirmacion
+                    else -> R.string.pago_confirmar
+                }
+                Text(stringResource(texto))
             }
             OutlinedButton(
                 onClick = onVolver,

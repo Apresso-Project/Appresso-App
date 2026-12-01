@@ -506,6 +506,37 @@ class PagoControllerTest {
 	}
 
 	@Test
+	void elTotalRevisadoDebeCoincidirAntesDeRegistrarElPago() throws Exception {
+		Comanda comanda = comandaLista();
+		BigDecimal antes = saldo("efectivo");
+		String solicitud = "{\"comandaId\":" + comanda.getId() + ",\"totalEsperado\":\"%s\"}";
+
+		pagar("efectivo", solicitud.formatted("12000.00"), cajero).andExpect(status().isConflict());
+		assertThat(saldo("efectivo")).isEqualByComparingTo(antes);
+		assertThat(pagos.findByComandaId(comanda.getId())).isEmpty();
+		assertThat(comanda.getEstado()).isEqualTo(EstadoComanda.LISTA);
+
+		pagar("efectivo", solicitud.formatted("12500"), cajero).andExpect(status().isCreated());
+		assertThat(saldo("efectivo")).isEqualByComparingTo(antes.add(TOTAL));
+	}
+
+	@Test
+	void laPrimeraTransferenciaDespuesDelCierreConservaElEfectivoAnterior() throws Exception {
+		Jornada anterior = jornadaAbierta("50000.00");
+		pagar("efectivo", comandaLista().getId(), cajero).andExpect(status().isCreated());
+		anterior.setEstado(EstadoJornada.CERRADA);
+		jornadas.flush();
+
+		BigDecimal antes = saldo("efectivo");
+		BigDecimal transferencias = saldo("transferencias");
+		pagar("transferencia", comandaLista().getId(), mesero).andExpect(status().isCreated());
+
+		assertThat(antes).isEqualByComparingTo("62500.00");
+		assertThat(saldo("efectivo")).isEqualByComparingTo(antes);
+		assertThat(saldo("transferencias")).isEqualByComparingTo(transferencias.add(TOTAL));
+	}
+
+	@Test
 	void sinJornadaAbiertaSeAbreUnaConSaldoInicialCero() throws Exception {
 		jornadas.findAll().forEach(j -> j.setEstado(EstadoJornada.CERRADA));
 		jornadas.flush();

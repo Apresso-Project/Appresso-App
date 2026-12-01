@@ -1,11 +1,16 @@
 package com.appresso.app.ui.pagos
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.catalogo.ResultadoCatalogo
+import com.appresso.app.data.comandas.Comanda
+import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.pagos.MedioPago
 import com.appresso.app.data.pagos.PagoConfirmado
 import com.appresso.app.data.pagos.PagosRepository
@@ -40,9 +45,9 @@ sealed interface ErrorPago {
 
 data class PagoUiState(
     val comandaId: Long,
-    /** Nombre de la mesa y total de la comanda, si la pantalla que abrió esta los conoce. */
-    val mesa: String? = null,
-    val total: BigDecimal? = null,
+    val comanda: Comanda? = null,
+    val cargandoComanda: Boolean = false,
+    val totalPendiente: BigDecimal? = null,
     /** Los medios que el rol puede confirmar: el mesero solo ve transferencia (RF-29, RF-30). */
     val medios: List<MedioPago> = emptyList(),
     val medio: MedioPago? = null,
@@ -54,26 +59,37 @@ data class PagoUiState(
     val pagado: PagoConfirmado? = null,
     /** true si el servidor respondió que ese pago ya estaba registrado (un reintento). */
     val yaEstabaRegistrado: Boolean = false,
-)
+) {
+    val mesa: String? get() = comanda?.mesaNombre
+    val total: BigDecimal? get() = totalPendiente ?: comanda?.total
+    val disponibleParaCobrar: Boolean get() = comanda?.estado == EstadoComanda.LISTA && comanda.total.signum() > 0
+    val puedeElegirMedio: Boolean get() =
+        disponibleParaCobrar && !cargandoComanda && !procesando && !confirmando && totalPendiente == null
+    val puedeConfirmar: Boolean
+        get() = medio != null && !procesando && !cargandoComanda && pagado == null &&
+            (totalPendiente != null || disponibleParaCobrar)
+}
 
 /**
  * Pantalla de confirmación de pago (6.1.1): elegir el medio y confirmar. Qué medios se ofrecen
  * depende del rol; el backend vuelve a validarlo (403).
  *
- * Genera **un** identificador de operación al crearse y lo reenvía en cada intento. Si la red se
- * cae o el servidor falla sin que se sepa si el pago llegó, volver a pulsar «Confirmar» es seguro:
- * el servidor devuelve el pago ya registrado en vez de cobrar dos veces (RNF-11, RF-43).
+ * Conserva el medio, el importe revisado y el identificador mientras el resultado sea incierto.
  */
 class PagoViewModel(
     comandaId: Long,
-    mesa: String?,
-    total: BigDecimal?,
     rol: Rol,
     private val repositorio: PagosRepository,
-    nuevoIdentificador: () -> String = { UUID.randomUUID().toString() },
+    private val consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
+    private val guardado: SavedStateHandle = SavedStateHandle(),
+    private val nuevoIdentificador: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
-    private val identificadorOperacion = nuevoIdentificador()
+    private data class Intento(val id: String, val medio: MedioPago, val total: BigDecimal)
+
+    private var intento: Intento? = guardado.get<Array<String>>("intentoPago")?.let {
+        Intento(it[0], MedioPago.valueOf(it[1]), BigDecimal(it[2]))
+    }
 
     private val _estado = MutableStateFlow(
         run {
@@ -83,23 +99,43 @@ class PagoViewModel(
             }
             PagoUiState(
                 comandaId = comandaId,
-                mesa = mesa,
-                total = total,
                 medios = medios,
                 // Si el rol solo tiene una opción (el mesero), ya viene elegida.
-                medio = medios.singleOrNull(),
+                medio = if (intento == null) medios.singleOrNull() else intento?.medio?.takeIf { it in medios },
+                totalPendiente = intento?.total,
             )
         },
     )
     val estado: StateFlow<PagoUiState> = _estado.asStateFlow()
 
+    fun cargarComanda() {
+        if (_estado.value.cargandoComanda || _estado.value.procesando || _estado.value.pagado != null) return
+        _estado.update { it.copy(cargandoComanda = true, error = null) }
+        viewModelScope.launch { recargarComanda() }
+    }
+
+    private suspend fun recargarComanda(errorPago: ErrorPago? = null) {
+        val resultado = consultarComanda(_estado.value.comandaId)
+        _estado.update {
+            val comanda = (resultado as? ResultadoCatalogo.Exito)?.valor
+            val errorCarga = when (resultado) {
+                is ResultadoCatalogo.Exito, ResultadoCatalogo.SesionInvalida -> null
+                ResultadoCatalogo.NoEncontrado -> ErrorPago.NoEncontrada
+                ResultadoCatalogo.SinConexion -> ErrorPago.SinConexion
+                is ResultadoCatalogo.SinPermiso -> ErrorPago.SinPermiso(resultado.mensaje)
+                else -> ErrorPago.ErrorDelServidor
+            }
+            it.copy(comanda = comanda, cargandoComanda = false, error = errorPago ?: errorCarga)
+        }
+    }
+
     fun seleccionarMedio(medio: MedioPago) = _estado.update {
-        if (medio !in it.medios || it.procesando || it.pagado != null) it else it.copy(medio = medio, error = null)
+        if (medio !in it.medios || !it.puedeElegirMedio || it.pagado != null) it else it.copy(medio = medio)
     }
 
     /** Abre la pregunta de confirmación. Sin medio elegido no hace nada. */
     fun pedirConfirmacion() = _estado.update {
-        if (it.medio == null || it.procesando || it.pagado != null) it else it.copy(confirmando = true, error = null)
+        if (!it.puedeConfirmar) it else it.copy(confirmando = true)
     }
 
     fun cancelarConfirmacion() = _estado.update { it.copy(confirmando = false) }
@@ -109,12 +145,23 @@ class PagoViewModel(
     /** Envía el pago. Ignora la llamada si ya hay una en curso (doble pulsación) o ya está pagado. */
     fun confirmar() {
         val actual = _estado.value
-        val medio = actual.medio
-        if (medio == null || actual.procesando || actual.pagado != null) return
+        if (!actual.puedeConfirmar) return
+        val pendiente = intento ?: Intento(nuevoIdentificador(), checkNotNull(actual.medio), checkNotNull(actual.total))
+        intento = pendiente
+        guardado["intentoPago"] = arrayOf(pendiente.id, pendiente.medio.name, pendiente.total.toPlainString())
         _estado.update { it.copy(confirmando = false, procesando = true, error = null) }
         viewModelScope.launch {
-            val r = repositorio.confirmar(actual.comandaId, medio, identificadorOperacion)
-            _estado.update { it.aplicar(r) }
+            val r = repositorio.confirmar(actual.comandaId, pendiente.medio, pendiente.id, pendiente.total)
+            val incierto = r == ResultadoPago.SinConexion || r == ResultadoPago.ErrorDelServidor ||
+                r == ResultadoPago.SesionInvalida
+            if (!incierto) {
+                intento = null
+                guardado.remove<Array<String>>("intentoPago")
+            }
+            _estado.update {
+                it.aplicar(r).copy(totalPendiente = intento?.total, cargandoComanda = r is ResultadoPago.Conflicto)
+            }
+            if (r is ResultadoPago.Conflicto) recargarComanda(ErrorPago.Conflicto(r.mensaje))
         }
     }
 
@@ -143,12 +190,11 @@ class PagoViewModel(
     companion object {
         fun factory(
             comandaId: Long,
-            mesa: String?,
-            total: BigDecimal?,
             rol: Rol,
             repositorio: PagosRepository,
+            consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PagoViewModel(comandaId, mesa, total, rol, repositorio) }
+            initializer { PagoViewModel(comandaId, rol, repositorio, consultarComanda, createSavedStateHandle()) }
         }
     }
 }

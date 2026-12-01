@@ -30,14 +30,14 @@ public class PagoController {
 	public ResponseEntity<PagoRespuesta> efectivo(@Valid @RequestBody PagoSolicitud solicitud,
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return responder(servicio.registrar(solicitud.comandaId(), MedioPago.EFECTIVO,
-				solicitud.identificadorOperacion(), yo.id()));
+				solicitud.identificadorOperacion(), solicitud.totalEsperado(), yo.id()));
 	}
 
 	@PostMapping("/transferencia")
 	public ResponseEntity<PagoRespuesta> transferencia(@Valid @RequestBody PagoSolicitud solicitud,
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return responder(servicio.registrar(solicitud.comandaId(), MedioPago.TRANSFERENCIA,
-				solicitud.identificadorOperacion(), yo.id()));
+				solicitud.identificadorOperacion(), solicitud.totalEsperado(), yo.id()));
 	}
 
 	/** 201 si se registró; 200 si era el reintento de un pago ya registrado (no se suma otra vez). */

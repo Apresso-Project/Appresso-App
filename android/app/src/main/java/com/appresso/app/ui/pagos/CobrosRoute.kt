@@ -18,6 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.catalogo.ResultadoCatalogo
+import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.R
 import com.appresso.app.ui.PantallaProvisional
@@ -25,15 +27,14 @@ import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 
 /**
- * Sección «Cobros» del menú. Mientras no exista la lista de comandas listas para pagar, la persona
- * escribe el número de la comanda y pasa a la confirmación. Cuando esa lista exista, abrirá
- * [PagoRoute] directamente con la comanda elegida y esta entrada manual se quita.
+ * Sección «Cobros» del menú. Busca la comanda por número y abre su confirmación de pago.
  */
 @Composable
 fun CobrosRoute(
     rol: Rol,
     token: String?,
     repositorio: PagosRepository,
+    consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -46,7 +47,7 @@ fun CobrosRoute(
         // con un identificador de operación nuevo.
         val viewModel: PagoViewModel = viewModel(
             key = "pago-$token-$id",
-            factory = PagoViewModel.factory(id, mesa = null, total = null, rol = rol, repositorio = repositorio),
+            factory = PagoViewModel.factory(id, rol, repositorio, consultarComanda),
         )
         PagoRoute(
             viewModel = viewModel,

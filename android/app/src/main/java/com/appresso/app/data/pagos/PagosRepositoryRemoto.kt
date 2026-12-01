@@ -7,6 +7,7 @@ import com.appresso.app.data.remote.PagoBody
 import com.appresso.app.data.remote.PagoDto
 import com.appresso.app.data.remote.PagosApi
 import java.io.IOException
+import java.math.BigDecimal
 import java.time.DateTimeException
 import java.time.Instant
 import kotlinx.serialization.SerializationException
@@ -22,9 +23,10 @@ class PagosRepositoryRemoto(private val api: PagosApi) : PagosRepository {
         comandaId: Long,
         medio: MedioPago,
         identificadorOperacion: String,
+        totalEsperado: BigDecimal?,
     ): ResultadoPago =
         try {
-            val cuerpo = PagoBody(comandaId, identificadorOperacion)
+            val cuerpo = PagoBody(comandaId, identificadorOperacion, totalEsperado)
             traducir(
                 when (medio) {
                     MedioPago.EFECTIVO -> api.efectivo(cuerpo)
