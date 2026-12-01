@@ -36,10 +36,13 @@ import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.comandas.ComandaRoute
 import com.appresso.app.ui.comandas.ComandaViewModel
+import com.appresso.app.ui.comandas.ListadoComandasRoute
+import com.appresso.app.ui.comandas.ListadoComandasViewModel
 import com.appresso.app.ui.comandas.MesasRoute
 import com.appresso.app.ui.comandas.MesasViewModel
 import com.appresso.app.ui.comandas.PasoComanda
 import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.comandas.ComandaResumen
 import com.appresso.app.ui.cocina.CocinaRoute
 import com.appresso.app.ui.cocina.CocinaViewModel
 import com.appresso.app.ui.clientes.ClientesViewModel
@@ -435,56 +438,109 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
 }
 
 /**
- * Mesas y comandas (4.1.1): el mapa de mesas y, al tocar una mesa disponible, la pantalla para armar su
- * comanda. Si la mesa está ocupada, se abre la comanda activa del mapa. El administrador también
- * crea mesas aquí. Al volver se vuelve a consultar el mapa.
+ * Mesas y comandas (4.1.1 y 4.2.1): el mapa y el listado diario abren el mismo detalle.
  */
 @Composable
 private fun MesasYComandasSeccion(rol: Rol, contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
     var mesaId by rememberSaveable(token) { mutableStateOf<Long?>(null) }
     var mesaNombre by rememberSaveable(token) { mutableStateOf("") }
     var comandaActivaId by rememberSaveable(token) { mutableStateOf<Long?>(null) }
+    var listadoAbierto by rememberSaveable(token) { mutableStateOf(false) }
     var visita by rememberSaveable(token) { mutableIntStateOf(0) }
+    val visitaSeccion = rememberSaveable(token) { UUID.randomUUID().toString() }
     val mesas: MesasViewModel = viewModel(
         key = "mesas-$token",
         factory = MesasViewModel.factory(contenedor.comandasRepository),
     )
 
+    val abrirComanda: (Long, String, Long?) -> Unit = { id, nombre, comandaId ->
+        visita++
+        mesaNombre = nombre
+        comandaActivaId = comandaId
+        mesaId = id
+    }
     val abierta = mesaId
-    if (abierta == null) {
+    if (abierta == null && listadoAbierto) {
+        val alMapa = {
+            listadoAbierto = false
+            mesas.recargarEnSilencio()
+        }
+        ListadoComandasSeccion(
+            contenedor = contenedor,
+            token = token,
+            onAbrir = { abrirComanda(it.mesaId, it.mesaNombre, it.id) },
+            onVolver = alMapa,
+        )
+    } else if (abierta == null) {
         MesasRoute(
             viewModel = mesas,
             puedeCrearMesa = puede(rol, Accion.CREAR_MESA),
             puedeCrearComanda = puede(rol, Accion.CREAR_COMANDA),
-            onAbrirMesa = {
-                visita++
-                mesaNombre = it.nombre
-                comandaActivaId = it.comandaActivaId
-                mesaId = it.id
-            },
+            onAbrirMesa = { abrirComanda(it.id, it.nombre, it.comandaActivaId) },
+            onVerComandasDelDia = { listadoAbierto = true },
             onVolver = onVolver,
         )
     } else {
         val comanda: ComandaViewModel = viewModel(
-            key = "comanda-$token-$abierta-$visita",
+            key = "comanda-$token-$visitaSeccion-$abierta-$visita",
             factory = ComandaViewModel.factory(
                 abierta, mesaNombre, contenedor.menuRepository, contenedor.comandasRepository, comandaActivaId,
             ),
         )
-        val alMapa = {
+        val cerrarDetalle = {
             mesaId = null
             comandaActivaId = null
-            mesas.recargarEnSilencio()
+            if (!listadoAbierto) mesas.recargarEnSilencio()
         }
         val estado by comanda.estado.collectAsStateWithLifecycle()
         LaunchedEffect(estado.guardada?.id) {
             estado.guardada?.let { comandaActivaId = it.id }
         }
         BackHandler {
-            if (!estado.guardando) {
-                if (estado.paso == PasoComanda.RESUMEN) comanda.seguirEditando() else alMapa()
+            if (!estado.operacionEnCurso) {
+                if (estado.paso == PasoComanda.RESUMEN) comanda.seguirEditando() else cerrarDetalle()
             }
         }
-        ComandaRoute(viewModel = comanda, onVolverAMesas = alMapa)
+        ComandaRoute(viewModel = comanda, onVolver = cerrarDetalle, desdeListado = listadoAbierto)
     }
+}
+
+@Composable
+private fun ListadoComandasSeccion(
+    contenedor: ContenedorApp,
+    token: String?,
+    onAbrir: (ComandaResumen) -> Unit,
+    onVolver: () -> Unit,
+) {
+    val contexto = LocalContext.current
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val tiempoReal = remember(contenedor, token) { contenedor.tiempoReal(contexto, Topicos.COMANDAS) }
+    DisposableEffect(tiempoReal, ciclo) {
+        ciclo.addObserver(tiempoReal)
+        onDispose {
+            ciclo.removeObserver(tiempoReal)
+            tiempoReal.detener()
+        }
+    }
+    val viewModel: ListadoComandasViewModel = viewModel(
+        key = "comandas-del-dia-$token",
+        factory = ListadoComandasViewModel.factory(contenedor.comandasRepository),
+    )
+    LifecycleStartEffect(viewModel) {
+        viewModel.reanudar()
+        onStopOrDispose { viewModel.pausar() }
+    }
+    LaunchedEffect(tiempoReal, viewModel) {
+        merge(
+            tiempoReal.eventos.filter { it.tipo.startsWith("COMANDA_") }.map { Unit },
+            tiempoReal.resincronizar.map { Unit },
+            tiempoReal.estado.filter { it.estado == EstadoConexion.CONECTADO }.map { Unit },
+        ).collect { viewModel.recargarComandas() }
+    }
+    val cerrar = {
+        viewModel.cerrar()
+        onVolver()
+    }
+    BackHandler(onBack = cerrar)
+    ListadoComandasRoute(viewModel, onAbrir, cerrar)
 }

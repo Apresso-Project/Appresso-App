@@ -49,6 +49,7 @@ fun MesasScreen(
     puedeCrearComanda: Boolean,
     onNuevaMesa: () -> Unit,
     onAbrirMesa: (Mesa) -> Unit,
+    onVerComandasDelDia: () -> Unit,
     onReintentar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
@@ -63,6 +64,10 @@ fun MesasScreen(
                 onVolver,
                 if (puedeCrearMesa) Modifier else Modifier.fillMaxWidth(),
             )
+        }
+
+        if (puedeCrearComanda) {
+            BotonSecundario(stringResource(R.string.comandas_del_dia), onVerComandasDelDia, Modifier.fillMaxWidth())
         }
 
         estado.mesaCreada?.let { MensajeConBorde(stringResource(R.string.mesa_creada, it), color = Success) }

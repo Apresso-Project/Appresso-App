@@ -1,8 +1,11 @@
 package com.appresso.backend.comandas;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.lang.reflect.Type;
@@ -169,9 +172,18 @@ class CocinaTiempoRealTest {
 				List.of(new ItemSolicitado(cafe.getId(), 2, "sin azúcar"))).getId();
 		assertThat(enCocina()).as("una comanda sin enviar no está en cocina").isEmpty();
 
-		// 2. El mesero la envía: aparece en cocina como «Pendiente» (RF-18).
-		long msEnvio = propagar(eventos, "ENVIADA", () -> comandaService.cambiarEstado(comandaId,
-				EstadoComanda.ENVIADA, mesero.getId()), "Pendiente");
+		// 2. El mesero la confirma por la API: aparece en cocina como «Pendiente» (RF-18).
+		long inicioEnvio = System.nanoTime();
+		mvc.perform(post("/api/comandas/{id}/confirmar", comandaId)
+				.header("Authorization", "Bearer " + jwt.generar(mesero)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("ENVIADA"))
+				.andExpect(jsonPath("$.fechaEnvio").isNotEmpty());
+		long msEnvio = medirPropagacion(eventos, "ENVIADA", "Pendiente", inicioEnvio);
+		mvc.perform(post("/api/comandas/{id}/confirmar", comandaId)
+				.header("Authorization", "Bearer " + jwt.generar(mesero)))
+				.andExpect(status().isBadRequest());
+		assertThat(productos.findById(cafe.getId()).orElseThrow().getStockActual()).isEqualTo(48);
 
 		// 3. Agrega un producto a la comanda ya enviada: cocina lo ve marcado como agregado (RF-21).
 		long inicio = System.nanoTime();
@@ -202,6 +214,30 @@ class CocinaTiempoRealTest {
 		}
 	}
 
+	@Test
+	void confirmarSinStockRevierteLosDescuentosYNoPublicaLaComanda() throws Exception {
+		comandaId = comandaService.crear(mesa.getId(), mesero.getId(), List.of(
+				new ItemSolicitado(cafe.getId(), 2, null), new ItemSolicitado(croissant.getId(), 3, null))).getId();
+		croissant.setStockActual(1);
+		productos.save(croissant);
+		BlockingQueue<String> eventos = new LinkedBlockingQueue<>();
+		suscribir(conectar(cocinero), Destinos.COMANDAS, eventos::add);
+
+		mvc.perform(post("/api/comandas/{id}/confirmar", comandaId)
+				.header("Authorization", "Bearer " + jwt.generar(mesero)))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.campos.items", containsString("Croissant")));
+		mvc.perform(get("/api/comandas/{id}", comandaId)
+				.header("Authorization", "Bearer " + jwt.generar(mesero)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.estado").value("PENDIENTE"))
+				.andExpect(jsonPath("$.fechaEnvio").doesNotExist());
+		assertThat(productos.findById(cafe.getId()).orElseThrow().getStockActual()).isEqualTo(50);
+		assertThat(productos.findById(croissant.getId()).orElseThrow().getStockActual()).isEqualTo(1);
+		assertThat(enCocina()).isEmpty();
+		assertThat(eventos.poll(250, TimeUnit.MILLISECONDS)).isNull();
+	}
+
 	// ------------------------------------------------------------------ ayudas
 
 	/**
@@ -212,6 +248,11 @@ class CocinaTiempoRealTest {
 			throws Exception {
 		long inicio = System.nanoTime();
 		cambio.run();
+		return medirPropagacion(eventos, estado, nombreEnCocina, inicio);
+	}
+
+	private long medirPropagacion(BlockingQueue<String> eventos, String estado, String nombreEnCocina, long inicio)
+			throws Exception {
 		esperarEvento(eventos, "COMANDA_ESTADO_CAMBIADO", estado);
 		List<Map<String, Object>> lista = enCocina();
 		long ms = milisDesde(inicio);

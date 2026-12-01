@@ -1,13 +1,18 @@
 package com.appresso.app.ui.comandas
 
 import com.appresso.app.data.catalogo.ResultadoCatalogo
+import com.appresso.app.data.comandas.ClienteVinculado
+import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.comandas.ItemPedido
+import com.appresso.app.data.comandas.LineaComanda
+import com.appresso.app.data.comandas.RecompensaDisponible
 import com.appresso.app.data.menu.Disponibilidad
 import com.appresso.app.data.menu.MenuCategoria
 import com.appresso.app.data.menu.MenuProducto
 import java.math.BigDecimal
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -282,4 +287,134 @@ class ComandaViewModelTest {
         vm.agregar(latte)
         assertNull(estado.lineas.single().observaciones)
     }
+
+    @Test
+    fun `la confirmacion espera al servidor y bloquea peticiones simultaneas`() {
+        val pendiente = abrirPendiente()
+        val respuesta = CompletableDeferred<ResultadoCatalogo<Comanda>>()
+        comandas.alConfirmar = { respuesta.await() }
+
+        vm.confirmar()
+        vm.confirmar()
+
+        assertEquals(listOf(12L), comandas.confirmaciones)
+        assertEquals(EstadoComanda.PENDIENTE, estado.guardada?.estado)
+        assertTrue(estado.enviando)
+        respuesta.complete(ResultadoCatalogo.Exito(pendiente.copy(estado = EstadoComanda.ENVIADA)))
+        assertEquals(EstadoComanda.ENVIADA, estado.guardada?.estado)
+        assertFalse(estado.puedeConfirmar)
+    }
+
+    @Test
+    fun `si se pierde la respuesta conserva pendiente y consulta antes de volver a enviar`() {
+        val pendiente = pendienteConProducto()
+        comandas.comandaCreada = ResultadoCatalogo.Exito(pendiente)
+        vm.agregar(latte)
+        vm.verResumen()
+        vm.guardar()
+        comandas.alConfirmar = { ResultadoCatalogo.SinConexion }
+
+        vm.confirmar()
+
+        assertEquals(EstadoComanda.PENDIENTE, estado.guardada?.estado)
+        assertEquals(ErrorComanda.SinConexion, estado.error)
+        assertTrue(estado.envioSinConfirmar)
+        vm.confirmar()
+        assertEquals(listOf(12L), comandas.confirmaciones)
+
+        comandas.comandaConsultada = ResultadoCatalogo.SinConexion
+        vm.cargarDetalle()
+        assertTrue(estado.envioSinConfirmar)
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(pendiente.copy(estado = EstadoComanda.EN_PREPARACION))
+        vm.cargarDetalle()
+
+        assertFalse(estado.envioSinConfirmar)
+        assertEquals(EstadoComanda.EN_PREPARACION, estado.guardada?.estado)
+        assertEquals(listOf(12L, 12L), comandas.comandasConsultadas)
+    }
+
+    @Test
+    fun `stock insuficiente muestra el mensaje y conserva pendiente`() {
+        abrirPendiente()
+        comandas.alConfirmar = {
+            ResultadoCatalogo.Conflicto("Revisa los productos", mapOf("items" to "Existencias insuficientes de Latte"))
+        }
+        vm.confirmar()
+
+        assertEquals(EstadoComanda.PENDIENTE, estado.guardada?.estado)
+        assertEquals(ErrorComanda.DelServidor("Existencias insuficientes de Latte"), estado.error)
+        assertFalse(estado.envioSinConfirmar)
+    }
+
+    @Test
+    fun `una comanda pendiente vacia no envia a cocina`() {
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(comanda(12, EstadoComanda.PENDIENTE))
+        vm = ComandaViewModel(3, "Mesa 3", menu, comandas, comandaActivaId = 12)
+        vm.confirmar()
+
+        assertFalse(estado.puedeConfirmar)
+        assertTrue(comandas.confirmaciones.isEmpty())
+    }
+
+    @Test
+    fun `normaliza el documento y muestra puntos y recompensas de la vinculacion`() {
+        abrirPendiente()
+        val ficha = ClienteVinculado(7, "Ana", "Pérez", 12, listOf(RecompensaDisponible(2, "Café", null, 10)))
+        comandas.clienteVinculado = ResultadoCatalogo.Exito(ficha)
+        vm.abrirVinculacion()
+        vm.cambiarDocumento(" ab-123.45 ")
+        vm.vincularCliente()
+
+        assertEquals(listOf(12L to "AB12345"), comandas.vinculaciones)
+        assertEquals(7L, estado.guardada?.clienteId)
+        assertEquals(ficha, estado.cliente)
+        assertNull(estado.vinculacion)
+    }
+
+    @Test
+    fun `el documento invalido no consulta y el desconocido permite continuar sin cliente`() {
+        abrirPendiente()
+        vm.abrirVinculacion()
+        vm.cambiarDocumento("ab")
+        vm.vincularCliente()
+        assertEquals(ErrorComanda.DocumentoInvalido, estado.vinculacion?.error)
+        assertTrue(comandas.vinculaciones.isEmpty())
+
+        vm.cambiarDocumento("987654")
+        vm.vincularCliente()
+        assertEquals(ErrorComanda.ClienteNoEncontrado, estado.vinculacion?.error)
+
+        vm.cerrarVinculacion()
+        assertNull(estado.guardada?.clienteId)
+        assertNull(estado.vinculacion)
+        assertTrue(estado.puedeConfirmar)
+    }
+
+    @Test
+    fun `una vinculacion fallida conserva el vinculo anterior y una comanda cerrada no permite cambiarlo`() {
+        val pendiente = abrirPendiente()
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(pendiente.copy(clienteId = 7))
+        vm.cargarDetalle()
+        vm.abrirVinculacion()
+        vm.cambiarDocumento("987654")
+        vm.vincularCliente()
+        assertEquals(7L, estado.guardada?.clienteId)
+        vm.cerrarVinculacion()
+
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(pendiente.copy(estado = EstadoComanda.CERRADA, clienteId = 7))
+        vm.cargarDetalle()
+        vm.abrirVinculacion()
+        assertNull(estado.vinculacion)
+    }
+
+    private fun abrirPendiente(): Comanda {
+        val pendiente = pendienteConProducto()
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(pendiente)
+        vm = ComandaViewModel(3, "Mesa 3", menu, comandas, comandaActivaId = pendiente.id)
+        return pendiente
+    }
+
+    private fun pendienteConProducto(): Comanda = comanda(12, EstadoComanda.PENDIENTE, "6500").copy(
+        lineas = listOf(LineaComanda(latte.id, latte.nombre, 1, latte.precio, latte.precio, null)),
+    )
 }
