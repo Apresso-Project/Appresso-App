@@ -9,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -18,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -75,9 +77,9 @@ import jakarta.persistence.PersistenceContext;
  * en preparación, lista y cierre.</p>
  *
  * <p>Cada operación produce una <b>muestra por dispositivo</b>, medida como lo vive la pantalla:
- * desde que se pide el cambio hasta que el evento llegó a ese dispositivo, más lo que tarda la consulta
- * REST {@code GET /api/comandas/cocina} (por HTTP real) que la app hace al recibirlo. Además se comprueba
- * que esa consulta ya refleja el cambio y, con todas las comandas enviadas, que salen en orden de llegada
+ * desde que se pide el cambio hasta que ese dispositivo recibe y lee su propia respuesta HTTP de
+ * {@code GET /api/comandas/cocina}, solicitada al recibir su evento WebSocket. Además se comprueba
+ * que cada respuesta refleja el cambio y, con todas las comandas enviadas, que salen en orden de llegada
  * y con sus productos correctos.</p>
  *
  * <p>Corre en una sola máquina: mide el servidor y la pila de red local, no el Wi-Fi del local. La
@@ -96,7 +98,7 @@ class CocinaRendimientoTest {
 	private static final int MESEROS = 4;
 	private static final int COMANDAS = 30;
 
-	/** Si un evento no llega en este tiempo se cuenta como perdido (y fuera de plazo). */
+	/** Plazo máximo para recibir el evento y completar la consulta de cocina. */
 	private static final long ESPERA_MAXIMA_MS = 10_000;
 
 	private static final ThreadPoolTaskScheduler PLANIFICADOR = new ThreadPoolTaskScheduler();
@@ -126,7 +128,6 @@ class CocinaRendimientoTest {
 	private final List<Long> comandaIds = Collections.synchronizedList(new ArrayList<>());
 	private final List<Long> mesaIds = new ArrayList<>();
 	private final List<Muestra> muestras = Collections.synchronizedList(new ArrayList<>());
-	private final List<String> fallos = Collections.synchronizedList(new ArrayList<>());
 
 	WebSocketStompClient cliente;
 	Usuario mesero;
@@ -137,13 +138,13 @@ class CocinaRendimientoTest {
 	Producto croissant;
 	String tokenCocina;
 
-	/** Lo que mide una operación en un dispositivo. {@code ms} es null si el evento nunca llegó. */
+	/** Lo que mide una operación en un dispositivo. {@code ms} es null si se agotó la espera. */
 	record Muestra(String operacion, Long ms) {
 	}
 
-	/** Una pantalla de cocina: guarda cuándo recibió cada evento. */
+	/** Una pantalla de cocina: espera los eventos de las operaciones que se están midiendo. */
 	static final class Dispositivo {
-		final Map<String, Long> llegadas = new ConcurrentHashMap<>();
+		final Map<String, CompletableFuture<Void>> eventos = new ConcurrentHashMap<>();
 	}
 
 	@BeforeEach
@@ -241,38 +242,36 @@ class CocinaRendimientoTest {
 	// ------------------------------------------------------------------ medición
 
 	/**
-	 * Ejecuta {@code cambio} y registra una muestra por dispositivo: desde que se pidió hasta que el evento
-	 * llegó a ese dispositivo, más lo que tarda la consulta REST que la pantalla hace al recibirlo.
-	 * {@code visible} comprueba que esa consulta ya refleja el cambio (recibe lo que cocina ve de esta
-	 * comanda: una lista vacía si no está).
+	 * Prepara la escucha antes del cambio. Cada pantalla inicia su propia consulta al recibir el evento,
+	 * sin esperar a las demás. La muestra termina al recibir una respuesta que refleja el cambio.
 	 */
 	private void medir(String operacion, long comandaId, String clave, Runnable cambio,
 			Predicate<List<Map<String, Object>>> visible) throws Exception {
 		long inicio = System.nanoTime();
-		cambio.run();
-		long limite = inicio + TimeUnit.MILLISECONDS.toNanos(ESPERA_MAXIMA_MS);
-		while (!todosRecibieron(clave) && System.nanoTime() < limite) {
-			Thread.sleep(2);
+		List<CompletableFuture<Long>> resultados = new ArrayList<>(dispositivos.size());
+		for (Dispositivo dispositivo : dispositivos) {
+			int pantalla = resultados.size() + 1;
+			var evento = new CompletableFuture<Void>();
+			dispositivo.eventos.put(clave, evento);
+			resultados.add(evento.thenCompose(ignorado -> consultarCocina())
+					.thenApply(json -> {
+						List<Map<String, Object>> comanda = JsonPath.read(json, "$[?(@.id == " + comandaId + ")]");
+						assertThat(visible.test(comanda))
+								.as("pantalla %d: %s de la comanda %d en %s", pantalla, operacion, comandaId, comanda)
+								.isTrue();
+						return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inicio);
+					})
+					.completeOnTimeout(null, ESPERA_MAXIMA_MS, TimeUnit.MILLISECONDS));
 		}
-
-		long inicioConsulta = System.nanoTime();
-		String json = consultarCocina();
-		long consultaNanos = System.nanoTime() - inicioConsulta;
-		List<Map<String, Object>> comanda = JsonPath.read(json, "$[?(@.id == " + comandaId + ")]");
-		if (!visible.test(comanda)) {
-			fallos.add(operacion + " de la comanda " + comandaId + ": la lista de cocina no lo refleja: " + comanda);
+		try {
+			cambio.run();
+			for (var resultado : resultados) {
+				muestras.add(new Muestra(operacion, resultado.get()));
+			}
 		}
-
-		for (Dispositivo d : dispositivos) {
-			Long llegada = d.llegadas.get(clave);
-			Long ms = llegada == null ? null
-					: TimeUnit.NANOSECONDS.toMillis(llegada - inicio + consultaNanos);
-			muestras.add(new Muestra(operacion, ms));
+		finally {
+			dispositivos.forEach(dispositivo -> dispositivo.eventos.remove(clave));
 		}
-	}
-
-	private boolean todosRecibieron(String clave) {
-		return dispositivos.stream().allMatch(d -> d.llegadas.containsKey(clave));
 	}
 
 	/** Identifica un evento: comanda, tipo, estado y si agregó o quitó productos. */
@@ -301,7 +300,8 @@ class CocinaRendimientoTest {
 
 	/** Con todas enviadas: salen todas, por hora de envío, y cada una con su producto y observación. */
 	private void comprobarOrdenYProductos() throws Exception {
-		List<Map<String, Object>> lista = JsonPath.read(consultarCocina(), "$[*]");
+		String json = consultarCocina().get(ESPERA_MAXIMA_MS, TimeUnit.MILLISECONDS);
+		List<Map<String, Object>> lista = JsonPath.read(json, "$[*]");
 		Set<Long> nuestras = Set.copyOf(comandaIds);
 		List<Map<String, Object>> propias = lista.stream()
 				.filter(c -> nuestras.contains(((Number) c.get("id")).longValue()))
@@ -343,9 +343,8 @@ class CocinaRendimientoTest {
 					percentil(orden, 50), percentil(orden, 95), orden.get(orden.size() - 1));
 		});
 
-		assertThat(fallos).as("la lista de cocina refleja cada cambio").isEmpty();
 		assertThat(todas).as("muestras: 5 operaciones por comanda y dispositivo").hasSize(5 * COMANDAS * DISPOSITIVOS);
-		assertThat(perdidas).as("eventos que nunca llegaron").isZero();
+		assertThat(perdidas).as("pantallas que no recibieron el evento o la respuesta REST a tiempo").isZero();
 		assertThat(porcentaje).as("porcentaje de cambios visibles en cocina en menos de 3 s").isGreaterThanOrEqualTo(
 				PORCENTAJE_MINIMO);
 		assertThat(percentil(tiempos, 95)).as("percentil 95 (ms)").isLessThan(PLAZO_MS);
@@ -387,14 +386,17 @@ class CocinaRendimientoTest {
 		}
 	}
 
-	private String consultarCocina() throws Exception {
+	private CompletableFuture<String> consultarCocina() {
 		HttpRequest solicitud = HttpRequest.newBuilder(URI.create("http://localhost:" + puerto + "/api/comandas/cocina"))
 				.header("Authorization", "Bearer " + tokenCocina)
+				.timeout(Duration.ofMillis(ESPERA_MAXIMA_MS))
 				.GET()
 				.build();
-		HttpResponse<String> respuesta = http.send(solicitud, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-		assertThat(respuesta.statusCode()).isEqualTo(200);
-		return respuesta.body();
+		return http.sendAsync(solicitud, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+				.thenApply(respuesta -> {
+					assertThat(respuesta.statusCode()).as("GET /api/comandas/cocina").isEqualTo(200);
+					return respuesta.body();
+				});
 	}
 
 	private void conectarDispositivos() throws Exception {
@@ -417,8 +419,10 @@ class CocinaRendimientoTest {
 
 				@Override
 				public void handleFrame(StompHeaders headers, Object payload) {
-					long ahora = System.nanoTime();
-					dispositivo.llegadas.putIfAbsent(claveDe((String) payload), ahora);
+					var evento = dispositivo.eventos.get(claveDe((String) payload));
+					if (evento != null) {
+						evento.complete(null);
+					}
 				}
 			});
 			dispositivos.add(dispositivo);

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,13 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -243,34 +247,43 @@ private fun IndicadorConexion(conexion: InfoConexion) {
 @Composable
 private fun PanelAvisos(avisos: List<AvisoCocina>, onDescartar: (Long) -> Unit) {
     if (avisos.isEmpty()) return
-    Column(
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        avisos.forEach { aviso ->
-            val (fondo, texto) = when (val n = aviso.novedad) {
-                is NovedadCocina.ComandaNueva -> Caramel to stringResource(R.string.cocina_aviso_nueva, n.mesa)
-                is NovedadCocina.ProductoAgregado -> Espresso to
-                    stringResource(R.string.cocina_aviso_agregado, n.mesa, n.item.cantidad, n.item.producto)
-                is NovedadCocina.ProductoEliminado -> Error to
-                    stringResource(R.string.cocina_aviso_eliminado, n.mesa, n.item.cantidad, n.item.producto)
+    val desplazamiento = rememberScrollState()
+    LaunchedEffect(avisos.first().id) {
+        desplazamiento.scrollTo(0)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                // Reserva espacio para las comandas aunque lleguen varios avisos a la vez.
+                .heightIn(max = maxHeight / 2)
+                .verticalScroll(desplazamiento)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            avisos.forEach { aviso ->
+                val (fondo, texto) = when (val n = aviso.novedad) {
+                    is NovedadCocina.ComandaNueva -> Caramel to stringResource(R.string.cocina_aviso_nueva, n.mesa)
+                    is NovedadCocina.ProductoAgregado -> Espresso to
+                        stringResource(R.string.cocina_aviso_agregado, n.mesa, n.item.cantidad, n.item.producto)
+                    is NovedadCocina.ProductoEliminado -> Error to
+                        stringResource(R.string.cocina_aviso_eliminado, n.mesa, n.item.cantidad, n.item.producto)
+                }
+                val ocultar = stringResource(R.string.cocina_aviso_ocultar)
+                Text(
+                    text = texto,
+                    style = EstilosCocina.aviso,
+                    fontWeight = FontWeight.Bold,
+                    color = White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(fondo)
+                        .clickable(onClickLabel = ocultar) { onDescartar(aviso.id) }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
             }
-            val ocultar = stringResource(R.string.cocina_aviso_ocultar)
-            Text(
-                text = texto,
-                style = EstilosCocina.aviso,
-                fontWeight = FontWeight.Bold,
-                color = White,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(fondo)
-                    .clickable(onClickLabel = ocultar) { onDescartar(aviso.id) }
-                    .heightIn(min = 48.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            )
         }
     }
 }

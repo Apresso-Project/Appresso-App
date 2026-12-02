@@ -55,11 +55,10 @@ public class EmisorPruebasController {
 	}
 
 	/**
-	 * Emite {@code cantidad} eventos de los que mueven la pantalla de cocina (cambios de estado,
-	 * productos agregados y productos eliminados, en ese ciclo), uno cada {@code pausaMs} milisegundos. Sirve para medir en un
-	 * teléfono cuánto tarda la pantalla de cocina en releer y mostrar la lista tras un evento
-	 * (SCRUM-93, docs/medicion-cocina.md). Las comandas de mentira no existen en la base: la lista
-	 * REST no cambia, pero la app igual la vuelve a pedir, que es lo que se mide.
+	 * Emite {@code cantidad} eventos sintéticos (cambio de estado, agregado y eliminación, en ese
+	 * ciclo), uno cada {@code pausaMs} milisegundos. Sirve para diagnosticar la recepción por WebSocket
+	 * y la relectura de REST. Como no cambia las comandas, no verifica alertas ni cambios visibles
+	 * (ver docs/medicion-cocina.md).
 	 */
 	@PostMapping("/emitir-cocina")
 	@PreAuthorize("hasRole('ADMINISTRADOR')")
