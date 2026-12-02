@@ -8,13 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Consulta de la pantalla de cocina (RF-23, RF-24): las comandas confirmadas que aún no se cierran,
- * de la más antigua a la más reciente según su hora de envío. Una comanda sin enviar (PENDIENTE) no
- * aparece; una cerrada, tampoco.
+ * Consulta de la pantalla de cocina (RF-23, RF-24, 5.1.1): las comandas confirmadas que aún no se
+ * cierran, de la más antigua a la más reciente según su hora de envío (hora de llegada a cocina). Una
+ * comanda sin enviar (PENDIENTE) no aparece; una cerrada, tampoco.
  *
  * <p>La pantalla se mantiene al día con los eventos {@code COMANDA_*} de {@code /topic/comandas}
- * (RF-26): al recibir cualquiera vuelve a pedir esta lista. Los eventos los publica
- * {@link ComandaService} al hacer commit; ver docs/api-menu-cocina.md.</p>
+ * (RF-26): al recibir uno vuelve a pedir esta lista. Los eventos los publica {@link ComandaService} al
+ * hacer commit; ver docs/api-menu-cocina.md.</p>
  */
 @Service
 public class CocinaService {

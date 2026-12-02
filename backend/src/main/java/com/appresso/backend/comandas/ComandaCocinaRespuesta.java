@@ -8,6 +8,9 @@ import java.util.List;
  * Una comanda activa tal como la ve la pantalla de cocina (RF-23, RF-24). {@code estado} es el valor
  * interno y {@code estadoCocina} el nombre que se muestra: ENVIADA → «Pendiente», EN_PREPARACION →
  * «En preparación», LISTA → «Lista».
+ *
+ * <p>{@code items} va en el orden en que se agregaron. Los productos eliminados después del envío
+ * ({@code eliminado = true}) los agrega la historia 4.2.2 al final de la lista; la app ya los muestra.</p>
  */
 public record ComandaCocinaRespuesta(
 		Long id,

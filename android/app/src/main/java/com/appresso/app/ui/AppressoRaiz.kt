@@ -74,6 +74,7 @@ import com.appresso.app.tiemporeal.cambiosDeCatalogo
 import com.appresso.app.tiemporeal.EstadoConexion
 import com.appresso.app.tiemporeal.cambiosDeCocina
 import com.appresso.app.tiemporeal.comoResincronizacion
+import com.appresso.app.tiemporeal.respaldoSinConexion
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -405,10 +406,11 @@ private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () 
 }
 
 /**
- * Pantalla de cocina (3.3.1, RF-26): las comandas activas, que se actualizan solas. Mientras la
+ * Pantalla de cocina (3.3.1 y 5.1.1, RF-26): las comandas activas, que se actualizan solas. Mientras la
  * sección está abierta y la app en primer plano, la conexión STOMP escucha `/topic/comandas`; cada
- * cambio de estado o producto agregado vuelve a pedir la lista, y una reconexión (que pudo perder
- * eventos) también. El indicador de la pantalla avisa cuando no hay conexión en vivo (RNF-21).
+ * cambio de estado o producto agregado o eliminado vuelve a pedir la lista, y una reconexión (que pudo
+ * perder eventos) también. Mientras no hay conexión en vivo, la lista se relee cada 5 s por REST
+ * (SCRUM-115), y el indicador de la pantalla lo avisa (RNF-21). Nada de esto requiere tocar la pantalla.
  */
 @Composable
 private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
@@ -428,6 +430,7 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
             tiempoReal.eventos.cambiosDeCocina(),
             tiempoReal.resincronizar.comoResincronizacion(),
             tiempoReal.estado.filter { it.estado == EstadoConexion.CONECTADO }.comoResincronizacion(),
+            tiempoReal.estado.respaldoSinConexion(),
         )
     }
     // Mide cada cambio (SCRUM-93) y escribe una línea por muestra en logcat: `adb logcat -s Cocina`.

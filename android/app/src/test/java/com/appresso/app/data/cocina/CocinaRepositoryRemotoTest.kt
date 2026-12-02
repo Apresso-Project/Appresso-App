@@ -98,6 +98,56 @@ class CocinaRepositoryRemotoTest {
     }
 
     @Test
+    fun `traduce el id de cada producto y la marca de eliminado (5_1_1)`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """[{"id":7,"mesa":"Mesa 3","estado":"EN_PREPARACION","fechaEnvio":"2026-11-22T20:15:03Z","items":[
+                  {"id":30,"productoId":9,"producto":"Latte","cantidad":2,"observaciones":null,
+                   "agregadoDespuesDeEnvio":false,"eliminado":false},
+                  {"id":4,"productoId":5,"producto":"Croissant","cantidad":1,"observaciones":"tibio",
+                   "agregadoDespuesDeEnvio":false,"eliminado":true}]}]""",
+            ),
+        )
+
+        val items = (repositorio.consultar() as ResultadoCatalogo.Exito).valor.single().items
+
+        assertEquals(
+            listOf(
+                ItemCocina("Latte", 2, null, agregado = false, eliminado = false, id = 30),
+                ItemCocina("Croissant", 1, "tibio", agregado = false, eliminado = true, id = 4),
+            ),
+            items,
+        )
+    }
+
+    @Test
+    fun `un producto eliminado no se resalta ademas como agregado`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """[{"id":1,"mesa":"A","estado":"ENVIADA","items":[
+                  {"id":2,"producto":"X","cantidad":1,"agregadoDespuesDeEnvio":true,"eliminado":true}]}]""",
+            ),
+        )
+
+        val item = (repositorio.consultar() as ResultadoCatalogo.Exito).valor.single().items.single()
+
+        assertTrue(item.eliminado)
+        assertEquals(false, item.agregado)
+    }
+
+    @Test
+    fun `un servidor anterior a 5_1_1 sin id ni eliminado sigue funcionando`() = runTest {
+        servidor.enqueue(json(200, listaJson))
+
+        val item = (repositorio.consultar() as ResultadoCatalogo.Exito).valor.first().items.first()
+
+        assertNull(item.id)
+        assertEquals(false, item.eliminado)
+    }
+
+    @Test
     fun `observaciones en blanco llegan como null`() = runTest {
         servidor.enqueue(json(200, listaJson))
 

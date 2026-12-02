@@ -30,9 +30,13 @@ data class ComandaCocinaDto(
 
 @Serializable
 data class ItemCocinaDto(
+    /** Id de la línea (o de la constancia, si fue eliminado). Desde 5.1.1. */
+    val id: Long? = null,
     val productoId: Long? = null,
     val producto: String,
     val cantidad: Int,
     val observaciones: String? = null,
     val agregadoDespuesDeEnvio: Boolean = false,
+    /** Quitado después del envío: cocina lo marca «Eliminado» (5.1.1). */
+    val eliminado: Boolean = false,
 )

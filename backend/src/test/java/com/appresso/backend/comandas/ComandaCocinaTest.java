@@ -252,6 +252,19 @@ class ComandaCocinaTest {
 		assertThat(items.get(1)).containsEntry("producto", "Croissant").containsEntry("agregadoDespuesDeEnvio", true);
 	}
 
+	// ------------------------------------------------------------------ id y marca de eliminado (5.1.1)
+
+	@Test
+	void cadaProductoTraeSuIdYSaleSinMarcaDeEliminado() throws Exception {
+		Comanda c = crear(mesa("A"), new ItemSolicitado(cafe.getId(), 1, null));
+		avanzar(c, EstadoComanda.ENVIADA);
+
+		List<Map<String, Object>> items = JsonPath.read(cocina(cocinero), "$[?(@.id == " + c.getId() + ")].items[*]");
+
+		assertThat(items.get(0)).containsKey("id").containsEntry("eliminado", false);
+		assertThat(items.get(0).get("id")).isNotNull();
+	}
+
 	@Test
 	void noLlevaPreciosNiTotalesPorqueCocinaNoLosNecesita() throws Exception {
 		Comanda c = crear(mesa("A"), new ItemSolicitado(cafe.getId(), 1, null));
