@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.appresso.backend.auth.ErrorRespuesta;
+import com.appresso.backend.inventario.ConflictoCatalogoException;
+import com.appresso.backend.inventario.StockInsuficienteException;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -59,6 +61,11 @@ public class ComandasExceptionHandler {
 	public ResponseEntity<ErrorRespuesta> conflicto(ConflictoComandaException e) {
 		Map<String, String> campos = e.getCampo() == null ? null : Map.of(e.getCampo(), e.getMessage());
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorRespuesta(e.getMessage(), campos));
+	}
+
+	@ExceptionHandler({ StockInsuficienteException.class, ConflictoCatalogoException.class })
+	public ResponseEntity<ErrorRespuesta> productoNoDisponible(RuntimeException e) {
+		return conflicto(new ConflictoComandaException("items", e.getMessage()));
 	}
 
 	/** Respaldo ante dos solicitudes simultáneas que chocan con una restricción de la base. */

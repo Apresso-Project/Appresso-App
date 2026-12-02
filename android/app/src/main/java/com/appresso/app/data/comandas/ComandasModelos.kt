@@ -67,4 +67,28 @@ data class Comanda(
     val subtotal: BigDecimal,
     val descuento: BigDecimal,
     val total: BigDecimal,
+    val clienteId: Long? = null,
+)
+
+data class ComandaResumen(
+    val id: Long,
+    val mesaId: Long,
+    val mesaNombre: String,
+    val estado: EstadoComanda,
+    val total: BigDecimal,
+)
+
+data class ClienteVinculado(
+    val id: Long,
+    val nombre: String,
+    val apellido: String,
+    val puntos: Int,
+    val recompensas: List<RecompensaDisponible>,
+)
+
+data class RecompensaDisponible(
+    val id: Long,
+    val nombre: String,
+    val descripcion: String?,
+    val costoPuntos: Int,
 )

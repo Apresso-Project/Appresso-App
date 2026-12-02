@@ -10,6 +10,7 @@ import com.appresso.app.data.remote.CrearMesaDto
 import com.appresso.app.data.remote.ItemComandaDto
 import com.appresso.app.data.remote.LineaComandaDto
 import com.appresso.app.data.remote.MesaDto
+import com.appresso.app.data.remote.VincularClienteDto
 import kotlinx.serialization.SerializationException
 
 /**
@@ -29,6 +30,31 @@ class ComandasRepositoryRemoto(private val api: ComandasApi) : ComandasRepositor
 
     override suspend fun consultarComanda(id: Long): ResultadoCatalogo<Comanda> =
         ejecutarConsulta({ api.consultarComanda(id) }) { it.aComanda() }
+
+    override suspend fun confirmar(id: Long): ResultadoCatalogo<Comanda> =
+        ejecutarConsulta({ api.confirmar(id) }) { it.aComanda() }
+
+    override suspend fun listarDelDia(estado: EstadoComanda?, mesaId: Long?): ResultadoCatalogo<List<ComandaResumen>> =
+        ejecutarConsulta({ api.listarDelDia(estado?.name, mesaId) }) { filas ->
+            filas.map { ComandaResumen(it.id, it.mesaId, it.mesaNombre, estadoComanda(it.estado), it.total) }
+        }
+
+    override suspend fun vincularCliente(id: Long, documento: String): ResultadoCatalogo<ClienteVinculado?> =
+        ejecutarConsulta(
+            { api.vincularCliente(id, VincularClienteDto(documento)) },
+            noEncontrado = { error ->
+                if (error?.mensaje == "Cliente no encontrado") ResultadoCatalogo.Exito(null)
+                else ResultadoCatalogo.NoEncontrado
+            },
+        ) {
+            if (it.comandaId != id) throw SerializationException("La ficha pertenece a otra comanda")
+            ClienteVinculado(
+                it.clienteId, it.nombre, it.apellido, it.puntos,
+                it.recompensas.map { premio ->
+                    RecompensaDisponible(premio.id, premio.nombre, premio.descripcion, premio.costoPuntos)
+                },
+            )
+        }
 
     override suspend fun cambiarEstado(id: Long, estado: EstadoComanda): ResultadoCatalogo<Comanda> =
         ejecutarConsulta({ api.cambiarEstado(id, CambioEstadoDto(estado.name)) }) { it.aComanda() }
@@ -58,13 +84,17 @@ private fun ComandaDto.aComanda() = Comanda(
     id = id,
     mesaId = mesaId,
     mesaNombre = mesaNombre,
-    estado = EstadoComanda.entries.firstOrNull { it.name == estado }
-        ?: throw SerializationException("Estado de comanda desconocido: $estado"),
+    estado = estadoComanda(estado),
     lineas = lineas.map { it.aLinea() },
     subtotal = subtotal,
     descuento = descuento,
     total = total,
+    clienteId = clienteId,
 )
+
+private fun estadoComanda(valor: String): EstadoComanda =
+    EstadoComanda.entries.firstOrNull { it.name == valor }
+        ?: throw SerializationException("Estado de comanda desconocido: $valor")
 
 private fun LineaComandaDto.aLinea() = LineaComanda(
     productoId = productoId,

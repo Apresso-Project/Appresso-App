@@ -126,7 +126,7 @@ Dónde publicar:
 | Cuando… | Tipo de evento |
 |---|---|
 | se abre una comanda | `COMANDA_CREADA` |
-| el mesero la envía, cocina la prepara o la termina, o caja la cierra | `COMANDA_ESTADO_CAMBIADO` |
+| el mesero la envía, cocina la prepara o la termina, o se confirma su pago y se cierra (6.1.1, ver [`api-pagos.md`](api-pagos.md)) | `COMANDA_ESTADO_CAMBIADO` |
 | se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` (`itemsAgregados`) |
 | se quitan productos de una comanda ya enviada (lo implementa 4.2.2; el campo ya existe desde 5.1.1) | `COMANDA_MODIFICADA` (`itemsEliminados`) |
 | se crea un producto | `PRODUCTO_CREADO` |
@@ -143,6 +143,7 @@ Los endpoints del catálogo llegan con 3.1.1 (ver `api-catalogo.md`); los de inv
 |---|---|---|
 | `ComandaService` | `crear` (ocupa la mesa; una sola comanda abierta por mesa, RF-15) | `COMANDA_CREADA` |
 | `ComandaService` | `cambiarEstado` (solo al estado siguiente y solo el rol autorizado; guarda historial) | `COMANDA_ESTADO_CAMBIADO` |
+| `ComandaService` | `cerrarPorPago` (confirma el cierre y libera la mesa al registrar el cobro) | `COMANDA_ESTADO_CAMBIADO` |
 | `ComandaService` | `agregarProducto` (RF-20: permitido hasta que se pague; marca `agregadoDespuesDeEnvio`; recalcula total) | `COMANDA_MODIFICADA` |
 | `ProductoService` | `crear` | `PRODUCTO_CREADO` |
 | `ProductoService` | `actualizar` | `PRODUCTO_ACTUALIZADO` |
@@ -150,7 +151,7 @@ Los endpoints del catálogo llegan con 3.1.1 (ver `api-catalogo.md`); los de inv
 
 Reglas tomadas de los requisitos:
 
-- **Transiciones por rol (RF-COMANDA-ESTADO):** `MESERO` envía, `COCINERO` pasa a preparación y a lista, `CAJERO` cierra.
+- **Transiciones por rol (RF-COMANDA-ESTADO):** `MESERO` envía y `COCINERO` pasa a preparación y a lista. En la operación normal, el cobro autorizado cierra la comanda según las reglas de [6.1.1](api-pagos.md).
 - **Al enviar (RF-18):** la comanda no puede estar vacía, se guarda `fechaEnvio` y se descuenta el inventario (movimiento `VENTA` ligado a la comanda). Si falta stock, no se envía nada.
 - **Al agregar a una comanda ya enviada (RF-20):** se valida el stock y se descuenta de inmediato.
 - **Productos (RF-12, RF-16):** no se piden cantidades mayores a las existencias ni productos desactivados; observaciones de hasta 100 caracteres.

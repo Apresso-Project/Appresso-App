@@ -30,6 +30,7 @@ fun MesasRoute(
     puedeCrearMesa: Boolean,
     puedeCrearComanda: Boolean,
     onAbrirMesa: (Mesa) -> Unit,
+    onVerComandasDelDia: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -41,6 +42,7 @@ fun MesasRoute(
         puedeCrearComanda = puedeCrearComanda,
         onNuevaMesa = viewModel::nuevaMesa,
         onAbrirMesa = onAbrirMesa,
+        onVerComandasDelDia = onVerComandasDelDia,
         onReintentar = viewModel::cargar,
         onVolver = onVolver,
         modifier = modifier,

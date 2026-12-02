@@ -1,6 +1,7 @@
 package com.appresso.backend.comandas;
 
 import java.net.URI;
+import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -8,8 +9,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.appresso.backend.seguridad.UsuarioAutenticado;
@@ -17,7 +20,7 @@ import com.appresso.backend.seguridad.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
 /**
- * Comandas (HU 4.1.1). Quién entra a cada ruta lo decide {@code PoliticaPermisos}; el rol que puede
+ * Comandas (4.1.1 y 4.2.1). Quién entra a cada ruta lo decide {@code PoliticaPermisos}; el rol que puede
  * ejecutar cada transición lo decide {@link PoliticaTransiciones} (si no corresponde, 400).
  * Contrato en docs/api-comandas.md.
  */
@@ -46,6 +49,23 @@ public class ComandaController {
 	@GetMapping("/{id}")
 	public ComandaRespuesta obtener(@PathVariable Long id) {
 		return servicio.obtener(id);
+	}
+
+	@GetMapping
+	public List<ComandaResumenRespuesta> listarDelDia(@RequestParam(required = false) EstadoComanda estado,
+			@RequestParam(required = false) Long mesaId) {
+		return servicio.listarDelDia(estado, mesaId);
+	}
+
+	@PostMapping("/{id}/confirmar")
+	public ComandaRespuesta confirmar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.cambiarEstado(id, EstadoComanda.ENVIADA, yo.id());
+	}
+
+	@PutMapping("/{id}/cliente")
+	public VinculoClienteRespuesta vincularCliente(@PathVariable Long id, @Valid @RequestBody VincularClienteRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.vincularCliente(id, solicitud.documento(), yo.id());
 	}
 
 	/** Avanza la comanda un estado. Transición inválida o rol que no corresponde: 400. */
