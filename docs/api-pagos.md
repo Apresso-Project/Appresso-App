@@ -89,12 +89,50 @@ Los saldos no se guardan: se calculan sumando el libro de caja (`MovimientoCaja`
 
 La jornada actual es la abierta; si no hay ninguna, la última que existió (o `jornadaId: null` y efectivo 0 si nunca hubo).
 
+## Registrar un ingreso de efectivo (6.3.1)
+
+`POST /api/caja/ingresos` — solo administrador (RF-32). Los demás roles reciben 403.
+
+```json
+{ "valor": "50000.00", "fecha": "2026-12-03T15:00:00Z", "concepto": "Base adicional para cambio" }
+```
+
+- `valor`: obligatorio, mayor que cero, hasta 12 enteros y 2 decimales.
+- `fecha`: obligatoria, fecha y hora ISO-8601 con zona (`Z` o `-05:00`). Puede ser pasada, no futura (se toleran 5 minutos por relojes adelantados).
+- `concepto`: obligatorio, hasta 255 caracteres. Se guarda sin espacios al inicio ni al final.
+- El usuario es el de la sesión; no se envía.
+
+Respuesta **201**:
+
+```json
+{
+  "id": 31,
+  "tipo": "INGRESO",
+  "medio": "EFECTIVO",
+  "valor": 50000.00,
+  "fecha": "2026-12-03T15:00:00Z",
+  "concepto": "Base adicional para cambio",
+  "registradoPorId": 1,
+  "registradoPorNombre": "Laura Administradora",
+  "jornadaId": 2
+}
+```
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.fecha` o `campos.concepto` | Falta un campo o no es válido |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número o fecha que no es ISO-8601 con zona |
+
+El ingreso queda como movimiento `INGRESO` de `EFECTIVO` en el libro de caja y como `INGRESO_REGISTRADO` en la auditoría, en una sola transacción. Suma de inmediato al efectivo de `GET /api/caja/saldos` y no toca las transferencias. Se anota siempre en la jornada actual, aunque su fecha sea anterior; si no hay jornada abierta, abre la provisional igual que un pago.
+
+El endpoint **no es idempotente**: cada petición aceptada crea un ingreso nuevo.
+
 ## Decisiones tomadas
 
-- **Jornada provisional.** El primer cobro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
+- **Jornada provisional.** El primer cobro o ingreso sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
 - Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. Para anularla se usa el [flujo de cancelación](api-comandas.md#modificar-y-cancelar-una-comanda-422). El cambio genérico a `CERRADA` devuelve **400**.
-- El QR corresponde a 6.2.1, los ingresos y retiros a 6.3.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
+- El QR corresponde a 6.2.1, los retiros directos a 6.3.1 (pendientes), la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
 
 ## Ejemplos
 
