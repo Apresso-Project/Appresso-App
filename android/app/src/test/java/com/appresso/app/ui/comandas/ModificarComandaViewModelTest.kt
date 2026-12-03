@@ -46,36 +46,36 @@ class ModificarComandaViewModelTest {
     // ---------------------------------------------------------------- qué se puede hacer en cada estado
 
     @Test
-    fun `en pendiente o enviada con varias lineas se puede agregar quitar y cancelar`() {
-        for (estado in listOf(EstadoComanda.PENDIENTE, EstadoComanda.ENVIADA)) {
-            val e = abrir(estado, lineaLatte, lineaPan).estado.value
+    fun `pendiente se puede cancelar y las comandas enviadas admiten modificaciones hasta que se cierran`() {
+        val pendiente = abrir(EstadoComanda.PENDIENTE, lineaLatte).estado.value
+        assertFalse(pendiente.puedeAgregarAGuardada)
+        assertFalse(pendiente.puedeQuitarLineas)
+        assertTrue(pendiente.puedeCancelar)
+
+        for (estado in listOf(EstadoComanda.ENVIADA, EstadoComanda.EN_PREPARACION, EstadoComanda.LISTA)) {
+            val e = abrir(estado, lineaLatte).estado.value
             assertTrue(e.puedeAgregarAGuardada)
             assertTrue(e.puedeQuitarLineas)
             assertTrue(e.puedeCancelar)
         }
-    }
-
-    @Test
-    fun `en preparacion o lista solo se agrega o se cancela y cerrada no permite nada`() {
-        for (estado in listOf(EstadoComanda.EN_PREPARACION, EstadoComanda.LISTA)) {
-            val e = abrir(estado, lineaLatte, lineaPan).estado.value
-            assertTrue(e.puedeAgregarAGuardada)
-            assertFalse(e.puedeQuitarLineas)
-            assertTrue(e.puedeCancelar)
-        }
-        val cerrada = abrir(EstadoComanda.CERRADA, lineaLatte, lineaPan).estado.value
+        val cerrada = abrir(EstadoComanda.CERRADA, lineaLatte).estado.value
         assertFalse(cerrada.puedeAgregarAGuardada)
         assertFalse(cerrada.puedeQuitarLineas)
         assertFalse(cerrada.puedeCancelar)
     }
 
     @Test
-    fun `la unica linea no se puede quitar`() {
-        val vm = abrir(EstadoComanda.PENDIENTE, lineaLatte)
-        assertFalse(vm.estado.value.puedeQuitarLineas)
-
+    fun `quitar la ultima linea actualiza el total y mantiene la comanda abierta`() {
+        val vm = abrir(EstadoComanda.LISTA, lineaLatte)
+        val sinLineas = comanda(12, EstadoComanda.LISTA, "0", emptyList())
+        comandas.lineaQuitada = ResultadoCatalogo.Exito(sinLineas)
         vm.pedirQuitar(lineaLatte)
-        assertNull(vm.estado.value.confirmacion)
+        vm.confirmarModificacion()
+
+        assertEquals(sinLineas, vm.estado.value.guardada)
+        assertTrue(vm.estado.value.puedeCancelar)
+        assertTrue(vm.estado.value.puedeAgregarAGuardada)
+        assertFalse(vm.estado.value.puedeQuitarLineas)
     }
 
     // ---------------------------------------------------------------- agregar (SCRUM-123)
@@ -143,7 +143,7 @@ class ModificarComandaViewModelTest {
 
         val sinPan = comanda(12, EstadoComanda.ENVIADA, "13000", listOf(lineaLatte))
         comandas.lineaQuitada = ResultadoCatalogo.Exito(sinPan)
-        vm.confirmar()
+        vm.confirmarModificacion()
 
         assertEquals(listOf(12L to 2L), comandas.lineasQuitadas)
         assertEquals(sinPan, vm.estado.value.guardada)
@@ -153,7 +153,7 @@ class ModificarComandaViewModelTest {
 
     @Test
     fun `descartar la confirmacion no llama al servidor`() {
-        val vm = abrir(EstadoComanda.PENDIENTE, lineaLatte, lineaPan)
+        val vm = abrir(EstadoComanda.ENVIADA, lineaLatte, lineaPan)
         vm.pedirQuitar(lineaPan)
         vm.descartarConfirmacion()
 
@@ -162,19 +162,36 @@ class ModificarComandaViewModelTest {
     }
 
     @Test
-    fun `si la cocina empezo mientras tanto se muestra el 409 y se relee la comanda`() {
+    fun `si se cierra antes de quitar se muestra el 409 y se relee la comanda`() {
         val vm = abrir(EstadoComanda.ENVIADA, lineaLatte, lineaPan)
         vm.pedirQuitar(lineaPan)
-        comandas.lineaQuitada = ResultadoCatalogo.Conflicto("La cocina ya empezó a preparar esta comanda", emptyMap())
+        comandas.lineaQuitada = ResultadoCatalogo.Conflicto("La comanda ya está cerrada", emptyMap())
         comandas.comandaConsultada =
-            ResultadoCatalogo.Exito(comanda(12, EstadoComanda.EN_PREPARACION, "15500", listOf(lineaLatte, lineaPan)))
+            ResultadoCatalogo.Exito(comanda(12, EstadoComanda.CERRADA, "15500", listOf(lineaLatte, lineaPan)))
 
-        vm.confirmar()
+        vm.confirmarModificacion()
 
-        assertEquals(EstadoComanda.EN_PREPARACION, vm.estado.value.guardada?.estado)
-        assertEquals(ErrorComanda.DelServidor("La cocina ya empezó a preparar esta comanda"), vm.estado.value.error)
+        assertEquals(EstadoComanda.CERRADA, vm.estado.value.guardada?.estado)
+        assertEquals(ErrorComanda.DelServidor("La comanda ya está cerrada"), vm.estado.value.error)
         assertFalse(vm.estado.value.puedeQuitarLineas)
         assertEquals(listOf(12L, 12L), comandas.comandasConsultadas)
+    }
+
+    @Test
+    fun `la cancelacion remota cierra el dialogo y actualiza solo la comanda abierta`() {
+        val vm = abrir(EstadoComanda.ENVIADA, lineaLatte)
+        vm.pedirQuitar(lineaLatte)
+        val cerrada = comanda(12, EstadoComanda.CERRADA, "13000", listOf(lineaLatte))
+        comandas.comandaConsultada = ResultadoCatalogo.Exito(cerrada)
+
+        vm.alCambiarComanda(99)
+        assertEquals(EstadoComanda.ENVIADA, vm.estado.value.guardada?.estado)
+        vm.alCambiarComanda(12)
+
+        assertEquals(cerrada, vm.estado.value.guardada)
+        assertNull(vm.estado.value.confirmacion)
+        assertFalse(vm.estado.value.puedeCancelar)
+        assertTrue(comandas.lineasQuitadas.isEmpty())
     }
 
     // ---------------------------------------------------------------- cancelar (SCRUM-124)
@@ -187,7 +204,7 @@ class ModificarComandaViewModelTest {
         assertTrue(comandas.cancelaciones.isEmpty())
 
         comandas.comandaCancelada = ResultadoCatalogo.Exito(comanda(12, EstadoComanda.CERRADA, "13000", listOf(lineaLatte)))
-        vm.confirmar("El cliente se fue")
+        vm.confirmarModificacion("El cliente se fue")
 
         assertEquals(listOf(12L to "El cliente se fue"), comandas.cancelaciones)
         assertTrue(vm.estado.value.cancelada)
@@ -204,7 +221,7 @@ class ModificarComandaViewModelTest {
         vm.pedirCancelar()
         comandas.comandaCancelada = ResultadoCatalogo.SinConexion
 
-        vm.confirmar(null)
+        vm.confirmarModificacion(null)
 
         assertEquals(ErrorComanda.SinConexion, vm.estado.value.error)
         assertEquals(EstadoComanda.ENVIADA, vm.estado.value.guardada?.estado)
@@ -214,7 +231,7 @@ class ModificarComandaViewModelTest {
     }
 
     @Test
-    fun `una comanda recien creada tambien se puede modificar desde su detalle`() {
+    fun `una comanda recien creada se puede cancelar desde su detalle`() {
         val vm = ComandaViewModel(3, "Mesa 3", menu, comandas)
         vm.agregar(latte)
         vm.verResumen()
@@ -223,7 +240,7 @@ class ModificarComandaViewModelTest {
 
         vm.pedirCancelar()
         comandas.comandaCancelada = ResultadoCatalogo.Exito(comanda(20, EstadoComanda.CERRADA))
-        vm.confirmar(null)
+        vm.confirmarModificacion(null)
 
         assertEquals(listOf(20L to null as String?), comandas.cancelaciones)
     }

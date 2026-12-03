@@ -13,30 +13,31 @@ import com.appresso.backend.usuarios.Rol;
  * PENDIENTE → ENVIADA          mesero
  * ENVIADA → EN_PREPARACION     cocinero
  * EN_PREPARACION → LISTA       cocinero
- * LISTA → CERRADA              cajero (cobro en efectivo) o mesero (cobro por transferencia)
  * </pre>
- * El administrador puede ejecutar cualquiera. Solo se avanza un paso por vez, sin saltos ni
- * retrocesos. La cancelación (RF-63) y la validación del pago al cerrar son de las historias 4.2.2 y 6.x.
+ * El administrador puede ejecutar estos avances. El cierre se realiza por pago o por cancelación.
  */
 public final class PoliticaTransiciones {
 
 	private PoliticaTransiciones() {
 	}
 
-	/** Roles autorizados para dejar la comanda en {@code destino}; vacío si no se puede llegar a PENDIENTE. */
+	/** Roles autorizados para avanzar al destino por el cambio genérico de estado. */
 	public static Set<Rol> rolesPara(EstadoComanda destino) {
 		return switch (destino) {
-			case PENDIENTE -> EnumSet.noneOf(Rol.class);
+			case PENDIENTE, CERRADA -> EnumSet.noneOf(Rol.class);
 			case ENVIADA -> EnumSet.of(Rol.MESERO, Rol.ADMINISTRADOR);
 			case EN_PREPARACION, LISTA -> EnumSet.of(Rol.COCINERO, Rol.ADMINISTRADOR);
-			case CERRADA -> EnumSet.of(Rol.CAJERO, Rol.MESERO, Rol.ADMINISTRADOR);
 		};
 	}
 
-	/** El estado al que se puede avanzar desde {@code actual}, o null si ya está cerrada. */
+	/** El estado al que se puede avanzar desde {@code actual}, o null si el avance requiere otro flujo. */
 	public static EstadoComanda siguiente(EstadoComanda actual) {
-		EstadoComanda[] todos = EstadoComanda.values();
-		return actual.ordinal() + 1 < todos.length ? todos[actual.ordinal() + 1] : null;
+		return switch (actual) {
+			case PENDIENTE -> EstadoComanda.ENVIADA;
+			case ENVIADA -> EstadoComanda.EN_PREPARACION;
+			case EN_PREPARACION -> EstadoComanda.LISTA;
+			case LISTA, CERRADA -> null;
+		};
 	}
 
 	/**
@@ -45,6 +46,9 @@ public final class PoliticaTransiciones {
 	 * @throws TransicionInvalidaException si se salta un estado, retrocede o el rol no corresponde
 	 */
 	public static void validar(EstadoComanda actual, EstadoComanda nuevo, Rol rol) {
+		if (nuevo == EstadoComanda.CERRADA) {
+			throw new TransicionInvalidaException("Para cerrar una comanda registra el pago o confirma la cancelación");
+		}
 		if (nuevo != siguiente(actual)) {
 			throw new TransicionInvalidaException("Transición no permitida: " + actual + " → " + nuevo);
 		}

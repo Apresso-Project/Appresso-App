@@ -87,8 +87,8 @@ Salen las comandas en estado `ENVIADA`, `EN_PREPARACION` o `LISTA`, **de la más
     "estadoCocina": "Pendiente",
     "fechaEnvio": "2026-11-22T20:15:03.412Z",
     "items": [
-      { "productoId": 9, "producto": "Latte", "cantidad": 2, "observaciones": "sin azúcar", "agregadoDespuesDeEnvio": false },
-      { "productoId": 4, "producto": "Croissant", "cantidad": 1, "observaciones": null, "agregadoDespuesDeEnvio": true }
+      { "id": 30, "productoId": 9, "producto": "Latte", "cantidad": 2, "observaciones": "sin azúcar", "agregadoDespuesDeEnvio": false, "eliminado": false },
+      { "id": 31, "productoId": 4, "producto": "Croissant", "cantidad": 1, "observaciones": null, "agregadoDespuesDeEnvio": true, "eliminado": false }
     ]
   }
 ]
@@ -101,7 +101,9 @@ Salen las comandas en estado `ENVIADA`, `EN_PREPARACION` o `LISTA`, **de la más
 | `LISTA` | Lista |
 
 - `items` va en el orden en que se agregaron. Las observaciones salen completas (hasta 100 caracteres) para no truncarlas (RF-24).
-- `agregadoDespuesDeEnvio = true` es lo que cocina resalta como «Agregado» (RF-21). Eliminar productos de una comanda enviada aún no existe en el backend (RF-20 queda para 4.2.2), así que no hay marca de «Eliminado».
+- `agregadoDespuesDeEnvio = true` es lo que cocina resalta como «Agregado» (RF-21).
+- `id` (5.1.1) es el de la línea. La app lo usa para saber qué es nuevo entre dos consultas (alertas).
+- `eliminado` marca un producto retirado después del envío. Los eliminados aparecen **al final** de `items` con `eliminado = true` y el `id` estable de su constancia. `COMANDA_MODIFICADA` informa el retiro en `itemsEliminados`. Cocina muestra el producto tachado con la marca «Eliminado» y emite la alerta.
 - No lleva precios ni totales: cocina no los necesita.
 
 ## Publicación por WebSocket (SCRUM-88)
@@ -111,8 +113,9 @@ Los eventos de comanda ya los publica `ComandaService` en `/topic/comandas` (8.2
 | Evento | Qué hace cocina |
 |---|---|
 | `COMANDA_CREADA` | Nada: nace `PENDIENTE` y aún no está confirmada. Puede ignorarse. |
-| `COMANDA_ESTADO_CAMBIADO` | Vuelve a pedir `GET /api/comandas/cocina`. Aparece al pasar a `ENVIADA`, cambia de columna con `EN_PREPARACION` y `LISTA`, y desaparece al pasar a `CERRADA`. |
-| `COMANDA_MODIFICADA` | Vuelve a pedir la lista; los productos nuevos vienen con `agregadoDespuesDeEnvio = true`. El evento trae además `itemsAgregados`, útil para mostrar la alerta de RF-21 sin esperar la respuesta. |
+| `COMANDA_ESTADO_CAMBIADO` | Vuelve a pedir `GET /api/comandas/cocina`. La comanda aparece al pasar a `ENVIADA`, actualiza su estado con `EN_PREPARACION` y `LISTA`, y desaparece al pasar a `CERRADA`. |
+| `COMANDA_MODIFICADA` | Vuelve a pedir la lista. Resalta los productos nuevos y muestra los retirados con `eliminado = true`. El evento identifica la modificación mediante `itemsAgregados` o `itemsEliminados`. |
+| `COMANDA_CANCELADA` | Vuelve a pedir la lista. La comanda queda `CERRADA` y desaparece de Cocina. |
 
 El evento es una foto resumida (`comandaId`, `mesaId`, `estado`…). El detalle completo sale de la lista REST, que se consulta de nuevo al confirmarse la suscripción en cada conexión. El servidor autoriza `/topic/comandas` para los roles con permiso de lectura de comandas.
 
@@ -130,7 +133,7 @@ El evento es una foto resumida (`comandaId`, `mesaId`, `estado`…). El detalle 
 
 ## App Android: pruebas y medición (SCRUM-93)
 
-La app mide cada cambio de cocina con `MedidorCocina` (servidor publica → teléfono recibe → lista nueva en pantalla) y lo escribe en logcat con la etiqueta `Cocina`. El procedimiento, el emisor de pruebas (`POST /api/dev/tiempo-real/emitir-cocina`, solo perfil `dev`) y la tabla de resultados reales están en [`medicion-cocina.md`](medicion-cocina.md). Las pruebas unitarias de Android de esta historia son `MenuRepositoryRemotoTest`, `CocinaRepositoryRemotoTest`, `MenuViewModelTest`, `CocinaViewModelTest`, `CambiosCocinaTest`, `MedidorCocinaTest`, `CocinaScreenTest` y los casos nuevos de `PermisosTest`.
+La app registra con `MedidorCocina` el tiempo desde que el servidor publica un evento hasta que aplica la respuesta REST al estado de la pantalla. El procedimiento para comprobar el cambio visible, el emisor de diagnóstico (`POST /api/dev/tiempo-real/emitir-cocina`, solo perfil `dev`) y la tabla para registrar resultados están en [`medicion-cocina.md`](medicion-cocina.md). Las pruebas unitarias de Android de esta historia son `MenuRepositoryRemotoTest`, `CocinaRepositoryRemotoTest`, `MenuViewModelTest`, `CocinaViewModelTest`, `CambiosCocinaTest`, `MedidorCocinaTest`, `CocinaScreenTest` y los casos nuevos de `PermisosTest`.
 
 ## Rendimiento del menú (SCRUM-89)
 
@@ -163,3 +166,53 @@ Medidas por las pruebas en el computador de desarrollo (una sola máquina, sin r
 | Cocina: cierre (desaparece de la lista) | 32 ms | < 3000 ms |
 
 Es una medición por prueba, no un percentil: sirve para detectar problemas del servidor, no mide la red del local. La medición con teléfonos reales, bajo condiciones normales de red, se hace en la prueba piloto (`tiempo-real.md`, mediciones en dispositivo real).
+
+## Visualización en cocina (5.1.1)
+
+Entregable 5.1.1: pantalla de solo lectura para cocineros, legible a distancia, con sincronización en tiempo real (< 3 s en el 95 % de los casos) y alerta de productos agregados o eliminados. Amplía lo de 3.3.1; el contrato de arriba ya incluye sus cambios.
+
+> **Integración con 4.2.2.** La migración `V8__items_eliminados_comanda.sql` permite conservar los productos retirados. Cocina obtiene las comandas activas y sus líneas vigentes en una consulta y carga todas sus líneas eliminadas en una segunda consulta.
+
+### Backend
+
+| Subtarea | Qué se hizo |
+|---|---|
+| **SCRUM-111** Comandas activas ordenadas por llegada | `GET /api/comandas/cocina` ordena por `fechaEnvio` y desempata por id. Cada producto trae `id` y `eliminado`. |
+| **SCRUM-112** Propagación en < 3 s | Los eventos salen tras el commit (`PublicadorTiempoReal`). `COMANDA_MODIFICADA` incluye `itemsAgregados` e `itemsEliminados`. El emisor de `dev` sirve para diagnosticar el transporte y la relectura con eventos sintéticos. |
+| **SCRUM-113** Prueba de rendimiento y documentación | `CocinaRendimientoTest` (abajo) y esta sección, `tiempo-real.md` y `medicion-cocina.md`. |
+
+### Prueba de rendimiento (SCRUM-113)
+
+`CocinaRendimientoTest` levanta el servidor y simula un servicio con **5 pantallas de cocina** conectadas por WebSocket real, **4 hilos de operación** y **30 comandas**. Cada comanda pasa por seis operaciones con commits reales: envío, agregado, preparación, lista, retiro y cancelación. Al recibir un evento, cada pantalla consulta por separado `GET /api/comandas/cocina`. Cada muestra incluye el tiempo desde el inicio de la operación hasta la validación de la respuesta de esa pantalla. La prueba también verifica el orden de llegada y el contenido de las 30 comandas.
+
+Falla si una pantalla no recibe el evento o su respuesta HTTP, si la respuesta no refleja el cambio, si menos del 95 % de las muestras queda bajo 3 s o si el p95 llega a 3 s.
+
+```bash
+cd backend && ./gradlew test --tests "*CocinaRendimientoTest" -i   # imprime el resumen
+```
+
+**Medición de 5.1.1 del 2 de diciembre de 2026** (antes de integrar los retiros y la cancelación, Java 21 y H2 de pruebas):
+
+| Operación | Muestras | p50 | p95 | Máximo |
+|---|---|---|---|---|
+| Envío (aparece en cocina) | 150 | 110 ms | 527 ms | 528 ms |
+| Producto agregado | 150 | 67 ms | 209 ms | 373 ms |
+| En preparación | 150 | 54 ms | 128 ms | 415 ms |
+| Lista | 150 | 62 ms | 115 ms | 295 ms |
+| Cierre (desaparece) | 150 | 51 ms | 171 ms | 361 ms |
+| **Todas** | **750** | **64 ms** | **235 ms** | **528 ms** |
+
+**100 % bajo 3 s y 0 muestras perdidas.** En esta ejecución el envío registró el mayor p95. La medición en dispositivos y en la red del local sigue pendiente. [Guía de medición](medicion-cocina.md)
+
+**Medición con 4.2.2 del 2 de diciembre de 2026.** Con los retiros y cancelaciones activos, la prueba registró **900 muestras**, con **p95 de 333 ms**, máximo de **1075 ms**, **100 % bajo 3 s** y **0 pérdidas**. Las cinco pantallas hicieron sus consultas por separado, por HTTP local.
+
+### App Android
+
+| Subtarea | Qué se hizo |
+|---|---|
+| **Pantalla legible a distancia** | `CocinaScreen`: mesa en 34 sp, productos en 26 sp, observaciones en 20 sp y estado en 20 sp. Turno de llegada (`#1`, `#2`…), «Llegó a las 20:15 · hace 7 min» (se actualiza cada 30 s), borde del color del estado y conteo de comandas activas. Tarjetas de al menos 360 dp: una columna en teléfono y varias en tableta. Todo en texto y no solo en color (RNF-17). |
+| **SCRUM-115** Suscripción en tiempo real y reconexión sin acción del cocinero | Lo de 3.3.1 (suscripción a `/topic/comandas`, reconexión con retroceso, relectura al confirmarse la suscripción) más: **respaldo sin conexión** (`respaldoSinConexion`): mientras el WebSocket no esté conectado, la lista se relee por REST cada 5 s. Además, la **pantalla no se apaga** con Cocina abierta (`keepScreenOn`), así la app no pasa a segundo plano ni corta la conexión. |
+| **SCRUM-132** Alerta y marca «Agregado» / «Eliminado» | `novedadesEntre` compara cada lista con la anterior. Una comanda nueva o un producto agregado o eliminado muestra un aviso arriba («Nueva comanda · Mesa 3», «Mesa 3 · Agregado: 1 × Croissant», «Mesa 3 · Eliminado: 2 × Café»), resalta la tarjeta («Nueva» o «Cambió») y hace sonar un tono corto. Se conservan hasta cinco avisos en un panel desplazable que deja espacio para las comandas. Los avisos se quitan solos a los 20 s o al tocarlos. La primera carga no alerta. Lo eliminado sale tachado, atenuado y con la marca «Eliminado». |
+| **SCRUM-116** Pruebas y medición en dispositivo | Las pruebas unitarias cubren la marca y la alerta «Eliminado». La guía de [medición](medicion-cocina.md) usa operaciones reales y distingue el diagnóstico con el emisor. El piloto en dispositivo sigue pendiente. |
+
+Pruebas Android de 5.1.1: `NovedadesCocinaTest`, `CocinaViewModelTest` (alertas, vencimiento, máximo y respaldo), `CocinaRepositoryRemotoTest` (`id`, `eliminado` y compatibilidad con un servidor anterior), `CambiosCocinaTest` (relectura cada 5 s sin conexión), `CocinaScreenTest` (minutos de espera) y `CocinaAvisosInstrumentedTest` (visibilidad de la comanda en una pantalla baja con cinco avisos). Backend: `ComandaCocinaTest` (`id` y `eliminado`), `CocinaRendimientoTest` y `EmisorPruebasControllerTest`.

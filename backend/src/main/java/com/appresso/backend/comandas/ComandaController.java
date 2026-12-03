@@ -1,6 +1,7 @@
 package com.appresso.backend.comandas;
 
 import java.net.URI;
+import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -9,8 +10,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.appresso.backend.seguridad.UsuarioAutenticado;
@@ -18,7 +21,7 @@ import com.appresso.backend.seguridad.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
 /**
- * Comandas (HU 4.1.1). Quién entra a cada ruta lo decide {@code PoliticaPermisos}; el rol que puede
+ * Comandas (4.1.1 y 4.2.1). Quién entra a cada ruta lo decide {@code PoliticaPermisos}; el rol que puede
  * ejecutar cada transición lo decide {@link PoliticaTransiciones} (si no corresponde, 400).
  * Contrato en docs/api-comandas.md.
  */
@@ -49,10 +52,26 @@ public class ComandaController {
 		return servicio.obtener(id);
 	}
 
+	@GetMapping
+	public List<ComandaResumenRespuesta> listarDelDia(@RequestParam(required = false) EstadoComanda estado,
+			@RequestParam(required = false) Long mesaId) {
+		return servicio.listarDelDia(estado, mesaId);
+	}
+
+	@PostMapping("/{id}/confirmar")
+	public ComandaRespuesta confirmar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.cambiarEstado(id, EstadoComanda.ENVIADA, yo.id());
+	}
+
+	@PutMapping("/{id}/cliente")
+	public VinculoClienteRespuesta vincularCliente(@PathVariable Long id, @Valid @RequestBody VincularClienteRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.vincularCliente(id, solicitud.documento(), yo.id());
+	}
+
 	/**
-	 * Agrega productos a una comanda no cerrada (4.2.2). Las líneas existentes no cambian; si ya se
-	 * envió, las nuevas se marcan para cocina y se descuentan del stock. Sin productos o datos
-	 * inválidos, 400; comanda cerrada, producto no disponible o sin stock, 409.
+	 * Agrega productos a una comanda enviada y abierta. Las líneas nuevas se marcan para Cocina
+	 * y se descuentan del stock. Datos inválidos, 400. Estado o existencias incompatibles, 409.
 	 */
 	@PostMapping("/{id}/productos")
 	public ComandaRespuesta agregarProductos(@PathVariable Long id, @Valid @RequestBody AgregarProductosRequest solicitud,
@@ -61,8 +80,8 @@ public class ComandaController {
 	}
 
 	/**
-	 * Quita una línea (4.2.2). Solo antes de que cocina empiece (PENDIENTE o ENVIADA) y si no es la
-	 * única; si no, 409. Línea o comanda inexistente, 404.
+	 * Retira una línea de una comanda enviada y abierta (4.2.2). Estado incompatible, 409.
+	 * Línea o comanda inexistente, 404.
 	 */
 	@DeleteMapping("/{id}/lineas/{lineaId}")
 	public ComandaRespuesta quitarLinea(@PathVariable Long id, @PathVariable Long lineaId,

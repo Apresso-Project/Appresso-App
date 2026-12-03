@@ -1,5 +1,6 @@
 package com.appresso.backend.comandas;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +20,18 @@ public interface ComandaRepository extends JpaRepository<Comanda, Long> {
 
 	/** ¿La mesa tiene una comanda que aún no se cierra? */
 	boolean existsByMesaIdAndEstadoNot(Long mesaId, EstadoComanda estado);
+
+	@Query("""
+			select new com.appresso.backend.comandas.ComandaResumenRespuesta(
+				c.id, m.id, m.nombre, c.estado, c.total, c.fechaCreacion)
+			from Comanda c join c.mesa m
+			where c.fechaCreacion >= :desde and c.fechaCreacion < :hasta
+				and (:estado is null or c.estado = :estado)
+				and (:mesaId is null or m.id = :mesaId)
+			order by c.fechaCreacion desc, c.id desc
+			""")
+	List<ComandaResumenRespuesta> listarDelDia(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
+			@Param("estado") EstadoComanda estado, @Param("mesaId") Long mesaId);
 
 	/**
 	 * Comandas en los estados dados con su mesa, sus productos y el nombre de cada producto en una sola

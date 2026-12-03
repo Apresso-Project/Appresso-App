@@ -7,18 +7,23 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.comandas.CalculadoraComanda
+import com.appresso.app.data.comandas.ClienteVinculado
 import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.comandas.ComandasRepository
+import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.comandas.ItemPedido
 import com.appresso.app.data.comandas.LineaComanda
 import com.appresso.app.data.comandas.NuevaComanda
+import com.appresso.app.data.cuenta.ReglasCuenta
 import com.appresso.app.data.menu.MenuCategoria
 import com.appresso.app.data.menu.MenuProducto
 import com.appresso.app.data.menu.MenuRepository
 import java.math.BigDecimal
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -35,6 +40,8 @@ sealed interface ErrorComanda {
     data object SinConexion : ErrorComanda
     data object ErrorDelServidor : ErrorComanda
     data object NoEncontrada : ErrorComanda
+    data object DocumentoInvalido : ErrorComanda
+    data object ClienteNoEncontrado : ErrorComanda
     data class SinPermiso(val mensajeServidor: String?) : ErrorComanda
 
     /** El servidor rechazó la comanda con su mensaje (mesa ocupada, sin stock, descuento no autorizado…). */
@@ -46,6 +53,12 @@ sealed interface Confirmacion {
     data class QuitarLinea(val linea: LineaComanda) : Confirmacion
     data object Cancelar : Confirmacion
 }
+
+data class VinculacionUiState(
+    val documento: String = "",
+    val vinculando: Boolean = false,
+    val error: ErrorComanda? = null,
+)
 
 /** Un producto de la comanda que se está armando, con el subtotal calculado (cantidad × precio vigente). */
 data class LineaBorrador(
@@ -79,6 +92,11 @@ data class ComandaUiState(
     val procesando: Boolean = false,
     /** La comanda se acaba de cancelar: la pantalla vuelve a las mesas. */
     val cancelada: Boolean = false,
+
+    val enviando: Boolean = false,
+    val envioSinConfirmar: Boolean = false,
+    val vinculacion: VinculacionUiState? = null,
+    val cliente: ClienteVinculado? = null,
 ) {
     private val productos: Map<Long, MenuProducto> by lazy {
         categorias.flatMap { it.productos }.associateBy { it.id }
@@ -101,12 +119,21 @@ data class ComandaUiState(
     val vacia: Boolean get() = lineas.isEmpty()
     val editable: Boolean get() = paso != PasoComanda.DETALLE && !guardando
     val puedeGuardar: Boolean
-        get() = paso == PasoComanda.RESUMEN && !vacia && !guardando && !cargandoMenu && errorMenu == null
+        get() = paso == PasoComanda.RESUMEN && !vacia && !guardando && !cargandoMenu && errorMenu == null &&
+            (!agregandoAGuardada || guardada?.sePuedeAgregar == true && !cargandoDetalle)
+    val operacionEnCurso: Boolean get() = guardando || enviando || procesando || vinculacion?.vinculando == true
+    val puedeConfirmar: Boolean
+        get() = guardada?.estado == EstadoComanda.PENDIENTE && guardada.lineas.isNotEmpty() &&
+            !operacionEnCurso && !cargandoDetalle && !envioSinConfirmar && vinculacion == null && confirmacion == null
+    val puedeVincular: Boolean
+        get() = guardada != null && guardada.estado != EstadoComanda.CERRADA &&
+            !operacionEnCurso && !cargandoDetalle && !envioSinConfirmar && vinculacion == null && confirmacion == null
 
     fun cantidadDe(productoId: Long): Int = cantidades[productoId] ?: 0
 
     private val accionesLibres: Boolean
-        get() = paso == PasoComanda.DETALLE && !procesando && !guardando && confirmacion == null
+        get() = paso == PasoComanda.DETALLE && !operacionEnCurso && !cargandoDetalle &&
+            !envioSinConfirmar && vinculacion == null && confirmacion == null
 
     val puedeAgregarAGuardada: Boolean get() = accionesLibres && guardada?.sePuedeAgregar == true
     val puedeQuitarLineas: Boolean get() = accionesLibres && guardada?.sePuedeQuitar == true
@@ -114,11 +141,7 @@ data class ComandaUiState(
 }
 
 /**
- * Arma y guarda una comanda pendiente o consulta la comanda activa de una mesa. El backend compara
- * el total revisado antes de guardar. El envío a cocina corresponde a 4.2.1.
- *
- * Desde el detalle (4.2.2) se agregan productos (reusa ARMAR y RESUMEN), se quita una línea mientras
- * la cocina no empezó y se cancela la comanda; quitar y cancelar piden confirmación.
+ * Arma una comanda, consulta su detalle, la envía a cocina y vincula al cliente.
  */
 class ComandaViewModel(
     mesaId: Long,
@@ -136,9 +159,16 @@ class ComandaViewModel(
         ),
     )
     val estado: StateFlow<ComandaUiState> = _estado.asStateFlow()
+    private val recargas = Channel<Unit>(Channel.CONFLATED)
 
     init {
         if (comandaActivaId == null) cargarMenu() else cargarDetalle()
+        viewModelScope.launch {
+            for (solicitud in recargas) {
+                estado.first { !it.operacionEnCurso && !it.cargandoDetalle }
+                releerDetalle(limpiarError = false)
+            }
+        }
     }
 
     fun cargarMenu() {
@@ -168,17 +198,105 @@ class ComandaViewModel(
         }
     }
 
-    fun cargarDetalle() = releerDetalle(limpiarError = true)
+    fun cargarDetalle() {
+        if (_estado.value.vinculacion == null) releerDetalle(limpiarError = true)
+    }
 
-    /** [limpiarError] false: tras un 409 se relee la comanda sin borrar el mensaje del servidor. */
+    fun alCambiarComanda(id: Long?) {
+        val abierta = _estado.value.guardada?.id ?: comandaActivaId ?: return
+        if (id == null || id == abierta) recargas.trySend(Unit)
+    }
+
     private fun releerDetalle(limpiarError: Boolean) {
-        val id = comandaActivaId ?: _estado.value.guardada?.id ?: return
-        if (_estado.value.cargandoDetalle) return
+        val actual = _estado.value
+        val id = actual.guardada?.id ?: comandaActivaId ?: return
+        if (actual.cargandoDetalle || actual.operacionEnCurso) return
         _estado.update { it.copy(cargandoDetalle = true, error = if (limpiarError) null else it.error) }
         viewModelScope.launch {
             when (val r = comandas.consultarComanda(id)) {
-                is ResultadoCatalogo.Exito -> _estado.update { it.copy(cargandoDetalle = false, guardada = r.valor) }
-                else -> _estado.update { it.copy(cargandoDetalle = false, error = r.aErrorComanda()) }
+                is ResultadoCatalogo.Exito -> _estado.update {
+                    val cerrada = r.valor.estado == EstadoComanda.CERRADA
+                    it.copy(
+                        cargandoDetalle = false,
+                        guardada = r.valor,
+                        envioSinConfirmar = false,
+                        cliente = it.cliente?.takeIf { ficha -> ficha.id == r.valor.clienteId },
+                        paso = if (cerrada) PasoComanda.DETALLE else it.paso,
+                        agregandoAGuardada = !cerrada && it.agregandoAGuardada,
+                        cantidades = if (cerrada) emptyMap() else it.cantidades,
+                        observaciones = if (cerrada) emptyMap() else it.observaciones,
+                        confirmacion = it.confirmacion.takeUnless { cerrada },
+                        vinculacion = it.vinculacion.takeUnless { cerrada },
+                    )
+                }
+                else -> _estado.update { it.copy(cargandoDetalle = false, error = it.error ?: r.aErrorComanda()) }
+            }
+        }
+    }
+
+    fun confirmar() {
+        val actual = _estado.value
+        val comanda = actual.guardada ?: return
+        if (!actual.puedeConfirmar) return
+        _estado.update { it.copy(enviando = true, error = null) }
+        viewModelScope.launch {
+            when (val r = comandas.confirmar(comanda.id)) {
+                is ResultadoCatalogo.Exito -> _estado.update {
+                    it.copy(
+                        enviando = false,
+                        guardada = r.valor,
+                        cliente = it.cliente?.takeIf { ficha -> ficha.id == r.valor.clienteId },
+                    )
+                }
+                else -> _estado.update {
+                    it.copy(
+                        enviando = false,
+                        envioSinConfirmar = r == ResultadoCatalogo.SinConexion || r == ResultadoCatalogo.ErrorDelServidor,
+                        error = r.aErrorComanda(),
+                    )
+                }
+            }
+        }
+    }
+
+    fun abrirVinculacion() = _estado.update {
+        if (it.puedeVincular) it.copy(vinculacion = VinculacionUiState(), error = null) else it
+    }
+
+    fun cerrarVinculacion() = _estado.update {
+        if (it.vinculacion?.vinculando == true) it else it.copy(vinculacion = null)
+    }
+
+    fun cambiarDocumento(documento: String) = _estado.update { actual ->
+        val formulario = actual.vinculacion ?: return@update actual
+        if (formulario.vinculando) actual
+        else actual.copy(vinculacion = formulario.copy(documento = documento, error = null))
+    }
+
+    fun vincularCliente() {
+        val actual = _estado.value
+        val formulario = actual.vinculacion ?: return
+        val comanda = actual.guardada ?: return
+        if (formulario.vinculando) return
+        val documento = ReglasCuenta.normalizarDocumento(formulario.documento)
+        if (!ReglasCuenta.esDocumentoValido(documento)) {
+            _estado.update { it.copy(vinculacion = formulario.copy(error = ErrorComanda.DocumentoInvalido)) }
+            return
+        }
+        _estado.update { it.copy(vinculacion = formulario.copy(vinculando = true, error = null)) }
+        viewModelScope.launch {
+            when (val r = comandas.vincularCliente(comanda.id, documento)) {
+                is ResultadoCatalogo.Exito -> _estado.update {
+                    val cliente = r.valor
+                    if (cliente == null) {
+                        it.copy(vinculacion = formulario.copy(error = ErrorComanda.ClienteNoEncontrado))
+                    } else {
+                        it.copy(vinculacion = null, cliente = cliente, guardada = comanda.copy(clienteId = cliente.id))
+                    }
+                }
+                else -> _estado.update {
+                    it.copy(vinculacion = formulario.copy(error = r.aErrorComanda()))
+                }
             }
         }
     }
@@ -267,11 +385,11 @@ class ComandaViewModel(
     fun descartarConfirmacion() = _estado.update { if (it.procesando) it else it.copy(confirmacion = null) }
 
     /** Ejecuta lo que se confirmó. [motivo] solo se usa al cancelar (opcional). */
-    fun confirmar(motivo: String? = null) {
+    fun confirmarModificacion(motivo: String? = null) {
         val actual = _estado.value
         val confirmacion = actual.confirmacion ?: return
         val comanda = actual.guardada ?: return
-        if (actual.procesando) return
+        if (actual.operacionEnCurso) return
         val lineaId = (confirmacion as? Confirmacion.QuitarLinea)?.linea?.id
         if (confirmacion is Confirmacion.QuitarLinea && lineaId == null) return
         _estado.update { it.copy(procesando = true, error = null) }
@@ -291,7 +409,9 @@ class ComandaViewModel(
                     _estado.update { it.copy(procesando = false, confirmacion = null, error = r.aErrorComanda()) }
                     // Un 409 suele ser porque la comanda cambió en otro dispositivo (cocina la empezó,
                     // alguien la cobró): se relee para mostrar lo que hay de verdad.
-                    if (r is ResultadoCatalogo.Conflicto) releerDetalle(limpiarError = false)
+                    if (r is ResultadoCatalogo.Conflicto || r is ResultadoCatalogo.NoEncontrado) {
+                        alCambiarComanda(comanda.id)
+                    }
                 }
             }
         }
@@ -331,6 +451,9 @@ class ComandaViewModel(
 
                 else -> {
                     _estado.update { it.copy(guardando = false, error = r.aErrorComanda()) }
+                    if (guardada != null && actual.agregandoAGuardada && r is ResultadoCatalogo.Conflicto) {
+                        alCambiarComanda(guardada.id)
+                    }
                     if (r is ResultadoCatalogo.Conflicto && ("totalEsperado" in r.campos || "items" in r.campos)) {
                         cargarMenu()
                     }
@@ -360,7 +483,7 @@ class ComandaViewModel(
 }
 
 /** 401 no muestra nada: el cliente HTTP ya cerró la sesión. Los 400/409 traen el mensaje del servidor. */
-private fun ResultadoCatalogo<*>.aErrorComanda(): ErrorComanda? = when (this) {
+internal fun ResultadoCatalogo<*>.aErrorComanda(): ErrorComanda? = when (this) {
     is ResultadoCatalogo.Exito -> null
     ResultadoCatalogo.SesionInvalida -> null
     is ResultadoCatalogo.SinPermiso -> ErrorComanda.SinPermiso(mensaje)

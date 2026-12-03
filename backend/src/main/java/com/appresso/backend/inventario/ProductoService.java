@@ -134,7 +134,7 @@ public class ProductoService {
 	public Producto descontarPorVenta(Long productoId, int cantidad, Comanda comanda, Usuario usuario) {
 		Producto producto = bloquear(productoId);
 		if (!enElMenu(producto)) {
-			throw new IllegalStateException("El producto " + producto.getNombre() + " no está disponible");
+			throw new ConflictoCatalogoException("items", "El producto " + producto.getNombre() + " no está disponible");
 		}
 		return mover(producto, TipoMovimientoInventario.VENTA, cantidad,
 				"Venta en comanda " + comanda.getId(), usuario, comanda);

@@ -57,8 +57,11 @@ data class DatosComanda(
     val estadoAnterior: String?,
     val total: BigDecimal?,
     val itemsAgregados: List<ItemAgregado>?,
+    /** Solo en `COMANDA_MODIFICADA`: lo que se quitó (5.1.1). Null si el servidor no lo envía. */
+    val itemsEliminados: List<ItemAgregado>? = null,
 )
 
+/** Un producto añadido o quitado de una comanda. */
 data class ItemAgregado(val productoId: Long?, val cantidad: Int, val observaciones: String?)
 
 data class DatosCategoria(

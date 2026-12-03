@@ -8,13 +8,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.cocina.CocinaRepository
 import com.appresso.app.data.cocina.ComandaCocina
+import com.appresso.app.data.cocina.NovedadCocina
+import com.appresso.app.data.cocina.novedadesEntre
 import com.appresso.app.tiemporeal.CambioCocina
 import com.appresso.app.tiemporeal.MedidorCocina
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,10 +42,28 @@ data class CocinaUiState(
      * atrasada. Se reintenta sola; el aviso se quita cuando una consulta sale bien.
      */
     val desactualizada: Boolean = false,
-)
+    /**
+     * Alertas visibles (5.1.1, RF-21): comandas que acaban de llegar y productos agregados o eliminados.
+     * La más reciente primero. Cada una se quita sola tras [DURACION_AVISO_MS]; no exige que el cocinero
+     * haga nada.
+     */
+    val avisos: List<AvisoCocina> = emptyList(),
+) {
+    /** Comandas con una alerta vigente: su tarjeta se resalta. */
+    val resaltadas: Set<Long> get() = avisos.mapTo(HashSet()) { it.novedad.comandaId }
+}
+
+/** Una alerta en pantalla. [id] es único durante la vida de la pantalla. */
+data class AvisoCocina(val id: Long, val novedad: NovedadCocina)
 
 /** Esperas entre reintentos tras fallar una actualización en silencio; la última se repite. */
 internal val ESPERAS_REINTENTO_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L)
+
+/** Cuánto se ve una alerta antes de quitarse sola. */
+internal const val DURACION_AVISO_MS = 20_000L
+
+/** Máximo de alertas a la vez; las más viejas se descartan para no tapar las comandas. */
+internal const val MAXIMO_AVISOS = 5
 
 /**
  * Pantalla de cocina en tiempo real (SCRUM-92, RF-23, RF-24, RF-26): las comandas activas y sus
@@ -57,15 +80,33 @@ internal val ESPERAS_REINTENTO_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_00
  * Si una actualización automática falla (sin conexión o error del servidor), la pantalla conserva la
  * última lista, avisa que puede estar atrasada ([CocinaUiState.desactualizada]) y reintenta sola con
  * esperas crecientes hasta lograrlo.
+ *
+ * **Alertas (5.1.1, SCRUM-132):** cada lista nueva se compara con la anterior ([novedadesEntre]). Una
+ * comanda que llega o un producto agregado o eliminado aparece en [CocinaUiState.avisos], resalta su
+ * tarjeta y emite una señal en [alertas] (la pantalla hace sonar un tono). La primera carga no alerta:
+ * todo sería «nuevo».
  */
 class CocinaViewModel(
     private val repositorio: CocinaRepository,
     private val medidor: MedidorCocina? = null,
     private val esperasReintentoMs: List<Long> = ESPERAS_REINTENTO_MS,
+    private val duracionAvisoMs: Long = DURACION_AVISO_MS,
 ) : ViewModel() {
 
     private val _estado = MutableStateFlow(CocinaUiState())
     val estado: StateFlow<CocinaUiState> = _estado.asStateFlow()
+
+    /**
+     * Una señal por cada lista que trajo novedades, con cuántas fueron. Es un evento de una sola vez (no
+     * se repite al girar la pantalla); si se acumulan varias sin leer, suena una sola vez.
+     */
+    private val _alertas = Channel<Int>(Channel.CONFLATED)
+    val alertas: Flow<Int> = _alertas.receiveAsFlow()
+
+    /** Hay una lista base con la cual comparar (se cargó al menos una vez). */
+    private var hayBase = false
+    private var siguienteAviso = 1L
+    private val vencimientos = HashMap<Long, Job>()
 
     private var enCurso = false
     private var otraVez = false
@@ -81,6 +122,12 @@ class CocinaViewModel(
     }
 
     fun cargar() = consultar(silencioso = false)
+
+    /** Quita una alerta antes de tiempo (tocarla). Opcional: se quitan solas. */
+    fun descartarAviso(id: Long) {
+        vencimientos.remove(id)?.cancel()
+        _estado.update { s -> s.copy(avisos = s.avisos.filterNot { it.id == id }) }
+    }
 
     fun pausarActualizaciones() {
         actualizacionesActivas = false
@@ -101,7 +148,8 @@ class CocinaViewModel(
      */
     fun alCambiar(cambio: CambioCocina) {
         if (!actualizacionesActivas) return
-        if (medidor != null) porMedir.add(cambio)
+        // El respaldo periódico no es un cambio publicado por el servidor: no hay plazo que medir.
+        if (medidor != null && cambio.tipo != CambioCocina.RESPALDO) porMedir.add(cambio)
         consultar(silencioso = true)
     }
 
@@ -143,6 +191,24 @@ class CocinaViewModel(
         }
     }
 
+    /** Agrega las alertas (la más reciente primero), programa que se quiten solas y pide el tono. */
+    private fun avisar(novedades: List<NovedadCocina>) {
+        val nuevos = novedades.map { AvisoCocina(siguienteAviso++, it) }.asReversed()
+        _estado.update { s ->
+            val todos = nuevos + s.avisos
+            todos.drop(MAXIMO_AVISOS).forEach { vencimientos.remove(it.id)?.cancel() }
+            s.copy(avisos = todos.take(MAXIMO_AVISOS))
+        }
+        nuevos.forEach { aviso ->
+            vencimientos[aviso.id] = viewModelScope.launch {
+                delay(duracionAvisoMs)
+                vencimientos.remove(aviso.id)
+                _estado.update { s -> s.copy(avisos = s.avisos.filterNot { it.id == aviso.id }) }
+            }
+        }
+        _alertas.trySend(novedades.size)
+    }
+
     private fun ResultadoCatalogo<*>.esTransitorio() =
         this == ResultadoCatalogo.SinConexion || this == ResultadoCatalogo.ErrorDelServidor
 
@@ -160,9 +226,12 @@ class CocinaViewModel(
     private fun aplicar(resultado: ResultadoCatalogo<List<ComandaCocina>>, silenciosa: Boolean): Boolean =
         when (resultado) {
             is ResultadoCatalogo.Exito -> {
+                val novedades = if (hayBase) novedadesEntre(_estado.value.comandas, resultado.valor) else emptyList()
+                hayBase = true
                 _estado.update {
                     it.copy(cargando = false, comandas = resultado.valor, error = null, desactualizada = false)
                 }
+                if (novedades.isNotEmpty()) avisar(novedades)
                 true
             }
 

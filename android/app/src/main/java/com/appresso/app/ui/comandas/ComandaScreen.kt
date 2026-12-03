@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.comandas.CalculadoraComanda
-import com.appresso.app.data.comandas.Comanda
+import com.appresso.app.data.comandas.ClienteVinculado
 import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.comandas.LineaComanda
 import com.appresso.app.data.menu.MenuProducto
@@ -63,7 +63,7 @@ import java.math.BigDecimal
 
 /**
  * Armado, resumen previo y detalle guardado con los importes del servidor. Desde el detalle se
- * agregan productos, se quitan (si la cocina no empezó) y se cancela la comanda (4.2.2).
+ * agregan o quitan productos de una comanda enviada y se puede cancelar una comanda abierta.
  */
 @Composable
 fun ComandaScreen(
@@ -77,13 +77,16 @@ fun ComandaScreen(
     onGuardar: () -> Unit,
     onReintentarMenu: () -> Unit,
     onReintentarDetalle: () -> Unit,
-    onVolverAMesas: () -> Unit,
+    onConfirmarEnvio: () -> Unit,
+    onAbrirVinculacion: () -> Unit,
+    onVolver: () -> Unit,
+    desdeListado: Boolean,
     modifier: Modifier = Modifier,
     onEmpezarAAgregar: () -> Unit = {},
     onDescartarAgregado: () -> Unit = {},
     onPedirQuitarLinea: (LineaComanda) -> Unit = {},
     onPedirCancelar: () -> Unit = {},
-    onConfirmar: (String?) -> Unit = {},
+    onConfirmarModificacion: (String?) -> Unit = {},
     onDescartarConfirmacion: () -> Unit = {},
 ) {
     val agregando = estado.agregandoAGuardada && estado.guardada != null
@@ -94,7 +97,7 @@ fun ComandaScreen(
         else -> stringResource(R.string.comanda_titulo, estado.mesaNombre)
     }
     // Mientras se agregan productos, "volver" regresa al detalle de la comanda, no a las mesas.
-    val volver = if (agregando) onDescartarAgregado else onVolverAMesas
+    val volver = if (agregando) onDescartarAgregado else onVolver
     PantallaProvisional(titulo = titulo, modifier = modifier) {
         when (estado.paso) {
             PasoComanda.ARMAR -> Armar(
@@ -102,11 +105,14 @@ fun ComandaScreen(
             )
             PasoComanda.RESUMEN -> Resumen(estado, onSeguirEditando, onGuardar, onReintentarMenu, volver)
             PasoComanda.DETALLE -> Detalle(
-                estado, onReintentarDetalle, onVolverAMesas, onEmpezarAAgregar, onPedirQuitarLinea, onPedirCancelar,
+                estado, onReintentarDetalle, onConfirmarEnvio, onAbrirVinculacion, onVolver, desdeListado,
+                onEmpezarAAgregar, onPedirQuitarLinea, onPedirCancelar,
             )
         }
     }
-    estado.confirmacion?.let { DialogoConfirmacion(it, estado.procesando, onConfirmar, onDescartarConfirmacion) }
+    estado.confirmacion?.let {
+        DialogoConfirmacion(it, estado.procesando, onConfirmarModificacion, onDescartarConfirmacion)
+    }
 }
 
 // ------------------------------------------------------------------------------------ armar
@@ -433,15 +439,20 @@ private fun ColumnScope.Resumen(
 private fun ColumnScope.Detalle(
     estado: ComandaUiState,
     onReintentar: () -> Unit,
-    onVolverAMesas: () -> Unit,
+    onConfirmarEnvio: () -> Unit,
+    onAbrirVinculacion: () -> Unit,
+    onVolver: () -> Unit,
+    desdeListado: Boolean,
     onEmpezarAAgregar: () -> Unit,
     onPedirQuitarLinea: (LineaComanda) -> Unit,
     onPedirCancelar: () -> Unit,
 ) {
     val guardada = estado.guardada
     if (guardada != null) {
-        DetalleGuardado(guardada, onQuitar = onPedirQuitarLinea.takeIf { estado.puedeQuitarLineas })
-        estado.error?.let { MensajeConBorde(textoDe(it)) }
+        DetalleGuardado(
+            estado, onReintentar, onConfirmarEnvio, onAbrirVinculacion,
+            onPedirQuitarLinea.takeIf { estado.puedeQuitarLineas },
+        )
         if (estado.procesando) Cargando(stringResource(R.string.comanda_procesando))
         if (guardada.sePuedeAgregar) {
             BotonPrimario(
@@ -464,7 +475,6 @@ private fun ColumnScope.Detalle(
                 )
             }
         }
-        BotonSecundario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas, Modifier.fillMaxWidth())
     } else {
         Centrado {
             if (estado.cargandoDetalle) Cargando(stringResource(R.string.comanda_cargando_detalle))
@@ -473,28 +483,86 @@ private fun ColumnScope.Detalle(
                 BotonSecundario(stringResource(R.string.cat_reintentar), onReintentar)
             }
         }
-        BotonPrimario(stringResource(R.string.comanda_volver_mesas), onVolverAMesas, Modifier.fillMaxWidth())
     }
+    BotonSecundario(
+        stringResource(if (desdeListado) R.string.comanda_volver_listado else R.string.comanda_volver_mesas),
+        onVolver,
+        Modifier.fillMaxWidth(),
+        habilitado = !estado.operacionEnCurso,
+    )
 }
 
-/** [onQuitar] null: no se muestra "Quitar" (la cocina ya empezó o queda un solo producto). */
+/** Si la comanda se puede modificar, cada línea guardada tiene su botón para quitarla. */
 @Composable
-private fun ColumnScope.DetalleGuardado(comanda: Comanda, onQuitar: ((LineaComanda) -> Unit)? = null) {
-    val estado = stringResource(
-        when (comanda.estado) {
-            EstadoComanda.PENDIENTE -> R.string.comanda_estado_pendiente
-            EstadoComanda.ENVIADA -> R.string.comanda_estado_enviada
-            EstadoComanda.EN_PREPARACION -> R.string.cocina_estado_en_preparacion
-            EstadoComanda.LISTA -> R.string.cocina_estado_lista
-            EstadoComanda.CERRADA -> R.string.comanda_estado_cerrada
-        },
-    )
-    MensajeConBorde(stringResource(R.string.comanda_detalle_estado, comanda.id, estado), color = Success)
+private fun ColumnScope.DetalleGuardado(
+    estado: ComandaUiState,
+    onReintentar: () -> Unit,
+    onConfirmarEnvio: () -> Unit,
+    onAbrirVinculacion: () -> Unit,
+    onQuitar: ((LineaComanda) -> Unit)?,
+) {
+    val comanda = estado.guardada ?: return
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.weight(1f),
     ) {
         item {
+            MensajeConBorde(
+                stringResource(R.string.comanda_detalle_estado, comanda.id, textoDe(comanda.estado)),
+                color = if (comanda.estado == EstadoComanda.PENDIENTE) Warning else Success,
+            )
+        }
+        if (estado.envioSinConfirmar) {
+            item {
+                val aviso = if (estado.error == ErrorComanda.SinConexion) {
+                    R.string.comanda_envio_sin_conexion
+                } else {
+                    R.string.comanda_envio_sin_confirmar
+                }
+                MensajeConBorde(stringResource(aviso))
+            }
+        }
+        estado.error?.takeUnless { estado.envioSinConfirmar && it == ErrorComanda.SinConexion }?.let {
+            item { MensajeConBorde(textoDe(it)) }
+        }
+        if (estado.envioSinConfirmar || estado.error != null || estado.cargandoDetalle) {
+            item {
+                BotonSecundario(
+                    stringResource(
+                        if (estado.cargandoDetalle) R.string.comanda_cargando_detalle else R.string.comanda_consultar_estado,
+                    ),
+                    onReintentar,
+                    habilitado = !estado.cargandoDetalle && !estado.operacionEnCurso,
+                )
+            }
+        }
+        if (comanda.estado == EstadoComanda.PENDIENTE) {
+            item {
+                BotonPrimario(
+                    stringResource(if (estado.enviando) R.string.comanda_enviando else R.string.comanda_confirmar_envio),
+                    onConfirmarEnvio,
+                    Modifier.fillMaxWidth(),
+                    habilitado = estado.puedeConfirmar,
+                )
+            }
+        }
+        estado.cliente?.let { ficha -> item { FichaCliente(ficha) } }
+        if (estado.cliente == null && comanda.clienteId != null) {
+            item { MensajeConBorde(stringResource(R.string.comanda_cliente_vinculado), color = Success) }
+        }
+        if (comanda.estado != EstadoComanda.CERRADA) {
+            item {
+                val etiqueta = if (comanda.clienteId == null) {
+                    R.string.comanda_vincular_cliente
+                } else {
+                    R.string.comanda_consultar_cliente
+                }
+                BotonSecundario(stringResource(etiqueta), onAbrirVinculacion, habilitado = estado.puedeVincular)
+            }
+        }
+        if (comanda.lineas.isEmpty()) {
+            item { MensajeConBorde(stringResource(R.string.comanda_sin_productos)) }
+        } else item {
             Tarjeta {
                 comanda.lineas.forEachIndexed { i, linea ->
                     if (i > 0) HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
@@ -511,15 +579,6 @@ private fun ColumnScope.DetalleGuardado(comanda: Comanda, onQuitar: ((LineaComan
             }
         }
         item { Importes(comanda.subtotal, comanda.descuento, comanda.total) }
-        if (comanda.estado == EstadoComanda.EN_PREPARACION || comanda.estado == EstadoComanda.LISTA) {
-            item {
-                Text(
-                    stringResource(R.string.comanda_no_quitar_en_preparacion),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Cream,
-                )
-            }
-        }
     }
 }
 
@@ -576,6 +635,28 @@ private fun DialogoConfirmacion(
             }
         },
     )
+}
+
+@Composable
+private fun FichaCliente(cliente: ClienteVinculado) {
+    Tarjeta {
+        Text("${cliente.nombre} ${cliente.apellido}", style = MaterialTheme.typography.titleMedium, color = Ink)
+        Text(
+            pluralStringResource(R.plurals.cliente_puntos, cliente.puntos, cliente.puntos),
+            style = MaterialTheme.typography.titleMedium,
+            color = Espresso,
+        )
+        Text(stringResource(R.string.comanda_recompensas_disponibles), style = MaterialTheme.typography.labelLarge, color = Ink)
+        if (cliente.recompensas.isEmpty()) {
+            Text(stringResource(R.string.comanda_sin_recompensas), color = Muted)
+        }
+        cliente.recompensas.forEach { premio ->
+            HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
+            Text(premio.nombre, style = MaterialTheme.typography.titleSmall, color = Ink)
+            premio.descripcion?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
+            Text(pluralStringResource(R.plurals.comanda_costo_recompensa, premio.costoPuntos, premio.costoPuntos), color = Muted)
+        }
+    }
 }
 
 // ------------------------------------------------------------------------------------ piezas

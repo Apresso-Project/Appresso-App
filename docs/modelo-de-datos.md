@@ -1,7 +1,7 @@
 # Modelo de datos básico — Appresso
 
 Entidades JPA del backend (`backend/src/main/java/com/appresso/backend/`), organizadas por módulo (RNF-27).
-Son **21 entidades** y **10 enumeraciones**. Este documento es el mapa; el detalle de cada campo está en el código.
+Son **22 entidades** y **10 enumeraciones**. El detalle de cada campo está en el código.
 
 > Estado: el **modelo** (clases) y el **esquema** (`backend/src/main/resources/db/migration/V1__esquema_inicial.sql`, ejecutado por Flyway al arrancar). Hibernate corre en `ddl-auto=validate`: no crea tablas, solo comprueba que entidades y tablas coincidan. Las pruebas ejecutan la misma migración en H2. Todo cambio de una entidad necesita su migración nueva (`V2__...`); nunca se edita una ya subida.
 
@@ -13,9 +13,12 @@ erDiagram
     USUARIO ||--o{ COMANDA : "atiende (mesero)"
     MESA ||--o{ COMANDA : tiene
     CLIENTE |o--o{ COMANDA : "se asocia"
-    COMANDA ||--|{ DETALLE_COMANDA : contiene
+    COMANDA ||--o{ DETALLE_COMANDA : contiene
     PRODUCTO ||--o{ DETALLE_COMANDA : "se pide en"
     COMANDA ||--o{ HISTORIAL_COMANDA : "registra cambios"
+    COMANDA ||--o{ ITEM_ELIMINADO_COMANDA : "registra retiro"
+    PRODUCTO ||--o{ ITEM_ELIMINADO_COMANDA : "se registra en"
+    USUARIO ||--o{ ITEM_ELIMINADO_COMANDA : "confirma retiro"
     CATEGORIA ||--o{ PRODUCTO : agrupa
     PRODUCTO ||--o{ MOVIMIENTO_INVENTARIO : "tiene movimientos"
     COMANDA |o--o{ MOVIMIENTO_INVENTARIO : "descuenta stock"
@@ -50,6 +53,7 @@ erDiagram
 | `comandas` | `Mesa` | Mapa de mesas y su estado | RF-15 |
 | | `Comanda` | Pedido de una mesa, con subtotal, descuento y total. Guarda la `recompensa` que dio el descuento (migración `V4`) para recalcularlo al cambiar los productos | RF-15 a RF-22 |
 | | `DetalleComanda` | Producto, cantidad, precio al momento y observaciones (máx. 100) | RF-16, RF-20, RF-21 |
+| | `ItemEliminadoComanda` | Constancia de una línea retirada después del envío. Conserva el producto, cantidad, observaciones, responsable y fecha. Migración `V8` | RF-20, RF-21 |
 | | `HistorialComanda` | Cambios de estado y modificaciones (no se edita) | RF-27 |
 | `caja` | `Jornada` | Apertura y cierre de caja, base de la siguiente jornada | RF-44, RF-47, RF-49 |
 | | `Pago` | Pago confirmado de una comanda (efectivo o transferencia) y quién lo confirmó | RF-28 a RF-30, RF-43 |
@@ -76,6 +80,7 @@ erDiagram
 - **Registros inmutables** (`@Immutable`): `HistorialComanda`, `MovimientoInventario`, `MovimientoCaja`, `RegistroAuditoria`. Falta reforzarlo en la base (permisos o triggers) más adelante.
 - **Mesa:** `DISPONIBLE` u `OCUPADA`, como en RF-15. Ese RF también habla de "En atención" como alternativa a "Ocupada"; se usa `OCUPADA`.
 - **Estados de la comanda según RF-COMANDA-ESTADO:** `PENDIENTE` (creada, no enviada) → `ENVIADA` → `EN_PREPARACION` → `LISTA` → `CERRADA` (el cajero confirma el pago). El enum solo lista los estados; quién puede hacer cada transición (y el error 400 si no puede) lo valida el servicio. Cada cambio queda en `HistorialComanda` (RF-27). **Lo que ve cocina** son tres de los cinco, con los nombres de RF-18 y RF-19: `ENVIADA` se muestra "Pendiente", `EN_PREPARACION` "En preparación" y `LISTA` "Lista". `PENDIENTE` (no enviada) y `CERRADA` no aparecen en cocina (RF-17).
+- **Saldos y jornada (6.1.1):** cada pago crea en la misma transacción un `MovimientoCaja` de tipo `PAGO` con el mismo medio y valor. El efectivo suma el saldo inicial de la jornada y sus movimientos. Las transferencias suman todo su historial. El primer cobro sin jornada abierta conserva el efectivo de la jornada anterior. La primera jornada parte de cero. La migración V7 agrega la fila de control que serializa la apertura provisional hasta RF-49. Detalle en `api-pagos.md`.
 - **Un `Pago` existe solo si está confirmado.** No hay `EstadoPago`. El "pago pendiente de confirmar" de RF-41 es un paso de la pantalla, no un registro: el cliente pide pagar por transferencia, el mesero muestra el QR y, cuando verifica el comprobante, él o el cajero pulsa "Confirmar"; solo entonces se crea el `Pago`, con su fecha y quién lo confirmó (RF-28, RF-30, RF-41). No hay pasarela de pagos. Así una transferencia sin verificar no bloquea la comanda (`Pago.comanda` es único). Una comanda está pagada cuando tiene su `Pago` y en ese momento pasa a `CERRADA`.
 - **Fidelización por puntos, no por racha.** El cliente guarda un saldo (`Cliente.puntos`): +1 por cada pago confirmado (RF-52) y se descuenta al canjear (RF-59). Los puntos **no vencen** (el acta no lo contempla; si algún día vencen, habrá que agregar fechas o un libro de movimientos de puntos). Se guarda el saldo y no se calcula porque RF-55 pide consultarlo rápido; el historial de lo gastado queda en `CanjeRecompensa`.
 - **Ofertas configurables por el dueño:** `Recompensa` y `Promocion` se canjean con puntos. `Recompensa` tiene `puntosMinimos` (umbral para acceder) y `costoPuntos` (lo que se descuenta). `Promocion` es un evento temporal con vigencia y su propio `costoPuntos`. Una oferta que el dueño elimina se **desactiva** (`activa = false`) y no se borra, porque los canjes antiguos la referencian.

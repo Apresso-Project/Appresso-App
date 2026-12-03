@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -164,8 +165,7 @@ class ModificacionCancelacionTest {
 	/** Lleva la comanda hasta {@code destino} desde su estado actual, paso a paso (como administrador). */
 	private void llevarA(long id, EstadoComanda destino) throws Exception {
 		EstadoComanda actual = guardada(id).getEstado();
-		for (EstadoComanda e : List.of(EstadoComanda.ENVIADA, EstadoComanda.EN_PREPARACION, EstadoComanda.LISTA,
-				EstadoComanda.CERRADA)) {
+		for (EstadoComanda e : List.of(EstadoComanda.ENVIADA, EstadoComanda.EN_PREPARACION, EstadoComanda.LISTA)) {
 			if (e.ordinal() <= actual.ordinal()) {
 				continue;
 			}
@@ -270,18 +270,15 @@ class ModificacionCancelacionTest {
 	}
 
 	@Test
-	void agregarAUnaComandaPendienteNoDescuentaStockNiMarcaLasLineas() throws Exception {
+	void laModificacionRequiereUnaComandaEnviada() throws Exception {
 		long id = comandaDe2Cafes();
 
 		agregar(id, mesero, items(item(pan, 1, null)))
-				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.lineas[1].agregadoDespuesDeEnvio").value(false));
-
+				.andExpect(status().isConflict());
+		quitar(id, lineaDe(id, cafe).getId(), mesero).andExpect(status().isConflict());
+		assertThat(guardada(id).getDetalles()).hasSize(1);
 		assertThat(stock(pan)).isEqualTo(10);
-		// Al enviarla se descuenta todo junto.
-		llevarA(id, EstadoComanda.ENVIADA);
-		assertThat(stock(pan)).isEqualTo(9);
-		assertThat(stock(cafe)).isEqualTo(8);
+		assertThat(stock(cafe)).isEqualTo(10);
 	}
 
 	@Test
@@ -292,7 +289,7 @@ class ModificacionCancelacionTest {
 		agregar(id, mesero, "{}").andExpect(status().isBadRequest());
 		agregar(id, mesero, items(item(pan, 0, null))).andExpect(status().isBadRequest());
 
-		llevarA(id, EstadoComanda.CERRADA);
+		cancelar(id, mesero, null).andExpect(status().isOk());
 		agregar(id, mesero, items(item(pan, 1, null)))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.mensaje").value(containsString("cerrada")));
@@ -310,9 +307,10 @@ class ModificacionCancelacionTest {
 	// ------------------------------------------------------------------ quitar productos (SCRUM-119)
 
 	@Test
-	void quitarEnPendienteBorraLaLineaRecalculaYNoMueveStock() throws Exception {
+	void quitarConservaLaConstanciaParaCocinaYElEvento() throws Exception {
 		long id = comandaDe2Cafes();
-		agregar(id, mesero, items(item(pan, 1, null))).andExpect(status().isOk());
+		llevarA(id, EstadoComanda.ENVIADA);
+		agregar(id, mesero, items(item(pan, 1, "tostado"))).andExpect(status().isOk());
 		long lineaPan = lineaDe(id, pan).getId();
 		clearInvocations(publicador);
 
@@ -326,14 +324,28 @@ class ModificacionCancelacionTest {
 		assertThat(guardada(id).getDetalles()).hasSize(1);
 		ComandaEventoDatos datos = evento(TipoEvento.COMANDA_MODIFICADA);
 		assertThat(datos.itemsAgregados()).isEmpty();
+		assertThat(datos.itemsEliminados()).singleElement().satisfies(item -> {
+			assertThat(item.productoId()).isEqualTo(pan.getId());
+			assertThat(item.cantidad()).isEqualTo(1);
+			assertThat(item.observaciones()).isEqualTo("tostado");
+		});
 		assertThat(datos.total()).isEqualByComparingTo("9000.00");
+		mvc.perform(como(get("/api/comandas/cocina"), cocinero))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(id))
+				.andExpect(jsonPath("$[0].items", hasSize(2)))
+				.andExpect(jsonPath("$[0].items[0].eliminado").value(false))
+				.andExpect(jsonPath("$[0].items[1].id").isNumber())
+				.andExpect(jsonPath("$[0].items[1].productoId").value(pan.getId()))
+				.andExpect(jsonPath("$[0].items[1].eliminado").value(true))
+				.andExpect(jsonPath("$[0].items[1].observaciones").value("tostado"));
 	}
 
 	@Test
 	void quitarEnEnviadaDevuelveElStockYQuedaEnElHistorial() throws Exception {
 		long id = comandaDe2Cafes();
-		agregar(id, mesero, items(item(pan, 3, null))).andExpect(status().isOk());
 		llevarA(id, EstadoComanda.ENVIADA);
+		agregar(id, mesero, items(item(pan, 3, null))).andExpect(status().isOk());
 		assertThat(stock(pan)).isEqualTo(7);
 
 		quitar(id, lineaDe(id, pan).getId(), mesero).andExpect(status().isOk())
@@ -346,31 +358,35 @@ class ModificacionCancelacionTest {
 	}
 
 	@Test
-	void noSeQuitaNadaCuandoLaCocinaYaEmpezo() throws Exception {
+	void unaComandaEnPreparacionOListaAdmiteRetirosHastaLaUltimaLinea() throws Exception {
 		long id = comandaDe2Cafes();
-		agregar(id, mesero, items(item(pan, 1, null))).andExpect(status().isOk());
 		llevarA(id, EstadoComanda.EN_PREPARACION);
+		agregar(id, mesero, items(item(pan, 1, null))).andExpect(status().isOk());
 		long lineaPan = lineaDe(id, pan).getId();
 
 		quitar(id, lineaPan, mesero)
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.mensaje").value(containsString("preparar")));
-		assertThat(guardada(id).getDetalles()).hasSize(2);
-		assertThat(stock(pan)).isEqualTo(9);
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.total").value(9000.00));
+		assertThat(stock(pan)).isEqualTo(10);
 
 		llevarA(id, EstadoComanda.LISTA);
-		quitar(id, lineaPan, admin).andExpect(status().isConflict());
+		quitar(id, lineaDe(id, cafe).getId(), admin).andExpect(status().isOk())
+				.andExpect(jsonPath("$.lineas").isEmpty())
+				.andExpect(jsonPath("$.total").value(0))
+				.andExpect(jsonPath("$.estado").value("LISTA"));
+		assertThat(stock(cafe)).isEqualTo(10);
+		cancelar(id, admin, null).andExpect(status().isOk());
+		assertThat(stock(cafe)).isEqualTo(10);
+		assertThat(stock(pan)).isEqualTo(10);
 	}
 
 	@Test
-	void laUnicaLineaNoSeQuitaYUnaLineaQueNoEsDeLaComandaDa404() throws Exception {
+	void unaLineaQueNoEsDeLaComandaDa404() throws Exception {
 		long id = comandaDe2Cafes();
 		long otra = comandaDe2Cafes(nuevaMesa());
+		llevarA(id, EstadoComanda.ENVIADA);
+		llevarA(otra, EstadoComanda.ENVIADA);
 		long lineaCafe = lineaDe(id, cafe).getId();
-
-		quitar(id, lineaCafe, mesero)
-				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.mensaje").value(containsString("cancela")));
 
 		quitar(otra, lineaCafe, mesero).andExpect(status().isNotFound());
 		quitar(id, 999_999_999L, mesero).andExpect(status().isNotFound());
@@ -383,8 +399,8 @@ class ModificacionCancelacionTest {
 	@Test
 	void cancelarUnaComandaEnviadaDevuelveStockLiberaLaMesaYLaSacaDeCocina() throws Exception {
 		long id = comandaDe2Cafes();
-		agregar(id, mesero, items(item(pan, 1, null))).andExpect(status().isOk());
 		llevarA(id, EstadoComanda.ENVIADA);
+		agregar(id, mesero, items(item(pan, 1, null))).andExpect(status().isOk());
 		assertThat(comandas.findParaCocina(CocinaService.ESTADOS_EN_COCINA)).extracting(Comanda::getId).contains(id);
 		clearInvocations(publicador);
 
@@ -434,6 +450,28 @@ class ModificacionCancelacionTest {
 		assertThat(stock(cafe)).isEqualTo(10);
 		assertThat(movimientosDe(id, TipoMovimientoInventario.ENTRADA_MANUAL)).isEmpty();
 		assertThat(guardada(id).getMesa().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
+	}
+
+	@Test
+	void elCambioGenericoNoPuedeCerrarYUnaCanceladaNoAdmitePago() throws Exception {
+		long id = comandaDe2Cafes();
+		llevarA(id, EstadoComanda.LISTA);
+		clearInvocations(publicador);
+
+		for (Usuario quien : List.of(admin, cajero, mesero)) {
+			mvc.perform(json(como(patch("/api/comandas/" + id + "/estado"), quien), "{\"estado\":\"CERRADA\"}"))
+					.andExpect(status().isBadRequest());
+		}
+		assertThat(guardada(id).getEstado()).isEqualTo(EstadoComanda.LISTA);
+		assertThat(stock(cafe)).isEqualTo(8);
+		assertThat(mesas.findById(mesa.getId()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.OCUPADA);
+		verify(publicador, never()).publicarComanda(any(), any());
+
+		cancelar(id, mesero, null).andExpect(status().isOk());
+		mvc.perform(json(como(post("/api/pagos/efectivo"), cajero), "{\"comandaId\":" + id + "}"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensaje").value(containsString("cancelada")));
+		assertThat(stock(cafe)).isEqualTo(10);
 	}
 
 	@Test

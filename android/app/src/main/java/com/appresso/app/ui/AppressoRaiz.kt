@@ -36,10 +36,13 @@ import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.comandas.ComandaRoute
 import com.appresso.app.ui.comandas.ComandaViewModel
+import com.appresso.app.ui.comandas.ListadoComandasRoute
+import com.appresso.app.ui.comandas.ListadoComandasViewModel
 import com.appresso.app.ui.comandas.MesasRoute
 import com.appresso.app.ui.comandas.MesasViewModel
 import com.appresso.app.ui.comandas.PasoComanda
 import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.comandas.ComandaResumen
 import com.appresso.app.ui.cocina.CocinaRoute
 import com.appresso.app.ui.cocina.CocinaViewModel
 import com.appresso.app.ui.clientes.ClientesViewModel
@@ -62,6 +65,7 @@ import com.appresso.app.ui.login.LoginRoute
 import com.appresso.app.ui.login.LoginViewModel
 import com.appresso.app.ui.menu.MenuRoute
 import com.appresso.app.ui.menu.MenuViewModel
+import com.appresso.app.ui.pagos.CobrosRoute
 import com.appresso.app.ui.usuarios.UsuariosRoute
 import com.appresso.app.ui.usuarios.UsuariosViewModel
 import com.appresso.app.tiemporeal.MedidorCocina
@@ -70,6 +74,8 @@ import com.appresso.app.tiemporeal.cambiosDeCatalogo
 import com.appresso.app.tiemporeal.EstadoConexion
 import com.appresso.app.tiemporeal.cambiosDeCocina
 import com.appresso.app.tiemporeal.comoResincronizacion
+import com.appresso.app.tiemporeal.respaldoSinConexion
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -280,6 +286,15 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             )
         }
 
+        Opcion.COBROS -> CobrosRoute(
+            rol = destino.rol,
+            token = token,
+            repositorio = contenedor.pagosRepository,
+            consultarComanda = contenedor.comandasRepository::consultarComanda,
+            cambiosComandas = cambiosDeComandas(contenedor, token),
+            onVolver = onVolver,
+        )
+
         else -> SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
     }
 }
@@ -393,10 +408,11 @@ private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () 
 }
 
 /**
- * Pantalla de cocina (3.3.1, RF-26): las comandas activas, que se actualizan solas. Mientras la
+ * Pantalla de cocina (3.3.1 y 5.1.1, RF-26): las comandas activas, que se actualizan solas. Mientras la
  * sección está abierta y la app en primer plano, la conexión STOMP escucha `/topic/comandas`; cada
- * cambio de estado o producto agregado vuelve a pedir la lista, y una reconexión (que pudo perder
- * eventos) también. El indicador de la pantalla avisa cuando no hay conexión en vivo (RNF-21).
+ * cambio de estado o producto agregado o eliminado vuelve a pedir la lista, y una reconexión (que pudo
+ * perder eventos) también. Mientras no hay conexión en vivo, la lista se relee cada 5 s por REST
+ * (SCRUM-115), y el indicador de la pantalla lo avisa (RNF-21). Nada de esto requiere tocar la pantalla.
  */
 @Composable
 private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
@@ -416,6 +432,7 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
             tiempoReal.eventos.cambiosDeCocina(),
             tiempoReal.resincronizar.comoResincronizacion(),
             tiempoReal.estado.filter { it.estado == EstadoConexion.CONECTADO }.comoResincronizacion(),
+            tiempoReal.estado.respaldoSinConexion(),
         )
     }
     // Mide cada cambio (SCRUM-93) y escribe una línea por muestra en logcat: `adb logcat -s Cocina`.
@@ -435,56 +452,130 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
 }
 
 /**
- * Mesas y comandas (4.1.1): el mapa de mesas y, al tocar una mesa disponible, la pantalla para armar su
- * comanda. Si la mesa está ocupada, se abre la comanda activa del mapa. El administrador también
- * crea mesas aquí. Al volver se vuelve a consultar el mapa.
+ * Mesas y comandas (4.1.1 y 4.2.1): el mapa y el listado diario abren el mismo detalle.
  */
 @Composable
 private fun MesasYComandasSeccion(rol: Rol, contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+    val cambios = cambiosDeComandas(contenedor, token)
     var mesaId by rememberSaveable(token) { mutableStateOf<Long?>(null) }
     var mesaNombre by rememberSaveable(token) { mutableStateOf("") }
     var comandaActivaId by rememberSaveable(token) { mutableStateOf<Long?>(null) }
+    var listadoAbierto by rememberSaveable(token) { mutableStateOf(false) }
     var visita by rememberSaveable(token) { mutableIntStateOf(0) }
+    val visitaSeccion = rememberSaveable(token) { UUID.randomUUID().toString() }
     val mesas: MesasViewModel = viewModel(
         key = "mesas-$token",
         factory = MesasViewModel.factory(contenedor.comandasRepository),
     )
 
+    val abrirComanda: (Long, String, Long?) -> Unit = { id, nombre, comandaId ->
+        visita++
+        mesaNombre = nombre
+        comandaActivaId = comandaId
+        mesaId = id
+    }
     val abierta = mesaId
-    if (abierta == null) {
+    if (abierta == null && listadoAbierto) {
+        val alMapa = {
+            listadoAbierto = false
+            mesas.recargarEnSilencio()
+        }
+        ListadoComandasSeccion(
+            contenedor = contenedor,
+            token = token,
+            cambios = cambios,
+            onAbrir = { abrirComanda(it.mesaId, it.mesaNombre, it.id) },
+            onVolver = alMapa,
+        )
+    } else if (abierta == null) {
+        LaunchedEffect(cambios, mesas) {
+            cambios.collect { mesas.alCambiarComandas() }
+        }
         MesasRoute(
             viewModel = mesas,
             puedeCrearMesa = puede(rol, Accion.CREAR_MESA),
             puedeCrearComanda = puede(rol, Accion.CREAR_COMANDA),
-            onAbrirMesa = {
-                visita++
-                mesaNombre = it.nombre
-                comandaActivaId = it.comandaActivaId
-                mesaId = it.id
-            },
+            onAbrirMesa = { abrirComanda(it.id, it.nombre, it.comandaActivaId) },
+            onVerComandasDelDia = { listadoAbierto = true },
             onVolver = onVolver,
         )
     } else {
         val comanda: ComandaViewModel = viewModel(
-            key = "comanda-$token-$abierta-$visita",
+            key = "comanda-$token-$visitaSeccion-$abierta-$visita",
             factory = ComandaViewModel.factory(
                 abierta, mesaNombre, contenedor.menuRepository, contenedor.comandasRepository, comandaActivaId,
             ),
         )
-        val alMapa = {
+        val cerrarDetalle = {
             mesaId = null
             comandaActivaId = null
-            mesas.recargarEnSilencio()
+            if (!listadoAbierto) mesas.recargarEnSilencio()
         }
         val estado by comanda.estado.collectAsStateWithLifecycle()
+        LaunchedEffect(cambios, comanda) {
+            cambios.collect { comanda.alCambiarComanda(it) }
+        }
         LaunchedEffect(estado.guardada?.id) {
             estado.guardada?.let { comandaActivaId = it.id }
         }
         BackHandler {
-            if (!estado.guardando) {
-                if (estado.paso == PasoComanda.RESUMEN) comanda.seguirEditando() else alMapa()
+            if (!estado.operacionEnCurso) {
+                when {
+                    estado.paso == PasoComanda.RESUMEN -> comanda.seguirEditando()
+                    estado.agregandoAGuardada -> comanda.descartarAgregado()
+                    else -> cerrarDetalle()
+                }
             }
         }
-        ComandaRoute(viewModel = comanda, onVolverAMesas = alMapa)
+        ComandaRoute(viewModel = comanda, onVolver = cerrarDetalle, desdeListado = listadoAbierto)
     }
+}
+
+@Composable
+private fun cambiosDeComandas(contenedor: ContenedorApp, token: String?): Flow<Long?> {
+    val contexto = LocalContext.current
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val tiempoReal = remember(contenedor, token) { contenedor.tiempoReal(contexto, Topicos.COMANDAS) }
+    DisposableEffect(tiempoReal, ciclo) {
+        ciclo.addObserver(tiempoReal)
+        onDispose {
+            ciclo.removeObserver(tiempoReal)
+            tiempoReal.detener()
+        }
+    }
+    // Una reconexión o un salto de secuencia pueden haber ocultado cambios de cualquier comanda.
+    return remember(tiempoReal) {
+        merge(
+            tiempoReal.eventos.filter { it.tipo.startsWith("COMANDA_") }.map { it.comanda()?.comandaId },
+            tiempoReal.resincronizar.map { null },
+            tiempoReal.estado.filter { it.estado == EstadoConexion.CONECTADO }.map { null },
+        )
+    }
+}
+
+@Composable
+private fun ListadoComandasSeccion(
+    contenedor: ContenedorApp,
+    token: String?,
+    cambios: Flow<Long?>,
+    onAbrir: (ComandaResumen) -> Unit,
+    onVolver: () -> Unit,
+) {
+    val viewModel: ListadoComandasViewModel = viewModel(
+        key = "comandas-del-dia-$token",
+        factory = ListadoComandasViewModel.factory(contenedor.comandasRepository),
+    )
+    LifecycleStartEffect(viewModel) {
+        viewModel.reanudar()
+        onStopOrDispose { viewModel.pausar() }
+    }
+    LaunchedEffect(cambios, viewModel) {
+        cambios.collect { viewModel.recargarComandas() }
+    }
+    val cerrar = {
+        viewModel.cerrar()
+        onVolver()
+    }
+    BackHandler(onBack = cerrar)
+    ListadoComandasRoute(viewModel, onAbrir, cerrar)
 }

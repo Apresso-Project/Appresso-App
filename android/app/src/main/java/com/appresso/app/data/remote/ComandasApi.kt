@@ -8,7 +8,9 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 /**
  * Mesas y comandas del backend (HU 4.1.1). Contrato en docs/api-comandas.md.
@@ -33,6 +35,18 @@ interface ComandasApi {
 
     @GET("api/comandas/{id}")
     suspend fun consultarComanda(@Path("id") id: Long): Response<ComandaDto>
+
+    @GET("api/comandas")
+    suspend fun listarDelDia(
+        @Query("estado") estado: String?,
+        @Query("mesaId") mesaId: Long?,
+    ): Response<List<ComandaResumenDto>>
+
+    @POST("api/comandas/{id}/confirmar")
+    suspend fun confirmar(@Path("id") id: Long): Response<ComandaDto>
+
+    @PUT("api/comandas/{id}/cliente")
+    suspend fun vincularCliente(@Path("id") id: Long, @Body solicitud: VincularClienteDto): Response<ClienteVinculadoDto>
 
     /** Avanza la comanda un paso (p. ej. `ENVIADA` para mandarla a cocina). */
     @PATCH("api/comandas/{id}/estado")
@@ -93,6 +107,42 @@ data class AgregarProductosDto(val items: List<ItemComandaDto>)
 /** `motivo` opcional (hasta 200 caracteres): queda en el historial de la comanda. */
 @Serializable
 data class CancelarComandaDto(val motivo: String? = null)
+
+/** Resumen para el listado del día. */
+@Serializable
+data class ComandaResumenDto(
+    val id: Long,
+    val mesaId: Long,
+    val mesaNombre: String,
+    val estado: String,
+    @Serializable(with = PrecioSerializer::class) val total: BigDecimal,
+    val fechaCreacion: String,
+)
+
+@Serializable
+data class VincularClienteDto(val documento: String)
+
+@Serializable
+data class ClienteVinculadoDto(
+    val comandaId: Long,
+    val clienteId: Long,
+    val nombre: String,
+    val apellido: String,
+    val puntos: Int,
+    val recompensas: List<RecompensaDisponibleDto>,
+)
+
+@Serializable
+data class RecompensaDisponibleDto(
+    val id: Long,
+    val nombre: String,
+    val descripcion: String? = null,
+    val tipo: String,
+    @Serializable(with = PrecioSerializer::class) val valor: BigDecimal,
+    val productoGratisId: Long? = null,
+    val puntosMinimos: Int,
+    val costoPuntos: Int,
+)
 
 /** Los importes usan [PrecioSerializer]: se leen exactos, sin pasar por Double. */
 @Serializable

@@ -1,4 +1,4 @@
-# API de comandas y mesas (HU 4.1.1)
+# API de comandas y mesas (4.1.1 y 4.2.1)
 
 Base: `/api`. Autenticación: `Authorization: Bearer <JWT>`. Quién entra a cada ruta lo define `PoliticaPermisos` (ver `permisos-por-rol.md`). Errores con el formato de siempre: `{"mensaje", "campos"?}`.
 
@@ -15,20 +15,21 @@ PENDIENTE → ENVIADA → EN_PREPARACION → LISTA → CERRADA
 | `PENDIENTE → ENVIADA` | Mesero | Debe tener al menos un producto. Descuenta el inventario (RF-18) y guarda la hora de envío |
 | `ENVIADA → EN_PREPARACION` | Cocinero | |
 | `EN_PREPARACION → LISTA` | Cocinero | |
-| `LISTA → CERRADA` | Cajero (efectivo o transferencia) o mesero (transferencia) | Libera la mesa (`DISPONIBLE`) |
+| `LISTA → CERRADA` por pago | Cajero (efectivo o transferencia), mesero (transferencia) o administrador | Confirma el cobro y libera la mesa |
+| Estado abierto → `CERRADA` por cancelación | Mesero o administrador | Registra la cancelación, devuelve el stock descontado y libera la mesa |
 
-El **administrador** puede ejecutar cualquier transición. La regla vive en `PoliticaTransiciones` (única fuente) y cada cambio queda en `historial_comanda` y se publica por tiempo real (`COMANDA_ESTADO_CAMBIADO`, ver `tiempo-real.md`).
+El **administrador** puede ejecutar los avances de estado. Cada cambio queda en `historial_comanda` y se publica por [tiempo real](tiempo-real.md).
 
-El pedido se entrega al cliente cuando está listo. En la operación final, el módulo de pagos (6.x) confirma el cobro y cierra la comanda. 4.1.1 implementa las reglas del ciclo de vida y deja la integración del pago al módulo correspondiente. La modificación y la cancelación (RF-20, RF-63) se describen en [Modificar y cancelar](#modificar-y-cancelar-una-comanda-422).
+El pedido se entrega al cliente cuando está listo. El [pago](api-pagos.md) cierra la comanda al cobrarla. Si se anula sin pago, se usa [Cancelar](#modificar-y-cancelar-una-comanda-422).
 
 ### `PATCH /comandas/{id}/estado`
 
-Cuerpo: `{"estado": "ENVIADA"}`. Entran administrador, cajero, mesero y cocinero (los demás, 403; sin sesión, 401); lo que cada rol puede poner lo decide la tabla de arriba.
+Cuerpo `{"estado": "ENVIADA"}`. La ruta admite los avances a `ENVIADA`, `EN_PREPARACION` y `LISTA`, según el rol. Para cerrar se registra un pago o se usa la ruta de cancelación.
 
 | Resultado | Cuándo |
 |---|---|
 | **200** `ComandaRespuesta` | Transición válida |
-| **400** | Estado que no es el siguiente, estado inexistente o faltante, rol que no corresponde, o enviar una comanda sin productos |
+| **400** | Transición a `CERRADA`, estado inválido o faltante, avance fuera de secuencia, rol incorrecto o envío de comanda vacía |
 | **404** | La comanda no existe |
 
 ### `GET /comandas/{id}`
@@ -55,7 +56,7 @@ Administrador y mesero. El mesero queda registrado como autor. Cuerpo:
 
 `clienteId` y `recompensaId` son opcionales (el descuento exige cliente). Android envía `totalEsperado` con el importe que vio el mesero. Si difiere del cálculo vigente, el servidor devuelve **409** con `campos.totalEsperado`. La app actualiza el resumen para que el mesero decida si quiere guardar con el precio nuevo. Los consumidores que omiten el campo reciben el cálculo vigente del servidor.
 
-Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta (`201` + `Location`) trae los subtotales, el descuento y el total oficiales. La creación bloquea la fila de la mesa mientras comprueba si tiene una comanda activa. El flujo de envío desde Android pertenece a 4.2.1.
+Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta (`201` + `Location`) trae los subtotales, el descuento y el total oficiales. La creación bloquea la fila de la mesa mientras comprueba si tiene una comanda activa. El envío a cocina usa la confirmación descrita abajo.
 
 ### Cómo se calcula (`CalculadoraComanda`)
 
@@ -73,15 +74,59 @@ Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta
 | **409** | La mesa ya tiene una comanda abierta (RF-15), producto desactivado o con stock insuficiente (RF-16), o el total vigente difiere del revisado |
 | **401 / 403** | Sin sesión / rol sin permiso (cajero, cocinero, cliente) |
 
+## Envío, consulta y vinculación de clientes (4.2.1)
+
+Las tres operaciones de esta sección requieren un JWT de administrador o mesero. Sin sesión devuelven **401**. Cajero, cocinero y cliente reciben **403**.
+
+### Confirmar el envío a cocina (SCRUM-125, RF-18)
+
+`POST /comandas/{id}/confirmar` sin cuerpo. Responde **200** con `ComandaRespuesta` en estado `ENVIADA` y con `fechaEnvio` en UTC.
+
+La confirmación usa la misma transición que `PATCH /comandas/{id}/estado`. Guarda el cambio y el historial junto con el descuento de inventario. Después del commit se emite `COMANDA_ESTADO_CAMBIADO` en `/topic/comandas`, con `estadoAnterior: PENDIENTE` y `estado: ENVIADA`. `GET /comandas/cocina` incluye entonces la comanda bajo la etiqueta **Pendiente** de la pantalla de cocina.
+
+| Resultado | Cuándo |
+|---|---|
+| **400** | La comanda está vacía o ya salió de `PENDIENTE`. Repetir la confirmación no descuenta stock otra vez. |
+| **404** | La comanda no existe. |
+| **409** | Hay un producto sin existencias suficientes o que dejó de estar disponible. `campos.items` identifica el producto. Se revierten todos los descuentos y no se publica el cambio. |
+
+### Consultar las comandas del día (SCRUM-126, RF-19)
+
+`GET /comandas` devuelve **200** con un arreglo de resúmenes `[{id, mesaId, mesaNombre, estado, total, fechaCreacion}]`. Incluye las creadas desde las 00:00 de hoy hasta antes de las 00:00 de mañana en la zona del negocio, `America/Bogota` por defecto. Ambos roles ven las comandas de todas las mesas, incluidas las cerradas, de la más reciente a la más antigua. `GET /comandas/{id}` conserva el detalle con sus productos.
+
+- `estado` filtra por uno de los cinco valores del ciclo de vida, en mayúsculas.
+- `mesaId` filtra por identificador positivo de la mesa (ver `GET /mesas`).
+- Ambos son opcionales y se combinan. Ejemplo `GET /comandas?estado=ENVIADA&mesaId=3`. Un filtro inválido devuelve **400** y una consulta sin coincidencias devuelve `[]`.
+
+### Vincular un cliente por documento (SCRUM-127, RF-22)
+
+`PUT /comandas/{id}/cliente` recibe `{"documento":"1.234.567"}`. Usa la misma normalización que el registro de clientes (quita espacios, puntos y guiones y convierte a mayúsculas). Se permite en los cuatro estados activos, incluida `LISTA` antes del pago.
+
+Devuelve **200** con `{comandaId, clienteId, nombre, apellido, puntos, recompensas}`. Cada recompensa disponible incluye `{id, nombre, descripcion, tipo, valor, productoGratisId, puntosMinimos, costoPuntos}`. El servidor devuelve recompensas activas y vigentes, cuyo mínimo y costo cubre el saldo, y excluye las de un solo uso que ese cliente ya canjeó. Sin recompensas, la respuesta incluye los puntos y `recompensas: []`. Los valores opcionales `descripcion` y `productoGratisId` pueden ser nulos.
+
+Repetir el mismo documento solo vuelve a consultar la ficha. En una comanda activa sin recompensa aplicada, enviar otro documento válido corrige la vinculación. El historial registra el usuario que vinculó al cliente. La operación guarda `clienteId` para que el módulo de fidelización identifique al beneficiario cuando se confirme el pago. La acumulación de puntos y el canje corresponden a sus entregables de fidelización.
+
+| Resultado | Cuándo |
+|---|---|
+| **400** | Falta el documento o su formato es inválido (`campos.documento`). |
+| **404** | Comanda inexistente o «Cliente no encontrado». Si la comanda existe y el cliente no, la comanda conserva su vínculo previo, si lo había. |
+| **409** | Comanda cerrada o cambio de cliente en una comanda que ya tiene una recompensa aplicada. |
+
+### Integración con Android
+
+- Usar `POST /comandas/{id}/confirmar` y actualizar el estado local con su respuesta. Ante falla de red, avisar y conservar el estado de pantalla hasta consultar `GET /comandas/{id}`. La respuesta HTTP podría perderse después de que el servidor haya confirmado el envío.
+- Cargar `GET /comandas` con los filtros seleccionados. Los eventos de `/topic/comandas` permiten volver a consultar el listado con los mismos filtros. Al tocar una fila, solicitar el detalle mediante su `id`.
+- Enviar el documento al `PUT` y mostrar la ficha devuelta. Con «Cliente no encontrado», permitir continuar con la comanda sin asociar y ofrecer el registro según el flujo de clientes. Con `recompensas: []`, mostrar el saldo y el estado vacío.
+- Las pruebas unitarias de Android cubren el manejo de pérdida de conexión al confirmar, la consulta posterior del estado, los filtros del listado y la vinculación por documento. La prueba del servidor cubre la entrega por STOMP y la consulta de cocina en menos de 3 segundos en local. Para medir el plazo en el dispositivo de cocina, usa el registro de la prueba piloto.
+
 ## Modificar y cancelar una comanda (4.2.2)
 
 Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones responden `200` con la `ComandaRespuesta` actualizada (importes ya recalculados), dejan constancia en `historial_comanda` y avisan por tiempo real.
 
 | Estado de la comanda | Agregar productos | Quitar un producto | Cancelar |
 |---|:-:|:-:|:-:|
-| `PENDIENTE` | ✅ | ✅ | ✅ (no hay stock que devolver) |
-| `ENVIADA` (cocina aún no empieza) | ✅ marcados para cocina | ✅ devuelve el stock | ✅ devuelve el stock |
-| `EN_PREPARACION`, `LISTA` | ✅ marcados para cocina | ❌ 409: los ítems en preparación no se alteran | ✅ devuelve el stock |
+| `PENDIENTE` | ❌ 409 | ❌ 409 | ✅ (el stock aún no se descontó) |
+| `ENVIADA`, `EN_PREPARACION`, `LISTA` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
 | `CERRADA` (pagada o cancelada) | ❌ 409 | ❌ 409 | ❌ 409 |
 
 ### `POST /comandas/{id}/productos` — agregar
@@ -89,18 +134,17 @@ Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones
 Cuerpo: `{"items": [{"productoId": 7, "cantidad": 1, "observaciones": "tibio"}]}`. Todo o nada: si un producto no se puede agregar, no se agrega ninguno.
 
 - Las líneas que ya estaban **no cambian**.
-- Si la comanda ya se envió, cada línea nueva llega con `agregadoDespuesDeEnvio: true` (cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
+- Cada línea nueva llega con `agregadoDespuesDeEnvio: true` (Cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
 - Publica `COMANDA_MODIFICADA` con los productos agregados.
-- Errores: `items` vacío, cantidad < 1 u observaciones > 100 → **400**; comanda cerrada, producto desactivado o sin stock → **409**; comanda inexistente → **404**.
+- Devuelve **400** ante datos inválidos, **409** si el estado de la comanda impide modificarla o el producto no está disponible, y **404** si la comanda no existe.
 
 ### `DELETE /comandas/{id}/lineas/{lineaId}` — quitar un producto
 
 `lineaId` es el `id` de la línea en `ComandaRespuesta.lineas`.
 
-- Solo mientras la cocina no ha empezado (`PENDIENTE` o `ENVIADA`). Si la comanda ya se envió, las unidades **vuelven al inventario**.
-- No se puede quitar la **única** línea: para anularla completa se cancela (**409**).
-- Publica `COMANDA_MODIFICADA` con `itemsAgregados` vacío.
-- Errores: comanda en preparación, lista o cerrada → **409**; comanda o línea inexistente (o de otra comanda) → **404**.
+- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero y la comanda sigue abierta para agregar productos o cancelarla.
+- Publica `COMANDA_MODIFICADA` con `itemsEliminados`. El detalle de Cocina conserva la línea retirada con `eliminado: true`.
+- Devuelve **409** para una comanda pendiente o cerrada y **404** si la comanda o la línea no existe o la línea pertenece a otra comanda.
 
 ### `POST /comandas/{id}/cancelar` — cancelar (RF-63)
 
@@ -108,10 +152,10 @@ Cuerpo opcional: `{"motivo": "El cliente se fue"}` (hasta 200 caracteres; queda 
 
 - La comanda queda **`CERRADA`** y la mesa vuelve a **`DISPONIBLE`**.
 - Si ya se había enviado, **todo lo descontado vuelve al inventario** (movimientos `ENTRADA_MANUAL` ligados a la comanda, con la justificación "Cancelación de la comanda N").
-- Publica `COMANDA_CANCELADA` con `estadoAnterior`: la comanda **desaparece de cocina** en todos los dispositivos.
+- Publica `COMANDA_CANCELADA` con `estadoAnterior`. Cocina retira la comanda y Android recarga las vistas de Mesas, Listado, Detalle y Cobros.
 - Errores: ya cerrada (pagada o cancelada) → **409**; motivo de más de 200 caracteres → **400**; inexistente → **404**.
 
-La cancelación se distingue de un pago por el historial (`descripcion` "Comanda cancelada…") y por el evento. No se agregó un estado nuevo para no cambiar el esquema de la base (las restricciones de `comandas.estado` y `historial_comanda` solo admiten los cinco estados).
+El historial registra el estado anterior, la fecha, el usuario y el motivo, si se indicó. Una comanda cancelada queda cerrada sin pago y el servidor rechaza cualquier cobro posterior.
 
 ## Mesas (RF-64)
 
@@ -137,4 +181,13 @@ Todas corren con `cd backend && ./gradlew test` (H2, mismas migraciones de Flywa
 | `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, descuentos válidos y rechazados sin crear nada, mesa ocupada, stock), ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía, y el **contrato** (campos exactos del JSON y formato de error) |
 | `ComandasConcurrenciaTest` | Dos solicitudes simultáneas dejan una sola comanda activa por mesa y una sola mesa por nombre normalizado. |
 | `ServiciosTiempoRealTest` (existente) | Cada operación publica su evento de tiempo real |
-| `ModificacionCancelacionTest` (4.2.2, SCRUM-121) | Agregar a cada estado (líneas existentes intactas, stock y total), quitar líneas (stock repuesto, estados permitidos, única línea, línea ajena), cancelar (stock repuesto, mesa libre, sale de cocina, historial, ya cerrada), eventos publicados, permisos por rol y contrato JSON |
+| `ModificacionCancelacionTest` (4.2.2, SCRUM-121) | Modificaciones durante los estados enviados, retiro hasta la última línea, reposición, marca en Cocina, cancelación, permisos, cierre genérico rechazado y cobro rechazado tras cancelar. |
+
+
+## Pruebas de backend de 4.2.1 (SCRUM-128)
+
+| Clase | Cobertura |
+|---|---|
+| `ComandasControllerTest` | Listado por jornada y sus límites, filtros, acceso, vinculación persistida por documento normalizado, auditoría, recompensas elegibles y errores sin alterar la comanda. |
+| `CocinaTiempoRealTest` | Confirmación por API, entrega real por STOMP, aparición en el listado de cocina, reintento sin descuento duplicado y reversión completa por stock insuficiente. |
+| `InventarioTest` y `PoliticaPermisosTest` | Envíos concurrentes con bloqueo de inventario y matriz de permisos de los endpoints. |

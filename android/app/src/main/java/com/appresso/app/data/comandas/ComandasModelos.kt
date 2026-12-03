@@ -72,17 +72,36 @@ data class Comanda(
     val subtotal: BigDecimal,
     val descuento: BigDecimal,
     val total: BigDecimal,
+    val clienteId: Long? = null,
 ) {
-    /** Se pueden agregar productos hasta que se paga o se cancela (RF-20). */
-    val sePuedeAgregar: Boolean get() = estado != EstadoComanda.CERRADA
+    val sePuedeAgregar: Boolean
+        get() = estado == EstadoComanda.ENVIADA || estado == EstadoComanda.EN_PREPARACION || estado == EstadoComanda.LISTA
 
-    /**
-     * Se puede quitar un producto mientras la cocina no ha empezado, y nunca el único: para eso se
-     * cancela la comanda (mismas reglas que el backend, 4.2.2).
-     */
-    val sePuedeQuitar: Boolean
-        get() = (estado == EstadoComanda.PENDIENTE || estado == EstadoComanda.ENVIADA) && lineas.size > 1
+    val sePuedeQuitar: Boolean get() = sePuedeAgregar && lineas.isNotEmpty()
 
-    /** Una comanda abierta se puede cancelar en cualquier estado (RF-63). */
+    /** También se puede cancelar una comanda que aún no se envió (RF-63). */
     val sePuedeCancelar: Boolean get() = estado != EstadoComanda.CERRADA
 }
+
+data class ComandaResumen(
+    val id: Long,
+    val mesaId: Long,
+    val mesaNombre: String,
+    val estado: EstadoComanda,
+    val total: BigDecimal,
+)
+
+data class ClienteVinculado(
+    val id: Long,
+    val nombre: String,
+    val apellido: String,
+    val puntos: Int,
+    val recompensas: List<RecompensaDisponible>,
+)
+
+data class RecompensaDisponible(
+    val id: Long,
+    val nombre: String,
+    val descripcion: String?,
+    val costoPuntos: Int,
+)

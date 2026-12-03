@@ -14,10 +14,11 @@ import retrofit2.Response
  */
 internal suspend fun <T, R> ejecutarConsulta(
     llamada: suspend () -> Response<T>,
+    noEncontrado: ((ErrorRespuesta?) -> ResultadoCatalogo<R>)? = null,
     transformar: (T) -> R,
 ): ResultadoCatalogo<R> =
     try {
-        traducirRespuesta(llamada(), transformar)
+        traducirRespuesta(llamada(), noEncontrado, transformar)
     } catch (e: IOException) {
         ResultadoCatalogo.SinConexion
     } catch (e: SerializationException) {
@@ -25,7 +26,11 @@ internal suspend fun <T, R> ejecutarConsulta(
         ResultadoCatalogo.ErrorDelServidor
     }
 
-internal fun <T, R> traducirRespuesta(respuesta: Response<T>, transformar: (T) -> R): ResultadoCatalogo<R> = when {
+private fun <T, R> traducirRespuesta(
+    respuesta: Response<T>,
+    noEncontrado: ((ErrorRespuesta?) -> ResultadoCatalogo<R>)?,
+    transformar: (T) -> R,
+): ResultadoCatalogo<R> = when {
     respuesta.isSuccessful -> {
         val cuerpo = respuesta.body()
         if (cuerpo == null) ResultadoCatalogo.ErrorDelServidor else ResultadoCatalogo.Exito(transformar(cuerpo))
@@ -40,7 +45,7 @@ internal fun <T, R> traducirRespuesta(respuesta: Response<T>, transformar: (T) -
 
     respuesta.code() == 403 -> ResultadoCatalogo.SinPermiso(leerErrorDe(respuesta)?.mensaje)
 
-    respuesta.code() == 404 -> ResultadoCatalogo.NoEncontrado
+    respuesta.code() == 404 -> noEncontrado?.invoke(leerErrorDe(respuesta)) ?: ResultadoCatalogo.NoEncontrado
 
     respuesta.code() == 409 -> {
         val error = leerErrorDe(respuesta)

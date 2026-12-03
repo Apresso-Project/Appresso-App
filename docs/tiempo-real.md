@@ -38,7 +38,8 @@ Todos los mensajes llevan el mismo sobre (`EventoTiempoReal`), en JSON:
     "total": 13500.00,
     "itemsAgregados": [
       { "productoId": 12, "cantidad": 1, "observaciones": "sin azúcar" }
-    ]
+    ],
+    "itemsEliminados": []
   }
 }
 ```
@@ -51,7 +52,7 @@ Todos los mensajes llevan el mismo sobre (`EventoTiempoReal`), en JSON:
 | `fecha` | Momento en que el servidor lo envió (ISO-8601, UTC). |
 | `datos` | `ComandaEventoDatos` (tópico de comandas) o `ProductoEventoDatos` (catálogo). |
 
-`estadoAnterior` solo viene en `COMANDA_ESTADO_CAMBIADO` y `COMANDA_CANCELADA` (en qué estado estaba al cancelarse); `itemsAgregados` solo en `COMANDA_MODIFICADA` (es lo que cocina resalta, RF-21). Un `COMANDA_MODIFICADA` con `itemsAgregados` vacío significa que se **quitó** un producto (4.2.2): el total ya viene recalculado. El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
+`estadoAnterior` viene en `COMANDA_ESTADO_CAMBIADO` y `COMANDA_CANCELADA`; `itemsAgregados` e `itemsEliminados` (4.2.2) solo en `COMANDA_MODIFICADA` (es lo que cocina resalta como «Agregado» o «Eliminado», RF-21). En los demás eventos van vacíos. El evento es una **foto resumida**: para ver todo el detalle de una comanda el cliente consulta la API REST.
 
 Datos de un producto (`ProductoEventoDatos`): `productoId`, `categoriaId`, `nombre`, `precio`, `stockActual`, `umbralMinimo`, `activo`.
 
@@ -64,7 +65,7 @@ El servidor **no guarda** los eventos que se envían mientras un dispositivo est
 3. **Al conectar o reconectar:** suscribirse a los tópicos necesarios y **volver a consultar el estado por REST** cuando el servidor confirme la suscripción.
 4. **Vigilar la `secuencia`:** una secuencia menor puede indicar que el servidor se reinició. Un salto hacia delante indica una posible pérdida de eventos si se escuchan ambos tópicos.
 
-> Las consultas REST de **menú** y de **comandas para cocina** ya existen (3.3.1, `api-menu-cocina.md`): `GET /api/menu` y `GET /api/comandas/cocina`. El listado general de comandas lo construye 4.2.1.
+> Android consulta `GET /api/menu` para el menú y `GET /api/comandas/cocina` para Cocina. Mesas, el listado del día, el detalle y Cobros vuelven a consultar sus propios datos al recibir eventos de comandas o al restablecerse la suscripción.
 
 ## Cliente Android (SCRUM-29 y SCRUM-30)
 
@@ -125,8 +126,9 @@ Dónde publicar:
 | Cuando… | Tipo de evento |
 |---|---|
 | se abre una comanda | `COMANDA_CREADA` |
-| el mesero la envía, cocina la prepara o la termina, o caja la cierra | `COMANDA_ESTADO_CAMBIADO` |
-| se agregan o se quitan productos (4.2.2) | `COMANDA_MODIFICADA` |
+| el mesero la envía, cocina la prepara o la termina, o se confirma su pago y se cierra (6.1.1, ver [`api-pagos.md`](api-pagos.md)) | `COMANDA_ESTADO_CAMBIADO` |
+| se agregan productos a una comanda ya enviada | `COMANDA_MODIFICADA` (`itemsAgregados`) |
+| se quitan productos de una comanda ya enviada | `COMANDA_MODIFICADA` (`itemsEliminados`) |
 | se cancela una comanda (4.2.2, RF-63): queda `CERRADA`, cocina debe quitarla de su lista | `COMANDA_CANCELADA` |
 | se crea un producto | `PRODUCTO_CREADO` |
 | cambia nombre, descripción, precio, categoría, imagen, umbral mínimo o activo (3.1.1) | `PRODUCTO_ACTUALIZADO` |
@@ -142,8 +144,9 @@ Los endpoints del catálogo llegan con 3.1.1 (ver `api-catalogo.md`); los de inv
 |---|---|---|
 | `ComandaService` | `crear` (ocupa la mesa; una sola comanda abierta por mesa, RF-15) | `COMANDA_CREADA` |
 | `ComandaService` | `cambiarEstado` (solo al estado siguiente y solo el rol autorizado; guarda historial) | `COMANDA_ESTADO_CAMBIADO` |
+| `ComandaService` | `cerrarPorPago` (confirma el cierre y libera la mesa al registrar el cobro) | `COMANDA_ESTADO_CAMBIADO` |
 | `ComandaService` | `agregarProductos` (RF-20: permitido hasta que se pague; marca `agregadoDespuesDeEnvio`; recalcula total) | `COMANDA_MODIFICADA` |
-| `ComandaService` | `quitarLinea` (4.2.2: solo en `PENDIENTE` o `ENVIADA`; repone el stock si ya se envió) | `COMANDA_MODIFICADA` |
+| `ComandaService` | `quitarLinea` (4.2.2: después del envío y antes del cierre, con reposición y constancia para Cocina) | `COMANDA_MODIFICADA` |
 | `ComandaService` | `cancelar` (4.2.2: deja `CERRADA`, libera la mesa y repone el stock) | `COMANDA_CANCELADA` |
 | `ProductoService` | `crear` | `PRODUCTO_CREADO` |
 | `ProductoService` | `actualizar` | `PRODUCTO_ACTUALIZADO` |
@@ -151,7 +154,7 @@ Los endpoints del catálogo llegan con 3.1.1 (ver `api-catalogo.md`); los de inv
 
 Reglas tomadas de los requisitos:
 
-- **Transiciones por rol (RF-COMANDA-ESTADO):** `MESERO` envía, `COCINERO` pasa a preparación y a lista, `CAJERO` cierra.
+- **Transiciones por rol (RF-COMANDA-ESTADO):** `MESERO` envía y `COCINERO` pasa a preparación y a lista. En la operación normal, el cobro autorizado cierra la comanda según las reglas de [6.1.1](api-pagos.md).
 - **Al enviar (RF-18):** la comanda no puede estar vacía, se guarda `fechaEnvio` y se descuenta el inventario (movimiento `VENTA` ligado a la comanda). Si falta stock, no se envía nada.
 - **Al agregar a una comanda ya enviada (RF-20):** se valida el stock y se descuenta de inmediato.
 - **Productos (RF-12, RF-16):** no se piden cantidades mayores a las existencias ni productos desactivados; observaciones de hasta 100 caracteres.

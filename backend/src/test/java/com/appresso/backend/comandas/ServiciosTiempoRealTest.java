@@ -214,7 +214,7 @@ class ServiciosTiempoRealTest {
 		enviar(c);
 		comandaService.cambiarEstado(c.getId(), EstadoComanda.EN_PREPARACION, cocinero.getId());
 		comandaService.cambiarEstado(c.getId(), EstadoComanda.LISTA, cocinero.getId());
-		comandaService.cambiarEstado(c.getId(), EstadoComanda.CERRADA, cajero.getId());
+		comandaService.cerrarPorPago(c, cajero);
 
 		ArgumentCaptor<ComandaEventoDatos> datos = ArgumentCaptor.forClass(ComandaEventoDatos.class);
 		verify(publicador, times(4)).publicarComanda(eq(TipoEvento.COMANDA_ESTADO_CAMBIADO), datos.capture());
@@ -258,7 +258,7 @@ class ServiciosTiempoRealTest {
 		comandaService.cambiarEstado(c.getId(), EstadoComanda.LISTA, cocinero.getId());
 		comandaService.agregarProducto(c.getId(), new ItemSolicitado(cafe.getId(), 1, null), mesero.getId());
 
-		comandaService.cambiarEstado(c.getId(), EstadoComanda.CERRADA, cajero.getId());
+		comandaService.cerrarPorPago(c, cajero);
 		assertThatThrownBy(() -> comandaService.agregarProducto(c.getId(),
 				new ItemSolicitado(cafe.getId(), 1, null), mesero.getId()))
 				.isInstanceOf(IllegalStateException.class);

@@ -1,7 +1,7 @@
 package com.appresso.backend.comandas;
 
 import java.math.BigDecimal;
-import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.appresso.backend.fidelizacion.Cliente;
 import com.appresso.backend.fidelizacion.ClienteRepository;
+import com.appresso.backend.fidelizacion.DocumentoIdentidad;
 import com.appresso.backend.fidelizacion.Recompensa;
 import com.appresso.backend.fidelizacion.RecompensaRepository;
 import com.appresso.backend.inventario.Producto;
@@ -50,12 +51,15 @@ public class ComandaService {
 	private final ClienteRepository clientes;
 	private final RecompensaRepository recompensas;
 	private final HistorialComandaRepository historial;
+	private final ItemEliminadoComandaRepository eliminados;
 	private final ProductoService productoService;
 	private final PublicadorTiempoReal publicador;
+	private final Clock reloj;
 
 	public ComandaService(ComandaRepository comandas, MesaRepository mesas, ProductoRepository productos,
 			UsuarioRepository usuarios, ClienteRepository clientes, RecompensaRepository recompensas,
-			HistorialComandaRepository historial, ProductoService productoService, PublicadorTiempoReal publicador) {
+			HistorialComandaRepository historial, ItemEliminadoComandaRepository eliminados,
+			ProductoService productoService, PublicadorTiempoReal publicador, Clock reloj) {
 		this.comandas = comandas;
 		this.mesas = mesas;
 		this.productos = productos;
@@ -63,8 +67,10 @@ public class ComandaService {
 		this.clientes = clientes;
 		this.recompensas = recompensas;
 		this.historial = historial;
+		this.eliminados = eliminados;
 		this.productoService = productoService;
 		this.publicador = publicador;
+		this.reloj = reloj;
 	}
 
 	/** Crea una comanda PENDIENTE sin cliente ni descuento. */
@@ -100,10 +106,11 @@ public class ComandaService {
 			}
 			recompensa = recompensas.findById(recompensaId).orElseThrow(() -> new SolicitudComandaInvalidaException(
 					"recompensaId", "La recompensa " + recompensaId + " no existe"));
-			CalculadoraComanda.validarAutorizado(recompensa, cliente.getPuntos(), LocalDate.now());
+			CalculadoraComanda.validarAutorizado(recompensa, cliente.getPuntos(), LocalDate.now(reloj));
 		}
 
 		Comanda comanda = new Comanda();
+		comanda.setFechaCreacion(reloj.instant());
 		comanda.setMesa(mesa);
 		comanda.setMesero(mesero);
 		comanda.setCliente(cliente);
@@ -126,11 +133,10 @@ public class ComandaService {
 	}
 
 	/**
-	 * Mueve la comanda al estado siguiente (PENDIENTE → ENVIADA → EN_PREPARACION → LISTA → CERRADA).
+	 * Avanza el pedido de PENDIENTE a LISTA. El pago y la cancelación tienen sus propias operaciones.
 	 * Cada transición la ejecuta solo su rol (o el administrador), según {@link PoliticaTransiciones};
 	 * una transición inválida lanza {@link TransicionInvalidaException} (400).
-	 * Al enviarla se descuenta el inventario (RF-18) y se guarda la hora de envío; al cerrarla se
-	 * libera la mesa.
+	 * Al enviarla se descuenta el inventario (RF-18) y se guarda la hora de envío.
 	 */
 	@Transactional
 	public Comanda cambiarEstado(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
@@ -145,7 +151,7 @@ public class ComandaService {
 
 		comanda.setEstado(nuevo);
 		if (nuevo == EstadoComanda.ENVIADA) {
-			comanda.setFechaEnvio(Instant.now());
+			comanda.setFechaEnvio(reloj.instant());
 			// Las comandas toman los bloqueos de productos en el mismo orden.
 			List<DetalleComanda> detalles = comanda.getDetalles().stream()
 					.sorted(Comparator.comparing(d -> d.getProducto().getId()))
@@ -154,11 +160,52 @@ public class ComandaService {
 				productoService.descontarPorVenta(d.getProducto().getId(), d.getCantidad(), comanda, usuario);
 			}
 		}
-		if (nuevo == EstadoComanda.CERRADA) {
-			comanda.getMesa().setEstado(EstadoMesa.DISPONIBLE);
-		}
 		registrar(comanda, anterior, nuevo, "Cambio de estado", usuario);
 
+		publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, datos(comanda, anterior, List.of()));
+		return comanda;
+	}
+
+	/** Vincula una comanda activa a un cliente por documento (RF-22). */
+	@Transactional
+	public Cliente vincularCliente(Long comandaId, String documento, Long usuarioId) {
+		String normalizado = DocumentoIdentidad.normalizar(documento);
+		if (!DocumentoIdentidad.esValido(normalizado)) {
+			throw new SolicitudComandaInvalidaException("documento", DocumentoIdentidad.MENSAJE_INVALIDO);
+		}
+		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
+		EstadoComanda estado = comanda.getEstado();
+		if (estado == EstadoComanda.CERRADA) {
+			throw new ConflictoComandaException("Una comanda cerrada no admite cambios de cliente");
+		}
+		Cliente cliente = clientes.bloquearRegistradoPorDocumento(normalizado)
+				.orElseThrow(() -> new EntityNotFoundException("Cliente no encontrado"));
+		if (comanda.getCliente() != null && cliente.getId().equals(comanda.getCliente().getId())) {
+			return cliente;
+		}
+		if (comanda.getRecompensa() != null) {
+			throw new ConflictoComandaException("documento", "No se puede cambiar el cliente de una comanda con recompensa");
+		}
+		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
+		comanda.setCliente(cliente);
+		registrar(comanda, estado, estado, "Cliente vinculado", usuario);
+		return cliente;
+	}
+
+	/**
+	 * Cierra una comanda LISTA porque su pago quedó confirmado (RF-28): la deja CERRADA, libera la mesa,
+	 * guarda el historial y publica COMANDA_ESTADO_CAMBIADO. Solo la usa el registro de pagos, que ya
+	 * validó quién puede cobrar y con qué medio; por eso no consulta {@link PoliticaTransiciones}.
+	 */
+	@Transactional
+	public Comanda cerrarPorPago(Comanda comanda, Usuario usuario) {
+		EstadoComanda anterior = comanda.getEstado();
+		if (anterior != EstadoComanda.LISTA) {
+			throw new TransicionInvalidaException("Solo se puede pagar una comanda LISTA, no una " + anterior);
+		}
+		comanda.setEstado(EstadoComanda.CERRADA);
+		comanda.getMesa().setEstado(EstadoMesa.DISPONIBLE);
+		registrar(comanda, anterior, EstadoComanda.CERRADA, "Pago confirmado", usuario);
 		publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, datos(comanda, anterior, List.of()));
 		return comanda;
 	}
@@ -170,12 +217,11 @@ public class ComandaService {
 	}
 
 	/**
-	 * Modificación de una comanda (RF-20, RF-21, entregable 4.2.2): agrega productos a una comanda que
-	 * no esté cerrada. Todo o nada: si un producto no se puede agregar, no se agrega ninguno.
+	 * Agrega productos a una comanda enviada y aún abierta (RF-20). Todo o nada: si un producto no
+	 * se puede agregar, no se agrega ninguno.
 	 * <ul>
 	 * <li>Las líneas que ya estaban no se tocan (los ítems en preparación no se alteran).</li>
-	 * <li>Si la comanda ya fue enviada, las nuevas líneas quedan marcadas como agregadas después del
-	 * envío (cocina las resalta) y se descuentan del inventario de inmediato.</li>
+	 * <li>Las nuevas líneas se marcan para cocina y se descuentan del inventario de inmediato.</li>
 	 * <li>Recalcula subtotal, descuento y total; deja constancia en el historial y publica
 	 * COMANDA_MODIFICADA con lo agregado.</li>
 	 * </ul>
@@ -184,24 +230,19 @@ public class ComandaService {
 	public Comanda agregarProductos(Long comandaId, List<ItemSolicitado> items, Long usuarioId) {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
-		if (comanda.getEstado() == EstadoComanda.CERRADA) {
-			throw new ConflictoComandaException("La comanda ya está cerrada y no se puede modificar");
-		}
+		validarModificable(comanda.getEstado());
 		if (items == null || items.isEmpty()) {
 			throw new SolicitudComandaInvalidaException("items", "Indica al menos un producto para agregar");
 		}
-		boolean despuesDeEnvio = comanda.getEstado() != EstadoComanda.PENDIENTE;
 		List<ItemAgregado> agregados = new ArrayList<>();
 		// Los productos se bloquean siempre en el mismo orden (por id), como al enviar.
 		List<ItemSolicitado> ordenados = items.stream()
 				.sorted(Comparator.comparing(ItemSolicitado::productoId, Comparator.nullsLast(Comparator.naturalOrder())))
 				.toList();
 		for (ItemSolicitado item : ordenados) {
-			DetalleComanda detalle = nuevoDetalle(comanda, item, despuesDeEnvio);
+			DetalleComanda detalle = nuevoDetalle(comanda, item, true);
 			comanda.agregarDetalle(detalle);
-			if (despuesDeEnvio) {
-				productoService.descontarPorVenta(item.productoId(), item.cantidad(), comanda, usuario);
-			}
+			productoService.descontarPorVenta(item.productoId(), item.cantidad(), comanda, usuario);
 			agregados.add(aItem(item));
 		}
 		recalcular(comanda);
@@ -216,40 +257,41 @@ public class ComandaService {
 	}
 
 	/**
-	 * Quita una línea de la comanda (4.2.2). Solo mientras la cocina no ha empezado (PENDIENTE o
-	 * ENVIADA): desde EN_PREPARACION los ítems están en preparación y no se alteran (409). Tampoco se
-	 * puede quitar la única línea: para anular todo se cancela la comanda (409).
-	 * Si la comanda ya fue enviada, las unidades vuelven al inventario. Recalcula los importes y
-	 * publica COMANDA_MODIFICADA sin productos agregados.
+	 * Retira una línea de una comanda enviada y abierta. Repone las unidades, recalcula los importes
+	 * y conserva los datos de la línea para que Cocina pueda marcarla como eliminada.
 	 */
 	@Transactional
 	public Comanda quitarLinea(Long comandaId, Long lineaId, Long usuarioId) {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		EstadoComanda estado = comanda.getEstado();
-		if (estado != EstadoComanda.PENDIENTE && estado != EstadoComanda.ENVIADA) {
-			throw new ConflictoComandaException(estado == EstadoComanda.CERRADA
-					? "La comanda ya está cerrada y no se puede modificar"
-					: "La cocina ya empezó a preparar esta comanda: no se pueden quitar productos, solo agregar");
-		}
+		validarModificable(estado);
 		DetalleComanda linea = comanda.getDetalles().stream()
 				.filter(d -> d.getId().equals(lineaId))
 				.findFirst()
 				.orElseThrow(() -> noExiste("Línea", lineaId));
-		if (comanda.getDetalles().size() == 1) {
-			throw new ConflictoComandaException("Es el único producto de la comanda: para anularla, cancela la comanda");
-		}
 		String descripcion = linea.getCantidad() + " x " + linea.getProducto().getNombre();
-		if (estado != EstadoComanda.PENDIENTE) {
-			productoService.reponerPorAnulacion(linea.getProducto().getId(), linea.getCantidad(), comanda, usuario,
-					recortar("Producto quitado de la comanda " + comanda.getId()));
-		}
+		productoService.reponerPorAnulacion(linea.getProducto().getId(), linea.getCantidad(), comanda, usuario,
+				"Producto quitado de la comanda " + comanda.getId());
+		eliminados.save(ItemEliminadoComanda.de(linea, usuario, reloj.instant()));
 		comanda.quitarDetalle(linea);
 		recalcular(comanda);
 		registrar(comanda, estado, estado, recortar("Producto quitado: " + descripcion), usuario);
 
-		publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, datos(comanda, null, List.of()));
+		ItemAgregado quitado = new ItemAgregado(linea.getProducto().getId(), linea.getCantidad(), linea.getObservaciones());
+		publicador.publicarComanda(TipoEvento.COMANDA_MODIFICADA, new ComandaEventoDatos(
+				comanda.getId(), comanda.getMesa().getId(), estado.name(), null, comanda.getTotal(),
+				List.of(), List.of(quitado)));
 		return comanda;
+	}
+
+	private static void validarModificable(EstadoComanda estado) {
+		if (estado == EstadoComanda.CERRADA) {
+			throw new ConflictoComandaException("La comanda ya está cerrada y no se puede modificar");
+		}
+		if (estado == EstadoComanda.PENDIENTE) {
+			throw new ConflictoComandaException("Confirma el envío antes de modificar la comanda");
+		}
 	}
 
 	/**

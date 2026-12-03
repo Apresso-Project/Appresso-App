@@ -36,7 +36,10 @@ private fun ItemCocinaDto.aItem() = ItemCocina(
     producto = producto,
     cantidad = cantidad,
     observaciones = observaciones?.trim()?.takeIf { it.isNotEmpty() },
-    agregado = agregadoDespuesDeEnvio,
+    // Un producto eliminado ya no se prepara: no se resalta además como agregado.
+    agregado = agregadoDespuesDeEnvio && !eliminado,
+    eliminado = eliminado,
+    id = id,
 )
 
 private fun leerInstante(texto: String): Instant? = try {

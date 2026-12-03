@@ -3,7 +3,9 @@ package com.appresso.app.ui.cocina
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,30 +15,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.appresso.app.R
 import com.appresso.app.data.cocina.ComandaCocina
 import com.appresso.app.data.cocina.EstadoCocina
 import com.appresso.app.data.cocina.ItemCocina
+import com.appresso.app.data.cocina.NovedadCocina
 import com.appresso.app.tiemporeal.EstadoConexion
 import com.appresso.app.tiemporeal.InfoConexion
 import com.appresso.app.ui.PantallaProvisional
@@ -46,17 +59,29 @@ import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 import com.appresso.app.ui.theme.Leaf
+import com.appresso.app.ui.theme.Muted
 import com.appresso.app.ui.theme.White
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Pantalla de cocina (SCRUM-92): las comandas activas en tarjetas grandes, de la más antigua a la más
- * reciente, con mesa, estado, hora de envío y cada producto con su cantidad y observaciones completas.
- * Es de solo lectura: cambiar el estado de preparación es otra historia (RF-25). Una rejilla adaptable
- * pone varias columnas en una tableta y una sola en el teléfono, sin desplazamiento horizontal.
- * Solo dibuja: el estado viene de [CocinaViewModel] y la conexión de [ConexionTiempoReal].
+ * Pantalla de cocina (3.3.1 y 5.1.1): las comandas activas en tarjetas grandes, **en orden de llegada**
+ * (la más antigua primero, con su turno «#1», «#2»…), con mesa, estado, hora de llegada y minutos de
+ * espera, y cada producto con su cantidad y observaciones completas.
+ *
+ * Pensada para leerse **desde la distancia típica de una cocina** (1,5 a 2 m de una tableta): mesa en
+ * 34 sp, productos en 26 sp y observaciones en 20 sp; el estado y las marcas siempre en texto, el color
+ * solo acompaña (RNF-17).
+ *
+ * Es de solo lectura: cambiar el estado de preparación es otra historia (5.2.1). Las alertas de comanda
+ * nueva y de productos agregados o eliminados (RF-21) aparecen arriba y resaltan la tarjeta; se quitan
+ * solas. Una rejilla adaptable pone varias columnas en una tableta y una sola en el teléfono, sin
+ * desplazamiento horizontal. Solo dibuja: el estado viene de [CocinaViewModel] y la conexión de
+ * `ConexionTiempoReal`.
+ *
+ * @param ahora hora actual, para los minutos de espera; la ruta la actualiza cada 30 s.
  */
 @Composable
 fun CocinaScreen(
@@ -65,31 +90,43 @@ fun CocinaScreen(
     onReintentar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    ahora: Instant = Instant.now(),
+    onDescartarAviso: (Long) -> Unit = {},
 ) {
     PantallaProvisional(titulo = stringResource(R.string.cocina_titulo), modifier = modifier) {
-        OutlinedButton(
-            onClick = onVolver,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.5.dp, Espresso),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.cocina_volver), style = MaterialTheme.typography.titleMedium) }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedButton(
+                onClick = onVolver,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.5.dp, Espresso),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(stringResource(R.string.cocina_volver), style = MaterialTheme.typography.titleMedium) }
+            if (estado.comandas.isNotEmpty()) {
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.cocina_comandas_activas,
+                        estado.comandas.size,
+                        estado.comandas.size,
+                    ),
+                    style = EstilosCocina.encabezado,
+                    color = Ink,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
 
         IndicadorConexion(conexion)
         if (estado.desactualizada) {
             // La conexión puede figurar como activa y aun así la última actualización haber fallado.
-            Text(
-                text = stringResource(R.string.cocina_desactualizada),
-                color = Ink,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(White)
-                    .border(1.5.dp, Error, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            )
+            MensajeConBorde(stringResource(R.string.cocina_desactualizada))
         }
+        PanelAvisos(estado.avisos, onDescartarAviso)
 
         when {
             estado.cargando && estado.comandas.isEmpty() -> Centrado {
@@ -118,21 +155,57 @@ fun CocinaScreen(
                 Text(
                     stringResource(R.string.cocina_vacio),
                     color = Ink,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = EstilosCocina.encabezado,
                     textAlign = TextAlign.Center,
                 )
             }
 
-            else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 300.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                items(estado.comandas, key = { it.id }) { TarjetaComanda(it) }
+            else -> {
+                val resaltadas = estado.resaltadas
+                val nuevas = estado.avisos
+                    .filter { it.novedad is NovedadCocina.ComandaNueva }
+                    .mapTo(HashSet()) { it.novedad.comandaId }
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 360.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    itemsIndexed(estado.comandas, key = { _, c -> c.id }) { indice, comanda ->
+                        TarjetaComanda(
+                            comanda = comanda,
+                            turno = indice + 1,
+                            ahora = ahora,
+                            resaltada = comanda.id in resaltadas,
+                            nueva = comanda.id in nuevas,
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+/** Tamaños pensados para leerse a 1,5–2 m (5.1.1). Parten de la tipografía de la app. */
+private object EstilosCocina {
+    val encabezado: TextStyle
+        @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
+    val mesa: TextStyle
+        @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontSize = 34.sp, lineHeight = 40.sp)
+    val turno: TextStyle
+        @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 28.sp)
+    val estado: TextStyle
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, lineHeight = 26.sp)
+    val hora: TextStyle
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp)
+    val item: TextStyle
+        @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 26.sp, lineHeight = 32.sp)
+    val observaciones: TextStyle
+        @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, lineHeight = 28.sp)
+    val marca: TextStyle
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    val aviso: TextStyle
+        @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp)
 }
 
 /**
@@ -157,7 +230,7 @@ private fun IndicadorConexion(conexion: InfoConexion) {
     Text(
         text = texto,
         color = Ink,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -165,6 +238,54 @@ private fun IndicadorConexion(conexion: InfoConexion) {
             .border(1.5.dp, if (sinConexion) Error else Caramel, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
+}
+
+/**
+ * Alertas de comanda nueva y de productos agregados o eliminados (RF-21). Se anuncian a los lectores de
+ * pantalla, se quitan solas y tocarlas las oculta antes de tiempo.
+ */
+@Composable
+private fun PanelAvisos(avisos: List<AvisoCocina>, onDescartar: (Long) -> Unit) {
+    if (avisos.isEmpty()) return
+    val desplazamiento = rememberScrollState()
+    LaunchedEffect(avisos.first().id) {
+        desplazamiento.scrollTo(0)
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                // Reserva espacio para las comandas aunque lleguen varios avisos a la vez.
+                .heightIn(max = maxHeight / 2)
+                .verticalScroll(desplazamiento)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            avisos.forEach { aviso ->
+                val (fondo, texto) = when (val n = aviso.novedad) {
+                    is NovedadCocina.ComandaNueva -> Caramel to stringResource(R.string.cocina_aviso_nueva, n.mesa)
+                    is NovedadCocina.ProductoAgregado -> Espresso to
+                        stringResource(R.string.cocina_aviso_agregado, n.mesa, n.item.cantidad, n.item.producto)
+                    is NovedadCocina.ProductoEliminado -> Error to
+                        stringResource(R.string.cocina_aviso_eliminado, n.mesa, n.item.cantidad, n.item.producto)
+                }
+                val ocultar = stringResource(R.string.cocina_aviso_ocultar)
+                Text(
+                    text = texto,
+                    style = EstilosCocina.aviso,
+                    fontWeight = FontWeight.Bold,
+                    color = White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(fondo)
+                        .clickable(onClickLabel = ocultar) { onDescartar(aviso.id) }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -184,7 +305,7 @@ private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
         color = Ink,
-        style = MaterialTheme.typography.bodyMedium,
+        style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -195,25 +316,37 @@ private fun MensajeConBorde(texto: String) {
 }
 
 @Composable
-private fun TarjetaComanda(comanda: ComandaCocina) {
+private fun TarjetaComanda(comanda: ComandaCocina, turno: Int, ahora: Instant, resaltada: Boolean, nueva: Boolean) {
     val forma = RoundedCornerShape(16.dp)
     Column(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
             .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
             .clip(forma)
             .background(White)
-            .padding(16.dp),
+            .border(if (resaltada) 5.dp else 2.dp, if (resaltada) Caramel else colorDe(comanda.estado), forma)
+            .padding(18.dp),
     ) {
         Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
+            val descripcionTurno = stringResource(R.string.cocina_turno_desc, turno)
+            Text(
+                text = stringResource(R.string.cocina_turno, turno),
+                style = EstilosCocina.turno,
+                color = Cream,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Espresso)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .clearAndSetSemantics { contentDescription = descripcionTurno },
+            )
             Text(
                 text = comanda.mesa,
-                style = MaterialTheme.typography.headlineSmall,
+                style = EstilosCocina.mesa,
                 fontWeight = FontWeight.Bold,
                 color = Ink,
                 modifier = Modifier
@@ -222,15 +355,40 @@ private fun TarjetaComanda(comanda: ComandaCocina) {
             )
             EtiquetaEstado(comanda.estado)
         }
-        comanda.fechaEnvio?.let {
-            Text(
-                text = stringResource(R.string.cocina_enviada_a_las, horaLocal(it)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink,
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            comanda.fechaEnvio?.let {
+                Text(
+                    text = stringResource(R.string.cocina_llego_a_las, horaLocal(it)) + " · " + textoEspera(it, ahora),
+                    style = EstilosCocina.hora,
+                    color = Ink,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+            if (resaltada) {
+                Marca(
+                    texto = stringResource(if (nueva) R.string.cocina_nueva else R.string.cocina_con_cambios),
+                    fondo = Caramel,
+                )
+            }
         }
         comanda.items.forEach { ItemDeComanda(it) }
     }
+}
+
+@Composable
+private fun textoEspera(llegada: Instant, ahora: Instant): String {
+    val minutos = minutosDeEspera(llegada, ahora)
+    return if (minutos < 1) stringResource(R.string.cocina_recien_llegada)
+    else stringResource(R.string.cocina_hace_minutos, minutos)
+}
+
+private fun colorDe(estado: EstadoCocina) = when (estado) {
+    EstadoCocina.PENDIENTE -> Caramel
+    EstadoCocina.EN_PREPARACION -> Espresso
+    EstadoCocina.LISTA -> Leaf
 }
 
 /** El estado va siempre en texto; el color solo acompaña (RNF-17). */
@@ -241,62 +399,83 @@ private fun EtiquetaEstado(estado: EstadoCocina) {
         EstadoCocina.EN_PREPARACION -> Color(0xFFF3CFA8) to R.string.cocina_estado_en_preparacion
         EstadoCocina.LISTA -> Color(0xFFCFE3C4) to R.string.cocina_estado_lista
     }
-    val borde = when (estado) {
-        EstadoCocina.PENDIENTE -> Caramel
-        EstadoCocina.EN_PREPARACION -> Espresso
-        EstadoCocina.LISTA -> Leaf
-    }
     Text(
         text = stringResource(texto),
-        style = MaterialTheme.typography.titleMedium,
+        style = EstilosCocina.estado,
         color = Ink,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(fondo)
-            .border(1.5.dp, borde, RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .border(2.dp, colorDe(estado), RoundedCornerShape(50))
+            .padding(horizontal = 14.dp, vertical = 6.dp),
     )
 }
 
-/** Cantidad y producto grandes; las observaciones y la marca «Agregado» destacadas y sin recortar. */
+/**
+ * Cantidad y producto grandes; las observaciones y las marcas «Agregado» y «Eliminado» destacadas y sin
+ * recortar. Un producto eliminado va tachado y atenuado: ya no se prepara (5.1.1).
+ */
 @Composable
 private fun ItemDeComanda(item: ItemCocina) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+    val descripcionEliminado = if (item.eliminado) {
+        stringResource(R.string.cocina_item_eliminado_desc, item.cantidad, item.producto)
+    } else {
+        null
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (descripcionEliminado != null) {
+                    Modifier.clearAndSetSemantics { contentDescription = descripcionEliminado }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.cocina_item, item.cantidad, item.producto),
-                style = MaterialTheme.typography.titleLarge,
+                style = EstilosCocina.item,
                 fontWeight = FontWeight.SemiBold,
-                color = Ink,
+                color = if (item.eliminado) Muted else Ink,
+                textDecoration = if (item.eliminado) TextDecoration.LineThrough else null,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (item.agregado) {
-                Text(
-                    text = stringResource(R.string.cocina_agregado),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Cream,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Espresso)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                )
+            when {
+                item.eliminado -> Marca(stringResource(R.string.cocina_eliminado), fondo = Error)
+                item.agregado -> Marca(stringResource(R.string.cocina_agregado), fondo = Espresso)
             }
         }
         item.observaciones?.let {
             Text(
                 text = stringResource(R.string.cocina_observaciones, it),
-                style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
+                style = EstilosCocina.observaciones,
+                color = if (item.eliminado) Muted else Ink,
+                textDecoration = if (item.eliminado) TextDecoration.LineThrough else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .background(Cream)
-                    .border(1.5.dp, Caramel, RoundedCornerShape(8.dp))
+                    .border(1.5.dp, if (item.eliminado) Muted else Caramel, RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
     }
+}
+
+@Composable
+private fun Marca(texto: String, fondo: Color) {
+    Text(
+        text = texto,
+        style = EstilosCocina.marca,
+        color = White,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(fondo)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @Composable
@@ -311,3 +490,7 @@ private val FORMATO_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm
 /** La hora de envío en la zona del dispositivo, p. ej. «20:15». */
 internal fun horaLocal(instante: Instant, zona: ZoneId = ZoneId.systemDefault()): String =
     FORMATO_HORA.format(instante.atZone(zona))
+
+/** Minutos completos que lleva esperando una comanda; nunca negativo (relojes desfasados). */
+internal fun minutosDeEspera(llegada: Instant, ahora: Instant): Long =
+    Duration.between(llegada, ahora).toMinutes().coerceAtLeast(0)
