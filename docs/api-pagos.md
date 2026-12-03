@@ -196,3 +196,4 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - Una doble pulsación no envía dos pagos (el botón se deshabilita y el ViewModel ignora la segunda llamada).
 - «Cobros» consulta la comanda por número mediante `GET /api/comandas/{id}`. Cuando está `LISTA` y tiene un importe positivo, la pantalla y el diálogo muestran el importe revisado y permiten confirmar.
 - Pendiente (6.2.1): mostrar el código QR antes de confirmar una transferencia.
+- **Ingresos y retiros directos (6.3.1):** `CajaApi`, `CajaRepository` (`data/caja`) y los formularios de «Caja» (`ui/caja`). Solo los ve el administrador; el cajero que entra a «Caja» sigue viendo la sección provisional. Cada error, de la app o del servidor (`campos`), sale debajo de su campo. La fecha del ingreso se elige en un calendario sin días futuros y viaja con la hora actual. Si el resultado es incierto, los datos quedan bloqueados y solo se puede reintentar con el mismo identificador.

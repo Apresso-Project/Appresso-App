@@ -4,6 +4,8 @@ import android.content.Context
 import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AuthRepository
 import com.appresso.app.data.auth.AuthRepositoryRemoto
+import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.CajaRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
 import com.appresso.app.data.clientes.ClientesRepositoryRemoto
 import com.appresso.app.data.cuenta.CuentaClienteRepository
@@ -23,6 +25,7 @@ import com.appresso.app.data.remote.CocinaApi
 import com.appresso.app.data.remote.MenuApi
 import com.appresso.app.data.catalogo.InventarioRepository
 import com.appresso.app.data.remote.AuthApi
+import com.appresso.app.data.remote.CajaApi
 import com.appresso.app.data.remote.CatalogoApi
 import com.appresso.app.data.remote.BusEventosRed
 import com.appresso.app.data.pagos.PagosRepository
@@ -123,5 +126,10 @@ class ContenedorApp(
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
+    }
+
+    /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */
+    val cajaRepository: CajaRepository by lazy {
+        CajaRepositoryRemoto(retrofit.create(CajaApi::class.java))
     }
 }

@@ -53,6 +53,7 @@ import com.appresso.app.ui.cuenta.RecuperarContrasenaViewModel
 import com.appresso.app.ui.cuenta.RegistroClienteRoute
 import com.appresso.app.ui.cuenta.RegistroClienteViewModel
 import com.appresso.app.permisos.puede
+import com.appresso.app.ui.caja.CajaRoute
 import com.appresso.app.ui.catalogo.CategoriasRoute
 import com.appresso.app.ui.catalogo.CategoriasViewModel
 import com.appresso.app.ui.catalogo.HistorialInventarioRoute
@@ -294,6 +295,14 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             cambiosComandas = cambiosDeComandas(contenedor, token),
             onVolver = onVolver,
         )
+
+        // El cajero también entra a «Caja» (para el cierre de la jornada, aún sin módulo), pero los
+        // ingresos y los retiros directos son solo del administrador (RF-32, RF-33).
+        Opcion.CAJA -> if (puede(destino.rol, Accion.REGISTRAR_INGRESO) && puede(destino.rol, Accion.REGISTRAR_RETIRO)) {
+            CajaRoute(token = token, repositorio = contenedor.cajaRepository, onVolver = onVolver)
+        } else {
+            SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
+        }
 
         else -> SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
     }
