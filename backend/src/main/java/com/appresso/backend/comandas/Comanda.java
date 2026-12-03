@@ -60,7 +60,8 @@ public class Comanda {
 
 	private Instant fechaEnvio;
 
-	@OneToMany(mappedBy = "comanda", cascade = CascadeType.ALL)
+	/** orphanRemoval: una línea que se quita de la comanda (4.2.2) se borra de la base. */
+	@OneToMany(mappedBy = "comanda", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<DetalleComanda> detalles = new ArrayList<>();
 
 	public Long getId() {
@@ -162,6 +163,11 @@ public class Comanda {
 	public void agregarDetalle(DetalleComanda detalle) {
 		detalle.setComanda(this);
 		detalles.add(detalle);
+	}
+
+	/** Quita una línea (4.2.2). Se borra de la base al guardar, por {@code orphanRemoval}. */
+	public void quitarDetalle(DetalleComanda detalle) {
+		detalles.remove(detalle);
 	}
 
 }

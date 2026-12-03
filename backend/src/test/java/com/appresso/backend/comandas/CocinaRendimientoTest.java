@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -67,14 +68,13 @@ import jakarta.persistence.PersistenceContext;
 
 /**
  * Prueba de rendimiento de 5.1.1 (SCRUM-113): <b>una comanda confirmada por el mesero aparece en cocina
- * en menos de 3 segundos en el 95 % de los casos</b>, y los productos agregados y los cambios de estado
- * se señalan en el mismo plazo. Los productos eliminados se agregarán a esta prueba con la historia
- * 4.2.2, que es la que permite quitarlos.
+ * en menos de 3 segundos en el 95 % de los casos</b>, y los cambios de productos y estados se
+ * señalan en el mismo plazo.
  *
  * <p>Simula un servicio con varios dispositivos de cocina conectados por WebSocket real ({@link
  * #DISPOSITIVOS}) y varios meseros trabajando a la vez ({@link #MESEROS} hilos) sobre {@link #COMANDAS}
  * comandas. Cada comanda hace el recorrido completo con commits reales: envío, producto agregado,
- * en preparación, lista y cierre.</p>
+ * en preparación, lista, retiro de producto y cancelación.</p>
  *
  * <p>Cada operación produce una <b>muestra por dispositivo</b>, medida como lo vive la pantalla:
  * desde que se pide el cambio hasta que ese dispositivo recibe y lee su propia respuesta HTTP de
@@ -132,7 +132,6 @@ class CocinaRendimientoTest {
 	WebSocketStompClient cliente;
 	Usuario mesero;
 	Usuario cocinero;
-	Usuario cajero;
 	Categoria categoria;
 	Producto cafe;
 	Producto croissant;
@@ -151,7 +150,6 @@ class CocinaRendimientoTest {
 	void preparar() {
 		mesero = usuario(Rol.MESERO);
 		cocinero = usuario(Rol.COCINERO);
-		cajero = usuario(Rol.CAJERO);
 		tokenCocina = jwt.generar(cocinero);
 
 		categoria = new Categoria();
@@ -176,7 +174,7 @@ class CocinaRendimientoTest {
 		transaccion.executeWithoutResult(estado -> {
 			if (!comandaIds.isEmpty()) {
 				for (String entidad : List.of("HistorialComanda", "MovimientoInventario",
-						"DetalleComanda")) {
+						"DetalleComanda", "ItemEliminadoComanda")) {
 					em.createQuery("delete from " + entidad + " x where x.comanda.id in :ids")
 							.setParameter("ids", comandaIds).executeUpdate();
 				}
@@ -192,7 +190,7 @@ class CocinaRendimientoTest {
 			em.createQuery("delete from Categoria c where c.id = :id").setParameter("id", categoria.getId())
 					.executeUpdate();
 		});
-		usuarios.deleteAllById(List.of(mesero.getId(), cocinero.getId(), cajero.getId()));
+		usuarios.deleteAllById(List.of(mesero.getId(), cocinero.getId()));
 	}
 
 	// ------------------------------------------------------------------ la prueba
@@ -222,10 +220,15 @@ class CocinaRendimientoTest {
 		informarYComprobar();
 	}
 
-	/** Producto agregado, en preparación, lista y cierre de una comanda. */
+	/** Modifica y cancela la comanda tras avanzar por preparación y lista. */
 	private void recorrer(long id) throws Exception {
+		var lineaAgregada = new AtomicLong();
 		medir("agregado", id, clave(id, "COMANDA_MODIFICADA", "ENVIADA", "agregado"),
-				() -> comandaService.agregarProducto(id, new ItemSolicitado(croissant.getId(), 1, null), mesero.getId()),
+				() -> {
+					var comanda = comandaService.agregarProducto(id, new ItemSolicitado(croissant.getId(), 1, null),
+							mesero.getId());
+					lineaAgregada.set(comanda.getDetalles().getLast().getId());
+				},
 				c -> tiene(c, "Croissant", "agregadoDespuesDeEnvio"));
 
 		medir("en preparación", id, clave(id, "COMANDA_ESTADO_CAMBIADO", "EN_PREPARACION", ""),
@@ -234,8 +237,11 @@ class CocinaRendimientoTest {
 		medir("lista", id, clave(id, "COMANDA_ESTADO_CAMBIADO", "LISTA", ""),
 				() -> comandaService.cambiarEstado(id, EstadoComanda.LISTA, cocinero.getId()),
 				c -> c.size() == 1 && "Lista".equals(c.get(0).get("estadoCocina")));
-		medir("cierre", id, clave(id, "COMANDA_ESTADO_CAMBIADO", "CERRADA", ""),
-				() -> comandaService.cambiarEstado(id, EstadoComanda.CERRADA, cajero.getId()),
+		medir("eliminación", id, clave(id, "COMANDA_MODIFICADA", "LISTA", "eliminado"),
+				() -> comandaService.quitarLinea(id, lineaAgregada.get(), mesero.getId()),
+				c -> tiene(c, "Croissant", "eliminado"));
+		medir("cancelación", id, clave(id, "COMANDA_CANCELADA", "CERRADA", ""),
+				() -> comandaService.cancelar(id, null, mesero.getId()),
 				List::isEmpty);
 	}
 
@@ -343,7 +349,7 @@ class CocinaRendimientoTest {
 					percentil(orden, 50), percentil(orden, 95), orden.get(orden.size() - 1));
 		});
 
-		assertThat(todas).as("muestras: 5 operaciones por comanda y dispositivo").hasSize(5 * COMANDAS * DISPOSITIVOS);
+		assertThat(todas).as("muestras: 6 operaciones por comanda y dispositivo").hasSize(6 * COMANDAS * DISPOSITIVOS);
 		assertThat(perdidas).as("pantallas que no recibieron el evento o la respuesta REST a tiempo").isZero();
 		assertThat(porcentaje).as("porcentaje de cambios visibles en cocina en menos de 3 s").isGreaterThanOrEqualTo(
 				PORCENTAJE_MINIMO);

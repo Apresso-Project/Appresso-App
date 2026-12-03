@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,6 +67,37 @@ public class ComandaController {
 	public VinculoClienteRespuesta vincularCliente(@PathVariable Long id, @Valid @RequestBody VincularClienteRequest solicitud,
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return servicio.vincularCliente(id, solicitud.documento(), yo.id());
+	}
+
+	/**
+	 * Agrega productos a una comanda enviada y abierta. Las líneas nuevas se marcan para Cocina
+	 * y se descuentan del stock. Datos inválidos, 400. Estado o existencias incompatibles, 409.
+	 */
+	@PostMapping("/{id}/productos")
+	public ComandaRespuesta agregarProductos(@PathVariable Long id, @Valid @RequestBody AgregarProductosRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.agregarProductos(id, solicitud, yo.id());
+	}
+
+	/**
+	 * Retira una línea de una comanda enviada y abierta (4.2.2). Estado incompatible, 409.
+	 * Línea o comanda inexistente, 404.
+	 */
+	@DeleteMapping("/{id}/lineas/{lineaId}")
+	public ComandaRespuesta quitarLinea(@PathVariable Long id, @PathVariable Long lineaId,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.quitarLinea(id, lineaId, yo.id());
+	}
+
+	/**
+	 * Cancela la comanda (RF-63, 4.2.2): queda CERRADA, libera la mesa y devuelve el stock descontado.
+	 * Ya cerrada, 409. El cuerpo con el motivo es opcional.
+	 */
+	@PostMapping("/{id}/cancelar")
+	public ComandaRespuesta cancelar(@PathVariable Long id,
+			@Valid @RequestBody(required = false) CancelarComandaRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.cancelar(id, solicitud == null ? null : solicitud.motivo(), yo.id());
 	}
 
 	/** Avanza la comanda un estado. Transición inválida o rol que no corresponde: 400. */

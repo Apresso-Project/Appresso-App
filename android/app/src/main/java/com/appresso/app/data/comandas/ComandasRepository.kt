@@ -35,4 +35,16 @@ interface ComandasRepository {
 
     /** Transición no permitida o de un rol que no corresponde → `DatosInvalidos`. */
     suspend fun cambiarEstado(id: Long, estado: EstadoComanda): ResultadoCatalogo<Comanda>
+
+    /**
+     * Agrega productos a una comanda abierta sin tocar las líneas existentes (4.2.2). Cerrada o sin
+     * stock → `Conflicto`; sin productos → `DatosInvalidos`.
+     */
+    suspend fun agregarProductos(id: Long, items: List<ItemPedido>): ResultadoCatalogo<Comanda>
+
+    /** Quita una línea. Cocina ya empezó, comanda cerrada o es la única línea → `Conflicto`. */
+    suspend fun quitarLinea(id: Long, lineaId: Long): ResultadoCatalogo<Comanda>
+
+    /** Cancela la comanda (queda `CERRADA`, vuelve el stock). Ya cerrada → `Conflicto`. */
+    suspend fun cancelar(id: Long, motivo: String? = null): ResultadoCatalogo<Comanda>
 }

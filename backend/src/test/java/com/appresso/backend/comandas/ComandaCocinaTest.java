@@ -161,7 +161,7 @@ class ComandaCocinaTest {
 		avanzar(c, EstadoComanda.ENVIADA);
 		avanzar(c, EstadoComanda.EN_PREPARACION);
 		avanzar(c, EstadoComanda.LISTA);
-		avanzar(c, EstadoComanda.CERRADA);
+		comandaService.cancelar(c.getId(), null, mesero.getId());
 
 		assertThat(idsDe(cocina(cocinero), c)).isEmpty();
 	}

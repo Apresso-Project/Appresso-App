@@ -15,20 +15,21 @@ PENDIENTE → ENVIADA → EN_PREPARACION → LISTA → CERRADA
 | `PENDIENTE → ENVIADA` | Mesero | Debe tener al menos un producto. Descuenta el inventario (RF-18) y guarda la hora de envío |
 | `ENVIADA → EN_PREPARACION` | Cocinero | |
 | `EN_PREPARACION → LISTA` | Cocinero | |
-| `LISTA → CERRADA` | Cajero (efectivo o transferencia) o mesero (transferencia) | Libera la mesa (`DISPONIBLE`) |
+| `LISTA → CERRADA` por pago | Cajero (efectivo o transferencia), mesero (transferencia) o administrador | Confirma el cobro y libera la mesa |
+| Estado abierto → `CERRADA` por cancelación | Mesero o administrador | Registra la cancelación, devuelve el stock descontado y libera la mesa |
 
-El **administrador** puede ejecutar cualquier transición. La regla vive en `PoliticaTransiciones` (única fuente) y cada cambio queda en `historial_comanda` y se publica por tiempo real (`COMANDA_ESTADO_CAMBIADO`, ver `tiempo-real.md`).
+El **administrador** puede ejecutar los avances de estado. Cada cambio queda en `historial_comanda` y se publica por [tiempo real](tiempo-real.md).
 
-El pedido se entrega al cliente cuando está listo. En la operación normal, el módulo de pagos (6.1.1, `docs/api-pagos.md`) confirma el cobro y cierra la comanda. El `PATCH` a `CERRADA` de 4.1.1 solo valida el rol y no genera pago. La cancelación (RF-63) corresponde a 4.2.2.
+El pedido se entrega al cliente cuando está listo. El [pago](api-pagos.md) cierra la comanda al cobrarla. Si se anula sin pago, se usa [Cancelar](#modificar-y-cancelar-una-comanda-422).
 
 ### `PATCH /comandas/{id}/estado`
 
-Cuerpo: `{"estado": "ENVIADA"}`. Entran administrador, cajero, mesero y cocinero (los demás, 403; sin sesión, 401); lo que cada rol puede poner lo decide la tabla de arriba.
+Cuerpo `{"estado": "ENVIADA"}`. La ruta admite los avances a `ENVIADA`, `EN_PREPARACION` y `LISTA`, según el rol. Para cerrar se registra un pago o se usa la ruta de cancelación.
 
 | Resultado | Cuándo |
 |---|---|
 | **200** `ComandaRespuesta` | Transición válida |
-| **400** | Estado que no es el siguiente, estado inexistente o faltante, rol que no corresponde, o enviar una comanda sin productos |
+| **400** | Transición a `CERRADA`, estado inválido o faltante, avance fuera de secuencia, rol incorrecto o envío de comanda vacía |
 | **404** | La comanda no existe |
 
 ### `GET /comandas/{id}`
@@ -118,6 +119,44 @@ Repetir el mismo documento solo vuelve a consultar la ficha. En una comanda acti
 - Enviar el documento al `PUT` y mostrar la ficha devuelta. Con «Cliente no encontrado», permitir continuar con la comanda sin asociar y ofrecer el registro según el flujo de clientes. Con `recompensas: []`, mostrar el saldo y el estado vacío.
 - Las pruebas unitarias de Android cubren el manejo de pérdida de conexión al confirmar, la consulta posterior del estado, los filtros del listado y la vinculación por documento. La prueba del servidor cubre la entrega por STOMP y la consulta de cocina en menos de 3 segundos en local. Para medir el plazo en el dispositivo de cocina, usa el registro de la prueba piloto.
 
+## Modificar y cancelar una comanda (4.2.2)
+
+Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones responden `200` con la `ComandaRespuesta` actualizada (importes ya recalculados), dejan constancia en `historial_comanda` y avisan por tiempo real.
+
+| Estado de la comanda | Agregar productos | Quitar un producto | Cancelar |
+|---|:-:|:-:|:-:|
+| `PENDIENTE` | ❌ 409 | ❌ 409 | ✅ (el stock aún no se descontó) |
+| `ENVIADA`, `EN_PREPARACION`, `LISTA` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `CERRADA` (pagada o cancelada) | ❌ 409 | ❌ 409 | ❌ 409 |
+
+### `POST /comandas/{id}/productos` — agregar
+
+Cuerpo: `{"items": [{"productoId": 7, "cantidad": 1, "observaciones": "tibio"}]}`. Todo o nada: si un producto no se puede agregar, no se agrega ninguno.
+
+- Las líneas que ya estaban **no cambian**.
+- Cada línea nueva llega con `agregadoDespuesDeEnvio: true` (Cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
+- Publica `COMANDA_MODIFICADA` con los productos agregados.
+- Devuelve **400** ante datos inválidos, **409** si el estado de la comanda impide modificarla o el producto no está disponible, y **404** si la comanda no existe.
+
+### `DELETE /comandas/{id}/lineas/{lineaId}` — quitar un producto
+
+`lineaId` es el `id` de la línea en `ComandaRespuesta.lineas`.
+
+- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero y la comanda sigue abierta para agregar productos o cancelarla.
+- Publica `COMANDA_MODIFICADA` con `itemsEliminados`. El detalle de Cocina conserva la línea retirada con `eliminado: true`.
+- Devuelve **409** para una comanda pendiente o cerrada y **404** si la comanda o la línea no existe o la línea pertenece a otra comanda.
+
+### `POST /comandas/{id}/cancelar` — cancelar (RF-63)
+
+Cuerpo opcional: `{"motivo": "El cliente se fue"}` (hasta 200 caracteres; queda en el historial).
+
+- La comanda queda **`CERRADA`** y la mesa vuelve a **`DISPONIBLE`**.
+- Si ya se había enviado, **todo lo descontado vuelve al inventario** (movimientos `ENTRADA_MANUAL` ligados a la comanda, con la justificación "Cancelación de la comanda N").
+- Publica `COMANDA_CANCELADA` con `estadoAnterior`. Cocina retira la comanda y Android recarga las vistas de Mesas, Listado, Detalle y Cobros.
+- Errores: ya cerrada (pagada o cancelada) → **409**; motivo de más de 200 caracteres → **400**; inexistente → **404**.
+
+El historial registra el estado anterior, la fecha, el usuario y el motivo, si se indicó. Una comanda cancelada queda cerrada sin pago y el servidor rechaza cualquier cobro posterior.
+
 ## Mesas (RF-64)
 
 | Método y ruta | Quién | Descripción | Respuesta |
@@ -142,6 +181,8 @@ Todas corren con `cd backend && ./gradlew test` (H2, mismas migraciones de Flywa
 | `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, descuentos válidos y rechazados sin crear nada, mesa ocupada, stock), ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía, y el **contrato** (campos exactos del JSON y formato de error) |
 | `ComandasConcurrenciaTest` | Dos solicitudes simultáneas dejan una sola comanda activa por mesa y una sola mesa por nombre normalizado. |
 | `ServiciosTiempoRealTest` (existente) | Cada operación publica su evento de tiempo real |
+| `ModificacionCancelacionTest` (4.2.2, SCRUM-121) | Modificaciones durante los estados enviados, retiro hasta la última línea, reposición, marca en Cocina, cancelación, permisos, cierre genérico rechazado y cobro rechazado tras cancelar. |
+
 
 ## Pruebas de backend de 4.2.1 (SCRUM-128)
 

@@ -223,7 +223,7 @@ class ComandasControllerTest {
 
 		pasarA(primera, "EN_PREPARACION", cocinero).andExpect(status().isOk());
 		pasarA(primera, "LISTA", cocinero).andExpect(status().isOk());
-		pasarA(primera, "CERRADA", cajero).andExpect(status().isOk());
+		pagar(primera, "efectivo", cajero).andExpect(status().isCreated());
 		long tercera = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), null, null)));
 		enviar(como(post("/api/comandas/{id}/confirmar", tercera), mesero)).andExpect(status().isOk());
 
@@ -384,6 +384,10 @@ class ComandasControllerTest {
 
 	private ResultActions pasarA(Long comandaId, String estado, Usuario quien) throws Exception {
 		return enviar(json(como(patch("/api/comandas/" + comandaId + "/estado"), quien), "{\"estado\":\"" + estado + "\"}"));
+	}
+
+	private ResultActions pagar(long id, String medio, Usuario quien) throws Exception {
+		return enviar(json(como(post("/api/pagos/" + medio), quien), "{\"comandaId\":" + id + "}"));
 	}
 
 	private long comandaDe2Cafes() throws Exception {
@@ -558,7 +562,7 @@ class ComandasControllerTest {
 		pasarA(id, "ENVIADA", mesero).andExpect(status().isOk());
 		pasarA(id, "EN_PREPARACION", cocinero).andExpect(status().isOk());
 		pasarA(id, "LISTA", cocinero).andExpect(status().isOk());
-		pasarA(id, "CERRADA", cajero).andExpect(status().isOk());
+		pagar(id, "efectivo", cajero).andExpect(status().isCreated());
 		crearComanda(mesero, cuerpoComanda(mesa, item(pan, 1, null), null, null)).andExpect(status().isCreated());
 	}
 
@@ -605,6 +609,7 @@ class ComandasControllerTest {
 		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 2, null), cliente.getId(), diez.getId()))
 				.andExpect(status().isCreated()));
 
+		enviar(como(post("/api/comandas/{id}/confirmar", id), mesero)).andExpect(status().isOk());
 		comandaService.agregarProducto(id, new ComandaService.ItemSolicitado(cafe.getId(), 2, null), mesero.getId());
 
 		// subtotal 4 × 4.500 = 18.000 · descuento 1.800 · total 16.200
@@ -668,7 +673,8 @@ class ComandasControllerTest {
 		pasarA(id, "EN_PREPARACION", cocinero).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("EN_PREPARACION"));
 		pasarA(id, "LISTA", cocinero).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("LISTA"));
 		assertThat(mesas.findById(mesa.getId()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.OCUPADA);
-		pasarA(id, "CERRADA", cajero).andExpect(status().isOk()).andExpect(jsonPath("$.estado").value("CERRADA"));
+		pagar(id, "efectivo", cajero).andExpect(status().isCreated())
+				.andExpect(jsonPath("$.comandaEstado").value("CERRADA"));
 
 		assertThat(mesas.findById(mesa.getId()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
 		assertThat(comandasActivasDelMapa()).containsExactly((Number) null);
@@ -676,18 +682,18 @@ class ComandasControllerTest {
 	}
 
 	@Test
-	void elMeseroTambienCierraYElAdministradorHaceCualquierTransicion() throws Exception {
+	void elMeseroCobraPorTransferenciaYElAdministradorPuedeAvanzarYCobrar() throws Exception {
 		long conMesero = comandaDe2Cafes();
 		pasarA(conMesero, "ENVIADA", mesero).andExpect(status().isOk());
 		pasarA(conMesero, "EN_PREPARACION", admin).andExpect(status().isOk());
 		pasarA(conMesero, "LISTA", admin).andExpect(status().isOk());
-		pasarA(conMesero, "CERRADA", mesero).andExpect(status().isOk());
+		pagar(conMesero, "transferencia", mesero).andExpect(status().isCreated());
 
 		long conAdmin = comandaDe2Cafes();
 		pasarA(conAdmin, "ENVIADA", admin).andExpect(status().isOk());
 		pasarA(conAdmin, "EN_PREPARACION", admin).andExpect(status().isOk());
 		pasarA(conAdmin, "LISTA", admin).andExpect(status().isOk());
-		pasarA(conAdmin, "CERRADA", admin).andExpect(status().isOk());
+		pagar(conAdmin, "efectivo", admin).andExpect(status().isCreated());
 	}
 
 	@Test
@@ -729,7 +735,7 @@ class ComandasControllerTest {
 		pasarA(id, "ENVIADA", mesero).andExpect(status().isOk());
 		pasarA(id, "EN_PREPARACION", cocinero).andExpect(status().isOk());
 		pasarA(id, "LISTA", cocinero).andExpect(status().isOk());
-		pasarA(id, "CERRADA", cajero).andExpect(status().isOk());
+		pagar(id, "efectivo", cajero).andExpect(status().isCreated());
 		for (String estado : new String[] { "PENDIENTE", "ENVIADA", "LISTA", "CERRADA" }) {
 			pasarA(id, estado, admin).andExpect(status().isBadRequest());
 		}

@@ -125,7 +125,13 @@ class PagoViewModel(
                 is ResultadoCatalogo.SinPermiso -> ErrorPago.SinPermiso(resultado.mensaje)
                 else -> ErrorPago.ErrorDelServidor
             }
-            it.copy(comanda = comanda, cargandoComanda = false, error = errorPago ?: errorCarga)
+            it.copy(
+                comanda = comanda,
+                cargandoComanda = false,
+                confirmando = it.confirmando && comanda?.estado == EstadoComanda.LISTA &&
+                    it.total?.compareTo(comanda.total) == 0,
+                error = errorPago ?: errorCarga,
+            )
         }
     }
 

@@ -107,7 +107,6 @@ class CocinaTiempoRealTest {
 	WebSocketStompClient cliente;
 	Usuario mesero;
 	Usuario cocinero;
-	Usuario cajero;
 	Mesa mesa;
 	Categoria categoria;
 	Producto cafe;
@@ -119,7 +118,6 @@ class CocinaTiempoRealTest {
 		mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
 		mesero = usuario(Rol.MESERO);
 		cocinero = usuario(Rol.COCINERO);
-		cajero = usuario(Rol.CAJERO);
 
 		mesa = new Mesa();
 		mesa.setNombre("Cocina " + UUID.randomUUID().toString().substring(0, 8));
@@ -148,6 +146,8 @@ class CocinaTiempoRealTest {
 						.setParameter("id", comandaId).executeUpdate();
 				em.createQuery("delete from DetalleComanda d where d.comanda.id = :id")
 						.setParameter("id", comandaId).executeUpdate();
+				em.createQuery("delete from ItemEliminadoComanda i where i.comanda.id = :id")
+						.setParameter("id", comandaId).executeUpdate();
 				em.createQuery("delete from Comanda c where c.id = :id").setParameter("id", comandaId).executeUpdate();
 			}
 			em.createQuery("delete from Mesa m where m.id = :id").setParameter("id", mesa.getId()).executeUpdate();
@@ -156,7 +156,7 @@ class CocinaTiempoRealTest {
 			em.createQuery("delete from Categoria c where c.id = :id").setParameter("id", categoria.getId())
 					.executeUpdate();
 		});
-		usuarios.deleteAllById(List.of(mesero.getId(), cocinero.getId(), cajero.getId()));
+		usuarios.deleteAllById(List.of(mesero.getId(), cocinero.getId()));
 	}
 
 	// ------------------------------------------------------------------ la prueba
@@ -187,7 +187,9 @@ class CocinaTiempoRealTest {
 
 		// 3. Agrega un producto a la comanda ya enviada: cocina lo ve marcado como agregado (RF-21).
 		long inicio = System.nanoTime();
-		comandaService.agregarProducto(comandaId, new ItemSolicitado(croissant.getId(), 1, "tibio"), mesero.getId());
+		var ampliada = comandaService.agregarProducto(comandaId,
+				new ItemSolicitado(croissant.getId(), 1, "tibio"), mesero.getId());
+		long lineaAgregada = ampliada.getDetalles().getLast().getId();
 		esperarEvento(eventos, "COMANDA_MODIFICADA", null);
 		List<Map<String, Object>> items = itemsEnCocina();
 		long msModificacion = milisDesde(inicio);
@@ -200,16 +202,26 @@ class CocinaTiempoRealTest {
 		long msLista = propagar(eventos, "LISTA", () -> comandaService.cambiarEstado(comandaId,
 				EstadoComanda.LISTA, cocinero.getId()), "Lista");
 
-		// 5. Caja la cierra: desaparece de cocina.
+		// 5. Retira la línea ya enviada: queda marcada para las pantallas de cocina.
 		inicio = System.nanoTime();
-		comandaService.cambiarEstado(comandaId, EstadoComanda.CERRADA, cajero.getId());
-		esperarEvento(eventos, "COMANDA_ESTADO_CAMBIADO", "CERRADA");
-		assertThat(enCocina()).as("una comanda cerrada sale de cocina").isEmpty();
-		long msCierre = milisDesde(inicio);
+		comandaService.quitarLinea(comandaId, lineaAgregada, mesero.getId());
+		String eventoQuitar = esperarEvento(eventos, "COMANDA_MODIFICADA", "LISTA");
+		List<String> observaciones = JsonPath.read(eventoQuitar, "$.datos.itemsEliminados[*].observaciones");
+		assertThat(observaciones).containsExactly("tibio");
+		assertThat(itemsEnCocina()).hasSize(2).last().satisfies(item -> assertThat(item)
+				.containsEntry("producto", "Croissant").containsEntry("eliminado", true));
+		long msEliminacion = milisDesde(inicio);
 
-		System.out.printf("Cocina (ms): envío=%d, modificación=%d, preparación=%d, lista=%d, cierre=%d%n",
-				msEnvio, msModificacion, msPreparacion, msLista, msCierre);
-		for (long ms : new long[] { msEnvio, msModificacion, msPreparacion, msLista, msCierre }) {
+		// 6. Una cancelación confirmada retira la comanda de cocina.
+		inicio = System.nanoTime();
+		comandaService.cancelar(comandaId, "Cliente se retiró", mesero.getId());
+		esperarEvento(eventos, "COMANDA_CANCELADA", "CERRADA");
+		assertThat(enCocina()).as("una comanda cancelada sale de cocina").isEmpty();
+		long msCancelacion = milisDesde(inicio);
+
+		System.out.printf("Cocina (ms): envío=%d, agregado=%d, preparación=%d, lista=%d, eliminación=%d, cancelación=%d%n",
+				msEnvio, msModificacion, msPreparacion, msLista, msEliminacion, msCancelacion);
+		for (long ms : new long[] { msEnvio, msModificacion, msPreparacion, msLista, msEliminacion, msCancelacion }) {
 			assertThat(ms).as("tiempo hasta que cocina lo muestra (ms)").isLessThan(PLAZO_MS);
 		}
 	}
@@ -262,7 +274,7 @@ class CocinaTiempoRealTest {
 	}
 
 	/** Espera (hasta el plazo) un evento de esta comanda del tipo dado y, si se indica, con ese estado. */
-	private void esperarEvento(BlockingQueue<String> eventos, String tipo, String estado) throws InterruptedException {
+	private String esperarEvento(BlockingQueue<String> eventos, String tipo, String estado) throws InterruptedException {
 		Predicate<String> esElQueSeEspera = m -> m.contains("\"tipo\":\"" + tipo + "\"")
 				&& m.contains("\"comandaId\":" + comandaId)
 				&& (estado == null || m.contains("\"estado\":\"" + estado + "\""));
@@ -270,7 +282,7 @@ class CocinaTiempoRealTest {
 		while (System.nanoTime() < limite) {
 			String mensaje = eventos.poll(50, TimeUnit.MILLISECONDS);
 			if (mensaje != null && esElQueSeEspera.test(mensaje)) {
-				return;
+				return mensaje;
 			}
 		}
 		throw new AssertionError("No llegó el evento " + tipo + (estado == null ? "" : " " + estado)

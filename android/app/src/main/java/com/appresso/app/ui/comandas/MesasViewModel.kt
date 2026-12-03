@@ -80,6 +80,8 @@ class MesasViewModel(private val repositorio: ComandasRepository) : ViewModel() 
 
     private val _estado = MutableStateFlow(MesasUiState())
     val estado: StateFlow<MesasUiState> = _estado.asStateFlow()
+    private var consultando = false
+    private var recargaPendiente = false
 
     init {
         cargar()
@@ -93,12 +95,24 @@ class MesasViewModel(private val repositorio: ComandasRepository) : ViewModel() 
         cargar(silencioso = true)
     }
 
+    fun alCambiarComandas() = cargar(silencioso = true)
+
     private fun cargar(silencioso: Boolean) {
+        if (consultando) {
+            recargaPendiente = true
+            return
+        }
+        consultando = true
         if (!silencioso) _estado.update { it.copy(cargando = true, error = null) }
         viewModelScope.launch {
             when (val r = repositorio.listarMesas()) {
                 is ResultadoCatalogo.Exito -> _estado.update { it.copy(mesas = r.valor, cargando = false, error = null) }
                 else -> _estado.update { it.copy(cargando = false, error = if (silencioso) it.error else r.aError()) }
+            }
+            consultando = false
+            if (recargaPendiente) {
+                recargaPendiente = false
+                cargar(silencioso = true)
             }
         }
     }

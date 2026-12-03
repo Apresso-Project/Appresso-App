@@ -1,7 +1,7 @@
 # Modelo de datos básico — Appresso
 
 Entidades JPA del backend (`backend/src/main/java/com/appresso/backend/`), organizadas por módulo (RNF-27).
-Son **21 entidades** y **10 enumeraciones**. Este documento es el mapa; el detalle de cada campo está en el código.
+Son **22 entidades** y **10 enumeraciones**. El detalle de cada campo está en el código.
 
 > Estado: el **modelo** (clases) y el **esquema** (`backend/src/main/resources/db/migration/V1__esquema_inicial.sql`, ejecutado por Flyway al arrancar). Hibernate corre en `ddl-auto=validate`: no crea tablas, solo comprueba que entidades y tablas coincidan. Las pruebas ejecutan la misma migración en H2. Todo cambio de una entidad necesita su migración nueva (`V2__...`); nunca se edita una ya subida.
 
@@ -13,9 +13,12 @@ erDiagram
     USUARIO ||--o{ COMANDA : "atiende (mesero)"
     MESA ||--o{ COMANDA : tiene
     CLIENTE |o--o{ COMANDA : "se asocia"
-    COMANDA ||--|{ DETALLE_COMANDA : contiene
+    COMANDA ||--o{ DETALLE_COMANDA : contiene
     PRODUCTO ||--o{ DETALLE_COMANDA : "se pide en"
     COMANDA ||--o{ HISTORIAL_COMANDA : "registra cambios"
+    COMANDA ||--o{ ITEM_ELIMINADO_COMANDA : "registra retiro"
+    PRODUCTO ||--o{ ITEM_ELIMINADO_COMANDA : "se registra en"
+    USUARIO ||--o{ ITEM_ELIMINADO_COMANDA : "confirma retiro"
     CATEGORIA ||--o{ PRODUCTO : agrupa
     PRODUCTO ||--o{ MOVIMIENTO_INVENTARIO : "tiene movimientos"
     COMANDA |o--o{ MOVIMIENTO_INVENTARIO : "descuenta stock"
@@ -50,6 +53,7 @@ erDiagram
 | `comandas` | `Mesa` | Mapa de mesas y su estado | RF-15 |
 | | `Comanda` | Pedido de una mesa, con subtotal, descuento y total. Guarda la `recompensa` que dio el descuento (migración `V4`) para recalcularlo al cambiar los productos | RF-15 a RF-22 |
 | | `DetalleComanda` | Producto, cantidad, precio al momento y observaciones (máx. 100) | RF-16, RF-20, RF-21 |
+| | `ItemEliminadoComanda` | Constancia de una línea retirada después del envío. Conserva el producto, cantidad, observaciones, responsable y fecha. Migración `V8` | RF-20, RF-21 |
 | | `HistorialComanda` | Cambios de estado y modificaciones (no se edita) | RF-27 |
 | `caja` | `Jornada` | Apertura y cierre de caja, base de la siguiente jornada | RF-44, RF-47, RF-49 |
 | | `Pago` | Pago confirmado de una comanda (efectivo o transferencia) y quién lo confirmó | RF-28 a RF-30, RF-43 |

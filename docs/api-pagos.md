@@ -93,7 +93,7 @@ La jornada actual es la abierta; si no hay ninguna, la última que existió (o `
 
 - **Jornada provisional.** El primer cobro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
-- **El cierre normal de una comanda es el pago.** Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. El `PATCH /api/comandas/{id}/estado` hacia `CERRADA` (HU 4.1.1) sigue existiendo y **no genera pago**: una comanda cerrada sin pago se trata como cancelada. Se revisará con la cancelación de comandas (RF-63, entregable 4.2.2).
+- Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. Para anularla se usa el [flujo de cancelación](api-comandas.md#modificar-y-cancelar-una-comanda-422). El cambio genérico a `CERRADA` devuelve **400**.
 - El QR corresponde a 6.2.1, los ingresos y retiros a 6.3.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
 
 ## Ejemplos

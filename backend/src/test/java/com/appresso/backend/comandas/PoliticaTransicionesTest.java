@@ -27,7 +27,7 @@ class PoliticaTransicionesTest {
 		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.ENVIADA)).containsExactlyInAnyOrder(Rol.MESERO, Rol.ADMINISTRADOR);
 		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.EN_PREPARACION)).containsExactlyInAnyOrder(Rol.COCINERO, Rol.ADMINISTRADOR);
 		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.LISTA)).containsExactlyInAnyOrder(Rol.COCINERO, Rol.ADMINISTRADOR);
-		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.CERRADA)).containsExactlyInAnyOrder(Rol.CAJERO, Rol.MESERO, Rol.ADMINISTRADOR);
+		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.CERRADA)).isEmpty();
 		assertThat(PoliticaTransiciones.rolesPara(EstadoComanda.PENDIENTE)).isEmpty();
 	}
 
@@ -66,7 +66,8 @@ class PoliticaTransicionesTest {
 	}
 
 	@Test
-	void despuesDeCerradaNoHaySiguiente() {
+	void listaYCerradaNoAvanzanPorElCambioGenerico() {
+		assertThat(PoliticaTransiciones.siguiente(EstadoComanda.LISTA)).isNull();
 		assertThat(PoliticaTransiciones.siguiente(EstadoComanda.CERRADA)).isNull();
 		assertThat(PoliticaTransiciones.siguiente(EstadoComanda.PENDIENTE)).isEqualTo(EstadoComanda.ENVIADA);
 	}

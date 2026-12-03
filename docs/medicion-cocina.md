@@ -4,7 +4,7 @@
 
 > La prueba de rendimiento del servidor (`CocinaRendimientoTest`, SCRUM-113) usa WebSocket y HTTP en una sola máquina. Sus resultados están en [`api-menu-cocina.md`](api-menu-cocina.md#visualización-en-cocina-511). Esta guía mide el recorrido en teléfonos o tabletas en la red del local.
 
-> **Estado: medición en teléfono aplazada.** La verificación funcional puede hacerse con el backend y el APK de la misma revisión. Para el flujo de modificación en dispositivo se necesita 4.2.2.
+> **Estado: medición en teléfono aplazada.** Para verificar adiciones, retiros y cancelaciones, usa el backend y el APK de la misma revisión de 4.2.2.
 
 ## Qué se mide
 
@@ -65,7 +65,7 @@ Para comprobar las actualizaciones de estado, usa una cuenta de cocinero para av
 5. **Segundo plano:** manda la app a segundo plano y vuelve. Debe reconectar y releer la lista.
 6. **Pantalla encendida (5.1.1):** deja Cocina abierta sin tocarla más del tiempo de apagado de pantalla configurado. La pantalla no debe apagarse y las comandas nuevas deben seguir llegando.
 7. **Respaldo sin WebSocket (SCRUM-115):** interrumpe el WebSocket mientras HTTP sigue disponible y confirma una comanda. Debe aparecer en la siguiente relectura, que se solicita cada 5 s mientras continúa la desconexión. Registra el tiempo observado, incluido el tiempo de la petición REST. Este respaldo se verifica visualmente.
-8. **Alertas de modificación (SCRUM-132):** cuando se integre 4.2.2, agrega y elimina un producto de una comanda ya visible. Verifica el aviso, el tono, la marca correspondiente, el tachado de lo eliminado y que los demás productos se mantienen. En la rama 5.1.1, «Eliminado» se comprueba con datos de prueba en Android. La verificación de punta a punta queda pendiente de 4.2.2.
+8. **Alertas de modificación y cancelación (SCRUM-132 y SCRUM-120).** Agrega y retira un producto de una comanda ya visible. Verifica el aviso, el tono, el tachado de lo retirado y que los demás productos se mantengan. Luego cancela la comanda. Debe desaparecer de Cocina y el cambio debe verse en las pantallas abiertas de Mesas, Listado, Detalle y Cobros sin recargar manualmente.
 9. **Legibilidad y ráfagas (5.1.1):** con la tableta en su soporte, verifica a 1,5–2 m que se leen la mesa, el turno, el estado, los productos y las observaciones. Repite varios envíos seguidos en horizontal y comprueba que las comandas siguen visibles, que el aviso más reciente queda arriba y que los avisos se pueden desplazar y se quitan solos.
 
 ## Resultados

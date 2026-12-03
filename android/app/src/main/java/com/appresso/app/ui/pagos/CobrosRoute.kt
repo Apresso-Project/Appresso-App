@@ -9,6 +9,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,8 @@ import com.appresso.app.R
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Sección «Cobros» del menú. Busca la comanda por número y abre su confirmación de pago.
@@ -35,6 +38,7 @@ fun CobrosRoute(
     token: String?,
     repositorio: PagosRepository,
     consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
+    cambiosComandas: Flow<Long?>,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -49,6 +53,14 @@ fun CobrosRoute(
             key = "pago-$token-$id",
             factory = PagoViewModel.factory(id, rol, repositorio, consultarComanda),
         )
+        LaunchedEffect(cambiosComandas, viewModel) {
+            cambiosComandas.collect { afectada ->
+                if (afectada == null || afectada == id) {
+                    viewModel.estado.first { !it.cargandoComanda && !it.procesando }
+                    viewModel.cargarComanda()
+                }
+            }
+        }
         PagoRoute(
             viewModel = viewModel,
             onVolver = {

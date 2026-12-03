@@ -10,6 +10,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,14 @@ fun ComandaRoute(
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
 
+    // La cancelación libera la mesa. Se vuelve a la pantalla que abrió el detalle.
+    LaunchedEffect(estado.cancelada) {
+        if (estado.cancelada) {
+            viewModel.cancelacionAtendida()
+            onVolver()
+        }
+    }
+
     ComandaScreen(
         estado = estado,
         onFiltrar = viewModel::filtrarPorCategoria,
@@ -43,11 +52,17 @@ fun ComandaRoute(
         onGuardar = viewModel::guardar,
         onReintentarMenu = viewModel::cargarMenu,
         onReintentarDetalle = viewModel::cargarDetalle,
-        onConfirmar = viewModel::confirmar,
+        onConfirmarEnvio = viewModel::confirmar,
         onAbrirVinculacion = viewModel::abrirVinculacion,
         onVolver = onVolver,
         desdeListado = desdeListado,
         modifier = modifier,
+        onEmpezarAAgregar = viewModel::empezarAAgregar,
+        onDescartarAgregado = viewModel::descartarAgregado,
+        onPedirQuitarLinea = viewModel::pedirQuitar,
+        onPedirCancelar = viewModel::pedirCancelar,
+        onConfirmarModificacion = viewModel::confirmarModificacion,
+        onDescartarConfirmacion = viewModel::descartarConfirmacion,
     )
 
     estado.vinculacion?.let { formulario ->
