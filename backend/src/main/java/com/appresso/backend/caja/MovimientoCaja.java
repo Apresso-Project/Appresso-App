@@ -2,6 +2,7 @@ package com.appresso.backend.caja;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import com.appresso.backend.usuarios.Usuario;
 import jakarta.persistence.*;
@@ -55,6 +56,10 @@ public class MovimientoCaja {
 	@ManyToOne(fetch = FetchType.LAZY)
 	@JoinColumn(name = "solicitud_retiro_id")
 	private SolicitudRetiro solicitudRetiro;
+
+	/** Intento de ingreso o retiro que lo creó; nulo en los pagos, que lo guardan en {@link Pago}. */
+	@Column(unique = true)
+	private UUID identificadorOperacion;
 
 	public Long getId() {
 		return id;
@@ -138,6 +143,14 @@ public class MovimientoCaja {
 
 	public void setSolicitudRetiro(SolicitudRetiro solicitudRetiro) {
 		this.solicitudRetiro = solicitudRetiro;
+	}
+
+	public UUID getIdentificadorOperacion() {
+		return identificadorOperacion;
+	}
+
+	public void setIdentificadorOperacion(UUID identificadorOperacion) {
+		this.identificadorOperacion = identificadorOperacion;
 	}
 
 }

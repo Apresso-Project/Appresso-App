@@ -72,7 +72,7 @@ erDiagram
 
 - **Un solo rol por usuario** (`Rol`: administrador, cajero, mesero, cocinero, cliente).
 - **Los saldos no se guardan, se calculan.** El saldo de efectivo y de transferencias sale de sumar `MovimientoCaja` por medio de pago. Así no pueden descuadrarse (RF-31).
-- **`MovimientoCaja.valor` siempre es positivo**; el tipo (`PAGO`, `INGRESO`, `RETIRO`) define si suma o resta.
+- **`MovimientoCaja.valor` siempre es positivo**; el tipo (`PAGO`, `INGRESO`, `RETIRO`) define si suma o resta. `identificadorOperacion` (único, migración `V9`) evita que un ingreso o retiro reenviado se registre dos veces; en los pagos es nulo porque lo guarda `Pago`.
 - **Una comanda, un pago:** `Pago.comanda` es único en la base de datos (RF-28, RF-43).
 - **`identificadorOperacion` (UUID único)** en `Comanda` y `Pago`: permite reintentar sin duplicar después de una caída de red (RNF-11, RNF-22).
 - **`DetalleComanda.precioUnitario`** guarda el precio del momento; si el producto cambia de precio, las comandas viejas no cambian.

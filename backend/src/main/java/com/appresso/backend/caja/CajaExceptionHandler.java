@@ -36,6 +36,17 @@ public class CajaExceptionHandler {
 		return ResponseEntity.badRequest().body(new ErrorRespuesta(REVISA, Map.of(e.getCampo(), e.getMessage())));
 	}
 
+	@ExceptionHandler(SaldoInsuficienteException.class)
+	public ResponseEntity<ErrorRespuesta> saldoInsuficiente(SaldoInsuficienteException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(new ErrorRespuesta(e.getMessage(), Map.of("valor", e.getMessage())));
+	}
+
+	@ExceptionHandler(OperacionRepetidaException.class)
+	public ResponseEntity<ErrorRespuesta> operacionRepetida(OperacionRepetidaException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorRespuesta(e.getMessage()));
+	}
+
 	@ExceptionHandler(HttpMessageNotReadableException.class)
 	public ResponseEntity<ErrorRespuesta> solicitudIlegible() {
 		return ResponseEntity.badRequest().body(new ErrorRespuesta("La solicitud no tiene un formato válido."));

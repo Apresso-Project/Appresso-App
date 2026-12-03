@@ -77,7 +77,12 @@ class IngresoEfectivoTest {
 	}
 
 	private static String cuerpo(String valor, String fecha, String concepto) {
-		return "{\"valor\":\"%s\",\"fecha\":\"%s\",\"concepto\":\"%s\"}".formatted(valor, fecha, concepto);
+		return cuerpo(valor, fecha, concepto, UUID.randomUUID().toString());
+	}
+
+	private static String cuerpo(String valor, String fecha, String concepto, String operacion) {
+		return "{\"valor\":\"%s\",\"fecha\":\"%s\",\"concepto\":\"%s\",\"identificadorOperacion\":\"%s\"}"
+				.formatted(valor, fecha, concepto, operacion);
 	}
 
 	private ResultActions ingresar(String cuerpo, Usuario quien) throws Exception {
@@ -129,6 +134,41 @@ class IngresoEfectivoTest {
 	}
 
 	@Test
+	void reenviarElMismoIngresoDevuelveElYaRegistradoSinSumarOtraVez() throws Exception {
+		// Con nanosegundos: la base guarda microsegundos y el reintento debe coincidir igual.
+		String solicitud = cuerpo("5000", "2026-01-15T15:00:00.123456789Z", "Base", UUID.randomUUID().toString());
+		String primero = ingresar(solicitud, admin).andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		long total = movimientos.count();
+		long auditados = auditoria.count();
+
+		String segundo = ingresar(solicitud, admin).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+
+		assertThat(JsonPath.<Number>read(segundo, "$.id")).isEqualTo(JsonPath.<Number>read(primero, "$.id"));
+		assertThat(movimientos.count()).isEqualTo(total);
+		assertThat(auditoria.count()).isEqualTo(auditados);
+		assertThat(saldos.saldos().efectivo()).isEqualByComparingTo("15000");
+	}
+
+	@Test
+	void elMismoIdentificadorConOtrosDatosSeRechaza() throws Exception {
+		String operacion = UUID.randomUUID().toString();
+		ingresar(cuerpo("5000", FECHA, "Base", operacion), admin).andExpect(status().isCreated());
+
+		for (String otro : List.of(cuerpo("6000", FECHA, "Base", operacion), cuerpo("5000", FECHA, "Otro", operacion),
+				cuerpo("5000", "2026-01-16T15:00:00Z", "Base", operacion))) {
+			ingresar(otro, admin).andExpect(status().isConflict()).andExpect(jsonPath("$.mensaje")
+					.value("Ese identificador de operación ya se usó en otro movimiento."));
+		}
+		ingresar(cuerpo("5000", FECHA, "Base", operacion), cuenta(Rol.ADMINISTRADOR)).andExpect(status().isConflict());
+		assertThatThrownBy(() -> servicio.registrarRetiro(new BigDecimal("5000"), "Base", UUID.fromString(operacion),
+				admin.getId())).isInstanceOf(OperacionRepetidaException.class);
+
+		assertThat(saldos.saldos().efectivo()).isEqualByComparingTo("15000");
+	}
+
+	@Test
 	void sinJornadaAbiertaAbreUnaQueConservaElEfectivoAnterior() throws Exception {
 		jornada.setEstado(EstadoJornada.CERRADA);
 		jornadas.flush();
@@ -141,10 +181,11 @@ class IngresoEfectivoTest {
 
 	@Test
 	void losCamposVaciosSeRechazanIndicandoCadaUno() throws Exception {
-		for (String vacio : List.of("{}", cuerpo("", "", "   "))) {
+		for (String vacio : List.of("{}", cuerpo("", "", "   ", ""))) {
 			rechazado(vacio, "valor", "Ingresa el valor");
 			rechazado(vacio, "fecha", "Ingresa la fecha");
 			rechazado(vacio, "concepto", "Ingresa el concepto");
+			rechazado(vacio, "identificadorOperacion", "Falta el identificador de la operación");
 		}
 	}
 
@@ -165,7 +206,8 @@ class IngresoEfectivoTest {
 
 	@Test
 	void unFormatoIlegibleResponde400() throws Exception {
-		for (String malo : List.of("{roto", cuerpo("abc", FECHA, "Base"), cuerpo("10", "ayer", "Base"))) {
+		for (String malo : List.of("{roto", cuerpo("abc", FECHA, "Base"), cuerpo("10", "ayer", "Base"),
+				cuerpo("10", FECHA, "Base", "no-es-uuid"))) {
 			ingresar(malo, admin).andExpect(status().isBadRequest())
 					.andExpect(jsonPath("$.mensaje").value("La solicitud no tiene un formato válido."));
 		}
@@ -179,7 +221,7 @@ class IngresoEfectivoTest {
 
 		ingresar(cuerpo("5000", FECHA, "Base"), otro).andExpect(status().isForbidden());
 		assertThatThrownBy(() -> servicio.registrarIngreso(BigDecimal.TEN,
-				Instant.parse(FECHA), "Base", otro.getId())).isInstanceOf(AccessDeniedException.class);
+				Instant.parse(FECHA), "Base", UUID.randomUUID(), otro.getId())).isInstanceOf(AccessDeniedException.class);
 
 		assertThat(movimientos.count()).isEqualTo(antes);
 	}

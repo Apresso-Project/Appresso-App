@@ -94,12 +94,14 @@ La jornada actual es la abierta; si no hay ninguna, la última que existió (o `
 `POST /api/caja/ingresos` — solo administrador (RF-32). Los demás roles reciben 403.
 
 ```json
-{ "valor": "50000.00", "fecha": "2026-12-03T15:00:00Z", "concepto": "Base adicional para cambio" }
+{ "valor": "50000.00", "fecha": "2026-12-03T15:00:00Z", "concepto": "Base adicional para cambio",
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" }
 ```
 
 - `valor`: obligatorio, mayor que cero, hasta 12 enteros y 2 decimales.
 - `fecha`: obligatoria, fecha y hora ISO-8601 con zona (`Z` o `-05:00`). Puede ser pasada, no futura (se toleran 5 minutos por relojes adelantados).
 - `concepto`: obligatorio, hasta 255 caracteres. Se guarda sin espacios al inicio ni al final.
+- `identificadorOperacion` (UUID): **obligatorio**. La app lo genera una vez por intento y lo reenvía igual, con los mismos datos, si no supo si la petición llegó (RNF-11).
 - El usuario es el de la sesión; no se envía.
 
 Respuesta **201**:
@@ -114,25 +116,50 @@ Respuesta **201**:
   "concepto": "Base adicional para cambio",
   "registradoPorId": 1,
   "registradoPorNombre": "Laura Administradora",
-  "jornadaId": 2
+  "jornadaId": 2,
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
 }
 ```
 
 | Código | Mensaje | Cuándo |
 |---|---|---|
-| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.fecha` o `campos.concepto` | Falta un campo o no es válido |
-| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número o fecha que no es ISO-8601 con zona |
+| **200** | (el movimiento ya registrado) | Reintento con el **mismo** `identificadorOperacion` y los mismos datos: no cuenta otra vez |
+| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.fecha`, `campos.concepto` o `campos.identificadorOperacion` | Falta un campo o no es válido |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número, UUID inválido o fecha que no es ISO-8601 con zona |
+| **409** | `Ese identificador de operación ya se usó en otro movimiento.` | El identificador pertenece a un movimiento con otros datos, otro tipo u otro usuario |
 
 El ingreso queda como movimiento `INGRESO` de `EFECTIVO` en el libro de caja y como `INGRESO_REGISTRADO` en la auditoría, en una sola transacción. Suma de inmediato al efectivo de `GET /api/caja/saldos` y no toca las transferencias. Se anota siempre en la jornada actual, aunque su fecha sea anterior; si no hay jornada abierta, abre la provisional igual que un pago.
 
-El endpoint **no es idempotente**: cada petición aceptada crea un ingreso nuevo.
+## Registrar un retiro directo de efectivo (6.3.1)
+
+`POST /api/caja/retiros` — solo administrador (RF-33). Los demás roles reciben 403. El cajero usa las solicitudes de retiro (RF-34).
+
+```json
+{ "valor": "20000.00", "concepto": "Pago al proveedor de leche",
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" }
+```
+
+- `valor`, `concepto` e `identificadorOperacion`: las mismas reglas que en un ingreso.
+- La fecha la pone el servidor y el usuario es el de la sesión; no se envían.
+
+Respuesta **201**: los mismos campos que un ingreso, con `"tipo": "RETIRO"`. `valor` sigue siendo positivo: el tipo indica que resta.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **200** | (el movimiento ya registrado) | Reintento con el **mismo** `identificadorOperacion` y los mismos datos: no cuenta otra vez |
+| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.concepto` o `campos.identificadorOperacion` | Falta un campo o no es válido |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número o UUID inválido |
+| **409** | `Ese identificador de operación ya se usó en otro movimiento.` | El identificador pertenece a un movimiento con otros datos, otro tipo u otro usuario |
+| **409** | `El retiro supera el efectivo disponible en caja.` (también en `campos.valor`) | El valor es mayor que el saldo en efectivo. Se puede retirar exactamente todo el saldo |
+
+El retiro queda en el libro de caja y como `RETIRO_REGISTRADO` en la auditoría, en una sola transacción. Baja de inmediato el efectivo de `GET /api/caja/saldos` y no toca las transferencias. Los retiros se procesan uno tras otro, así dos simultáneos no dejan la caja en negativo. Usa la jornada actual igual que un ingreso.
 
 ## Decisiones tomadas
 
-- **Jornada provisional.** El primer cobro o ingreso sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
+- **Jornada provisional.** El primer cobro, ingreso o retiro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
 - Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. Para anularla se usa el [flujo de cancelación](api-comandas.md#modificar-y-cancelar-una-comanda-422). El cambio genérico a `CERRADA` devuelve **400**.
-- El QR corresponde a 6.2.1, los retiros directos a 6.3.1 (pendientes), la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
+- El QR corresponde a 6.2.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
 
 ## Ejemplos
 
