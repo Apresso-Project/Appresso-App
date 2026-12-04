@@ -95,6 +95,9 @@ public final class PoliticaPermisos {
 			regla(GET, "/api/mesas/**", "/api/mesas", solo(ADMINISTRADOR, MESERO), "RF-15, RF-64"),
 			regla(POST, "/api/mesas", "/api/mesas", solo(ADMINISTRADOR), "RF-64"),
 			regla(CUALQUIERA, "/api/mesas/**", "/api/mesas/1", NADIE, "—"),
+			// Pantalla de cocina (RF-25): solo cocinero y administrador; 403 a los demás.
+			regla(PATCH, "/api/comandas/*/preparacion", "/api/comandas/1/preparacion", solo(ADMINISTRADOR, COCINERO),
+					"RF-25, 5.2.1"),
 			// Entran los cuatro roles del personal; qué estado puede poner cada uno lo decide
 			// PoliticaTransiciones (si no corresponde, 400).
 			regla(PATCH, "/api/comandas/*/estado", "/api/comandas/1/estado",

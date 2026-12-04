@@ -45,6 +45,11 @@ public class ComandaApiService {
 	}
 
 	@Transactional
+	public ComandaRespuesta cambiarPreparacion(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return ComandaRespuesta.de(comandas.cambiarPreparacion(comandaId, nuevo, usuarioId));
+	}
+
+	@Transactional
 	public ComandaRespuesta agregarProductos(Long comandaId, AgregarProductosRequest solicitud, Long usuarioId) {
 		return ComandaRespuesta.de(comandas.agregarProductos(comandaId, solicitud.aItemsSolicitados(), usuarioId));
 	}
