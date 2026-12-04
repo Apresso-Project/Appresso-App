@@ -33,6 +33,7 @@ import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.remote.EventoRed
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
+import com.appresso.app.ui.cliente.ClienteApp
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.comandas.ComandaRoute
 import com.appresso.app.ui.comandas.ComandaViewModel
@@ -131,7 +132,22 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
             when (val destino = destinoPara(sesion, abierta)) {
                 Destino.Login -> PantallasPublicas(contenedor)
 
-                is Destino.Inicio -> InicioScreen(
+                // El cliente entra a su propio inicio (ui/cliente). Su pestaña Perfil muestra las opciones
+                // de siempre (Mis datos, Menú, etc.) y el botón de cerrar sesión.
+                is Destino.Inicio -> if (destino.rol == Rol.CLIENTE) {
+                    ClienteApp(
+                        perfil = { modificador ->
+                            InicioScreen(
+                                nombre = destino.nombre,
+                                rol = destino.rol,
+                                opciones = destino.opciones,
+                                onAbrir = { abierta = it },
+                                onCerrarSesion = { contenedor.almacenSesion.borrar() },
+                                modifier = modificador,
+                            )
+                        },
+                    )
+                } else InicioScreen(
                     nombre = destino.nombre,
                     rol = destino.rol,
                     opciones = destino.opciones,

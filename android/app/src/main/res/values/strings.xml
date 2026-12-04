@@ -317,6 +317,9 @@
     <string name="menu_stock_disponible">Disponible: %1$d</string>
     <string name="menu_desactualizado">No se pudo actualizar el menú. Se muestra el último recibido; reintentando.</string>
     <string name="menu_stock_pocas">Pocas unidades: %1$d</string>
+    <string name="menu_buscar">Busca un café, postre o bebida</string>
+    <string name="menu_buscar_borrar">Borrar la búsqueda</string>
+    <string name="menu_buscar_sin_resultados">No encontramos productos con «%1$s».</string>
 
     <!-- Pantalla de cocina (3.3.1, SCRUM-92) -->
     <string name="cocina_titulo">Cocina</string>
