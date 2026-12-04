@@ -12,6 +12,9 @@ import java.time.Instant
 /** Habla con `/api/caja` (contrato en docs/api-pagos.md). */
 class CajaRepositoryRemoto(private val api: CajaApi) : CajaRepository {
 
+    override suspend fun saldoEfectivo(): ResultadoCatalogo<BigDecimal> =
+        ejecutarConsulta(llamada = { api.saldos() }, transformar = { it.efectivo })
+
     override suspend fun registrarIngreso(
         valor: BigDecimal,
         fecha: Instant,

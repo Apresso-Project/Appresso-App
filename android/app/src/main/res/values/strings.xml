@@ -542,6 +542,9 @@
 
     <!-- Caja: ingresos y retiros directos del administrador (6.3.1) -->
     <string name="caja_instruccion">Registra el efectivo que entra o sale de la caja sin pasar por una comanda.</string>
+    <string name="caja_saldo">Saldo en efectivo</string>
+    <string name="caja_saldo_cargando">Consultando…</string>
+    <string name="caja_saldo_error">No se pudo consultar el saldo.</string>
     <string name="caja_ingreso">Registrar ingreso</string>
     <string name="caja_retiro">Registrar retiro</string>
     <string name="caja_volver">Volver</string>

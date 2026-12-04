@@ -297,8 +297,10 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
         )
 
         // El cajero también entra a «Caja» (para el cierre de la jornada, aún sin módulo), pero los
-        // ingresos y los retiros directos son solo del administrador (RF-32, RF-33).
-        Opcion.CAJA -> if (puede(destino.rol, Accion.REGISTRAR_INGRESO) && puede(destino.rol, Accion.REGISTRAR_RETIRO)) {
+        // ingresos, los retiros directos y el saldo son solo del administrador (RF-32, RF-33).
+        Opcion.CAJA -> if (
+            listOf(Accion.VER_SALDOS, Accion.REGISTRAR_INGRESO, Accion.REGISTRAR_RETIRO).all { puede(destino.rol, it) }
+        ) {
             CajaRoute(token = token, repositorio = contenedor.cajaRepository, onVolver = onVolver)
         } else {
             SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)

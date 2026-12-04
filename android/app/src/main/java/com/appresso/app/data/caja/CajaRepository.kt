@@ -13,12 +13,15 @@ data class MovimientoCaja(
 )
 
 /**
- * Ingresos y retiros directos de efectivo (6.3.1). Nunca lanza por errores de red o del servidor.
+ * Saldo, ingresos y retiros directos de efectivo (6.3.1). Nunca lanza por errores de red o del servidor.
  *
  * `identificadorOperacion` (un UUID) se genera **una vez por intento** y se reenvía igual, con los
  * mismos datos, si no se supo si la petición llegó: el servidor no lo registra dos veces (RNF-11).
  */
 interface CajaRepository {
+
+    /** Efectivo que hay ahora en caja, calculado por el servidor. */
+    suspend fun saldoEfectivo(): ResultadoCatalogo<BigDecimal>
 
     suspend fun registrarIngreso(
         valor: BigDecimal,

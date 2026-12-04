@@ -7,6 +7,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,16 +15,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.appresso.app.R
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.ui.PantallaProvisional
+import com.appresso.app.ui.pagos.formatoPesos
+import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.Muted
 
 /**
- * Sección «Caja» del administrador: registrar ingresos y retiros directos de efectivo (6.3.1). Quien
+ * Sección «Caja» del administrador: saldo en efectivo y registro de ingresos y retiros directos de efectivo (6.3.1). Quien
  * la muestra comprueba antes el permiso (ver `AppressoRaiz`); los demás roles no llegan aquí.
  */
 @Composable
@@ -60,7 +65,16 @@ fun CajaRoute(token: String?, repositorio: CajaRepository, onVolver: () -> Unit,
         return
     }
 
+    val saldo: SaldoViewModel = viewModel(key = "caja-saldo-$token", factory = SaldoViewModel.factory(repositorio))
+    val estadoSaldo by saldo.estado.collectAsStateWithLifecycle()
+    // Al entrar, al volver de un formulario y al regresar a la app.
+    LifecycleStartEffect(saldo) {
+        saldo.cargar()
+        onStopOrDispose { }
+    }
+
     PantallaProvisional(titulo = stringResource(R.string.opcion_caja), modifier = modifier) {
+        SaldoEfectivo(estadoSaldo, onReintentar = saldo::cargar)
         Text(
             text = stringResource(R.string.caja_instruccion),
             style = MaterialTheme.typography.bodyLarge,
@@ -88,6 +102,27 @@ fun CajaRoute(token: String?, repositorio: CajaRepository, onVolver: () -> Unit,
         }
         OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.caja_volver))
+        }
+    }
+}
+
+@Composable
+private fun SaldoEfectivo(estado: SaldoUiState, onReintentar: () -> Unit) {
+    Text(stringResource(R.string.caja_saldo), style = MaterialTheme.typography.titleMedium, color = Ink)
+    when (estado) {
+        SaldoUiState.Cargando -> Text(
+            text = stringResource(R.string.caja_saldo_cargando),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Muted,
+        )
+        is SaldoUiState.Disponible -> Text(
+            text = formatoPesos(estado.efectivo),
+            style = MaterialTheme.typography.headlineMedium,
+            color = Espresso,
+        )
+        SaldoUiState.NoDisponible -> {
+            Text(stringResource(R.string.caja_saldo_error), style = MaterialTheme.typography.bodyMedium, color = Error)
+            TextButton(onClick = onReintentar) { Text(stringResource(R.string.caja_reintentar)) }
         }
     }
 }

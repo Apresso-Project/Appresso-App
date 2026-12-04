@@ -267,6 +267,8 @@ class MovimientoViewModelTest {
         val respuestas = mutableListOf<ResultadoCatalogo<MovimientoCaja>>()
         var espera: CompletableDeferred<Unit>? = null
 
+        override suspend fun saldoEfectivo(): ResultadoCatalogo<BigDecimal> = error("No se usa")
+
         override suspend fun registrarIngreso(
             valor: BigDecimal,
             fecha: Instant,

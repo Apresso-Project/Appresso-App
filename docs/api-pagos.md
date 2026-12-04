@@ -177,6 +177,9 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
   -H "Authorization: Bearer $TOKEN_MESERO" -H "Content-Type: application/json" \
   -d '{"comandaId":18}'
 
+# Administrador registra un ingreso y un retiro de efectivo (un identificador nuevo por intento)
+curl -X POST http://localhost:8080/api/caja/ingresos   -H "Authorization: Bearer $TOKEN_ADMIN" -H "Content-Type: application/json"   -d '{"valor":"50000.00","fecha":"2026-12-03T15:00:00Z","concepto":"Base","identificadorOperacion":"9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"}'
+curl -X POST http://localhost:8080/api/caja/retiros   -H "Authorization: Bearer $TOKEN_ADMIN" -H "Content-Type: application/json"   -d '{"valor":"20000.00","concepto":"Proveedor","identificadorOperacion":"0b7e6c5d-1a2b-4c3d-9e8f-7a6b5c4d3e2f"}'
 ```
 
 ## Pruebas (SCRUM-108)
@@ -188,6 +191,20 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - **Los saldos no se cruzan:** cada pago suma a su medio, incluso cuando la primera transferencia abre una jornada tras un cierre. `PagosConcurrenciaTest` verifica que los primeros cobros simultáneos comparten una jornada.
 - **Contrato:** campos exactos de la respuesta, formato de los errores (400, 404, 409) y quién consulta `GET /api/caja/saldos`.
 - **Efectos:** la comanda queda `CERRADA`, la mesa `DISPONIBLE`, se publica el evento de tiempo real y el pago queda en el libro de caja y en la auditoría.
+
+## Pruebas de ingresos y retiros (6.3.1)
+
+| Qué se verifica | Dónde |
+|---|---|
+| **Permisos:** solo el administrador (los otros cuatro roles, 403; sin sesión, 401), en la ruta y en el servicio | `IngresoEfectivoTest`, `RetiroDirectoTest`, `PoliticaPermisosTest`; en la app, `PermisosTest` |
+| **Importes positivos:** 0, negativos y más de 2 decimales dan 400 con `campos.valor`; el libro solo guarda valores positivos | Las mismas y `CajaContratoTest`; en la app, `MovimientoViewModelTest` |
+| **Registro de movimientos:** valor, fecha, concepto, usuario y auditoría; lo rechazado no deja rastro; no se puede editar ni borrar | `IngresoEfectivoTest`, `RetiroDirectoTest`, `CajaContratoTest` |
+| **Separación de saldos:** pagos, ingresos y retiros mezclados mueven solo su saldo; un retiro no puede usar el dinero de las transferencias; el cliente no puede elegir el medio | `CajaContratoTest` |
+| **Contrato:** campos exactos de respuestas y errores | `CajaContratoTest`; en la app, `CajaRepositoryRemotoTest` |
+| **Simultáneos y reenvíos:** la caja no queda en negativo y un reenvío cuenta una sola vez | `RetirosConcurrenciaTest` |
+
+**Verificación en PostgreSQL 17 (3 de diciembre de 2026).** Las pruebas de caja y de permisos pasaron también sobre PostgreSQL, con la migración `V9` aplicada (las de concurrencia fijan H2). Con el backend real sobre PostgreSQL, por HTTP: 10 reenvíos simultáneos del mismo ingreso o retiro lo registraron una sola vez, y de 10 retiros simultáneos de 7000 con 10000 en caja se aceptó uno y los otros 9 recibieron 409.
+
 ## En la app Android
 
 - `PagosApi` y `PagosRepository` (`data/remote`, `data/pagos`): cada código de este contrato se traduce a un `ResultadoPago`. El valor se lee como `BigDecimal`, nunca como `Double`.
@@ -196,4 +213,4 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - Una doble pulsación no envía dos pagos (el botón se deshabilita y el ViewModel ignora la segunda llamada).
 - «Cobros» consulta la comanda por número mediante `GET /api/comandas/{id}`. Cuando está `LISTA` y tiene un importe positivo, la pantalla y el diálogo muestran el importe revisado y permiten confirmar.
 - Pendiente (6.2.1): mostrar el código QR antes de confirmar una transferencia.
-- **Ingresos y retiros directos (6.3.1):** `CajaApi`, `CajaRepository` (`data/caja`) y los formularios de «Caja» (`ui/caja`). Solo los ve el administrador; el cajero que entra a «Caja» sigue viendo la sección provisional. Cada error, de la app o del servidor (`campos`), sale debajo de su campo. La fecha del ingreso se elige en un calendario sin días futuros y viaja con la hora actual. Si el resultado es incierto, los datos quedan bloqueados y solo se puede reintentar con el mismo identificador.
+- **Ingresos y retiros directos (6.3.1):** `CajaApi`, `CajaRepository` (`data/caja`) y los formularios de «Caja» (`ui/caja`). La sección muestra el saldo en efectivo (`GET /api/caja/saldos`) y lo vuelve a pedir al entrar y al regresar de un formulario. Solo la ve así el administrador; el cajero que entra a «Caja» sigue viendo la sección provisional. Cada error, de la app o del servidor (`campos`), sale debajo de su campo. La fecha del ingreso se elige en un calendario sin días futuros y viaja con la hora actual. Si el resultado es incierto, los datos quedan bloqueados y solo se puede reintentar con el mismo identificador.

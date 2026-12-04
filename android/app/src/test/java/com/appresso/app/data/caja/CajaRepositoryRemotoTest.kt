@@ -60,6 +60,17 @@ class CajaRepositoryRemotoTest {
     }
 
     @Test
+    fun `el saldo lee solo el efectivo sin perder exactitud`() = runTest {
+        servidor.enqueue(
+            json(200, """{"efectivo":62500.50,"transferencias":37500.00,"jornadaId":2,"calculadoEn":"2026-12-03T15:00:00Z"}"""),
+        )
+
+        assertEquals(ResultadoCatalogo.Exito(BigDecimal("62500.50")), repositorio.saldoEfectivo())
+        val pedido = servidor.takeRequest()
+        assertEquals("GET /api/caja/saldos", "${pedido.method} ${pedido.path}")
+    }
+
+    @Test
     fun `el ingreso envia valor fecha concepto e identificador`() = runTest {
         servidor.enqueue(json(201, movimiento("INGRESO")))
 
