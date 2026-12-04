@@ -393,7 +393,7 @@ private fun ColumnScope.Resumen(
                 Text(
                     stringResource(R.string.comanda_agregar_nota, comanda.id, formatoPesos(comanda.total)),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Cream,
+                    color = Muted,
                 )
             }
         }

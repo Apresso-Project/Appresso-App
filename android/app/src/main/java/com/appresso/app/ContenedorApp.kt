@@ -32,6 +32,9 @@ import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
+import com.appresso.app.data.remote.RecompensasApi
+import com.appresso.app.data.recompensas.RecompensasRepository
+import com.appresso.app.data.recompensas.RecompensasRepositoryRemoto
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
@@ -123,5 +126,10 @@ class ContenedorApp(
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
+    }
+
+    /** Niveles de recompensa del administrador (7.2.1). */
+    val recompensasRepository: RecompensasRepository by lazy {
+        RecompensasRepositoryRemoto(retrofit.create(RecompensasApi::class.java))
     }
 }
