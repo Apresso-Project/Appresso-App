@@ -1,12 +1,17 @@
 package com.appresso.backend.caja;
 
 import java.math.BigDecimal;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface MovimientoCajaRepository extends JpaRepository<MovimientoCaja, Long> {
+
+	/** El movimiento que creó un intento anterior con el mismo identificador (RNF-11). */
+	Optional<MovimientoCaja> findByIdentificadorOperacion(UUID identificadorOperacion);
 
 	/**
 	 * Suma de un medio en una jornada: pagos e ingresos suman, retiros restan (RF-31, RF-37).
