@@ -93,6 +93,21 @@ class PermisosTest {
     }
 
     @Test
+    fun `el aviso de comanda lista es del mesero y del administrador`() {
+        Rol.entries.forEach { rol ->
+            assertEquals(rol.name, rol == Rol.MESERO || rol == Rol.ADMINISTRADOR, puede(rol, Accion.RECIBIR_AVISO_COMANDA_LISTA))
+        }
+    }
+
+    @Test
+    fun `el cambio de estado de preparacion es de cocinero y administrador`() {
+        Rol.entries.forEach { rol ->
+            val esperado = rol == Rol.COCINERO || rol == Rol.ADMINISTRADOR
+            assertEquals(rol.name, esperado, puede(rol, Accion.CAMBIAR_ESTADO_PREPARACION))
+        }
+    }
+
+    @Test
     fun `el mapa de mesas lo ven administrador y mesero pero solo el administrador crea mesas`() {
         Rol.entries.forEach { rol ->
             assertEquals(rol.name, rol == Rol.ADMINISTRADOR || rol == Rol.MESERO, puede(rol, Accion.VER_MESAS))

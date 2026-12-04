@@ -353,6 +353,10 @@
     <string name="cocina_aviso_agregado">%1$s · Agregado: %2$d × %3$s</string>
     <string name="cocina_aviso_eliminado">%1$s · Eliminado: %2$d × %3$s</string>
     <string name="cocina_aviso_ocultar">Ocultar aviso</string>
+    <string name="aviso_lista_texto">Comanda lista · %1$s</string>
+    <string name="aviso_lista_atendida">Atendida</string>
+    <string name="aviso_lista_atender_desc">Marcar como atendida la comanda lista de %1$s</string>
+    <string name="aviso_lista_desactualizado">No se pudo actualizar. Los avisos pueden estar atrasados; reintentando.</string>
     <string name="cocina_iniciar_preparacion">Iniciar preparación</string>
     <string name="cocina_marcar_lista">Marcar como lista</string>
     <string name="cocina_avanzando">Enviando…</string>

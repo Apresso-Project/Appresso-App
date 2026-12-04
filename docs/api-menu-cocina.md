@@ -226,3 +226,15 @@ Pruebas Android de 5.1.1: `NovedadesCocinaTest`, `CocinaViewModelTest` (alertas,
 - **Fuente de verdad:** tras el cambio la lista **se vuelve a pedir al servidor**; la app no cambia el estado por su cuenta. El mismo `COMANDA_ESTADO_CAMBIADO` llega a los demás dispositivos (RF-26).
 - **Errores** (aviso que se oculta al tocarlo): sin conexión (la lista se conserva); 400/409 «ya había cambiado de estado» y 404 «ya no existe» (además se relee la lista); 403 con el mensaje del servidor; 500 genérico.
 - **Pruebas:** `CocinaViewModelTest` (permiso, pasos, doble toque, errores), `CocinaRepositoryRemotoTest` (PATCH `/api/comandas/{id}/preparacion` y traducción de 400/403/404/500).
+
+## Aviso «comanda lista» para el mesero (5.2.1, SCRUM-150)
+
+Cuando cocina marca una comanda «Lista», el dispositivo del mesero muestra la franja verde **«Comanda lista · Mesa N»** encima de cualquier pantalla de la app y **no se quita sola**: se queda hasta que el mesero toca **«Atendida»**.
+
+- **Cómo persiste:** el aviso no se guarda en el teléfono; sale de las comandas que el servidor tiene en `LISTA` (`GET /api/comandas?estado=LISTA`, las del día). Sigue ahí al cambiar de pantalla, girar el teléfono, perder la conexión o cerrar y reabrir la app. Lo único que se recuerda en el dispositivo (`AlmacenAtendidas`, solo números de comanda) es cuáles ya se atendieron, para que no vuelvan. Esa lista se limpia sola: tras cada consulta solo se conservan las que siguen en `LISTA`.
+- **Cuándo desaparece:** al tocar «Atendida», o cuando la comanda deja de estar lista (se cobra, RF-28, o se cancela).
+- **Cómo llega (RF-26):** una conexión propia al tópico `/topic/comandas` (`ContenedorApp.tiempoRealDeAvisos`) escucha `COMANDA_ESTADO_CAMBIADO` y `COMANDA_CANCELADA` y vuelve a pedir la lista; también lo hace al reconectar, y cada 5 s mientras no haya conexión en vivo (igual que cocina). Si una consulta falla se conservan los avisos, se muestra «pueden estar atrasados» y se reintenta sola.
+- **Quién lo ve:** el mesero y el administrador (`Accion.RECIBIR_AVISO_COMANDA_LISTA`, incluida en «Mesas y comandas»; el administrador hace lo de todos los roles). Cocinero, cajero y cliente no lo ven.
+- **Decisión de diseño:** los eventos y el listado no traen el mesero de la comanda, así que el aviso les llega a **todos los meseros conectados**: cualquiera puede llevar el pedido. «Atendida» es **por dispositivo**: atender en un teléfono no quita el aviso en el de otro mesero. Si el equipo quiere avisar solo al mesero que abrió la comanda, hace falta que el backend publique y devuelva el `meseroId` (no incluido en 5.2.1).
+- **Pruebas:** `AvisosComandaListaViewModelTest`, `CambiosCocinaTest` (filtro de eventos) y `PermisosTest`.
+
