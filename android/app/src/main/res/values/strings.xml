@@ -353,6 +353,16 @@
     <string name="cocina_aviso_agregado">%1$s · Agregado: %2$d × %3$s</string>
     <string name="cocina_aviso_eliminado">%1$s · Eliminado: %2$d × %3$s</string>
     <string name="cocina_aviso_ocultar">Ocultar aviso</string>
+    <string name="cocina_iniciar_preparacion">Iniciar preparación</string>
+    <string name="cocina_marcar_lista">Marcar como lista</string>
+    <string name="cocina_avanzando">Enviando…</string>
+    <string name="cocina_confirmar_lista_titulo">¿Marcar como lista?</string>
+    <string name="cocina_confirmar_lista_texto">Se avisará al mesero que la comanda de %1$s está lista. Esto no se puede deshacer.</string>
+    <string name="cocina_confirmar_lista_si">Marcar como lista</string>
+    <string name="cocina_confirmar_lista_no">Cancelar</string>
+    <string name="cocina_avance_sin_conexion">Sin conexión: no se pudo cambiar el estado de la comanda. Toca para ocultar este aviso e intenta de nuevo.</string>
+    <string name="cocina_avance_ya_cambio">Esa comanda ya había cambiado de estado (otra persona la avanzó o fue cancelada). Se actualizó la lista. Toca para ocultar este aviso.</string>
+    <string name="cocina_avance_no_existe">Esa comanda ya no existe. Se actualizó la lista. Toca para ocultar este aviso.</string>
 
     <string name="inv_ajustar">Ajustar existencias</string>
     <string name="inv_ajuste_titulo">Ajustar existencias de %1$s</string>

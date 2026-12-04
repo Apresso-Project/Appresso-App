@@ -246,7 +246,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
 
         Opcion.MENU -> MenuSeccion(contenedor, token, onVolver)
 
-        Opcion.COCINA -> CocinaSeccion(contenedor, token, onVolver)
+        Opcion.COCINA -> CocinaSeccion(destino.rol, contenedor, token, onVolver)
 
         Opcion.MESAS_Y_COMANDAS -> MesasYComandasSeccion(destino.rol, contenedor, token, onVolver)
 
@@ -415,7 +415,7 @@ private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () 
  * (SCRUM-115), y el indicador de la pantalla lo avisa (RNF-21). Nada de esto requiere tocar la pantalla.
  */
 @Composable
-private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+private fun CocinaSeccion(rol: Rol, contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
     val contexto = LocalContext.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
     val tiempoReal = remember(contenedor) { contenedor.tiempoReal(contexto, Topicos.COMANDAS) }
@@ -441,7 +441,12 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
     val visita = rememberSaveable { UUID.randomUUID().toString() }
     val viewModel: CocinaViewModel = viewModel(
         key = "cocina-$token-$visita",
-        factory = CocinaViewModel.factory(contenedor.cocinaRepository, medidor),
+        factory = CocinaViewModel.factory(
+            contenedor.cocinaRepository,
+            medidor,
+            // RF-25: solo cocinero y administrador ven los botones de estado.
+            puedeCambiarEstado = puede(rol, Accion.CAMBIAR_ESTADO_PREPARACION),
+        ),
     )
     LifecycleStartEffect(viewModel) {
         viewModel.reanudarActualizaciones()

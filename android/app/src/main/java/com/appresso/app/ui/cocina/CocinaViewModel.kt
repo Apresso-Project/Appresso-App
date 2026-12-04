@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.cocina.CocinaRepository
 import com.appresso.app.data.cocina.ComandaCocina
+import com.appresso.app.data.cocina.EstadoCocina
 import com.appresso.app.data.cocina.NovedadCocina
 import com.appresso.app.data.cocina.novedadesEntre
 import com.appresso.app.tiemporeal.CambioCocina
@@ -30,7 +31,29 @@ sealed interface ErrorCocina {
     data class SinPermiso(val mensajeServidor: String?) : ErrorCocina
 }
 
+/** Por qué no se pudo avanzar una comanda (5.2.1). El texto que ve la persona se arma en la pantalla. */
+sealed interface ErrorAvance {
+    data object SinConexion : ErrorAvance
+    data object ErrorDelServidor : ErrorAvance
+    data class SinPermiso(val mensajeServidor: String?) : ErrorAvance
+
+    /** 400 o 409: la comanda ya no estaba en el estado que se veía (otro la avanzó, la cancelaron). Se relee la lista. */
+    data object YaCambio : ErrorAvance
+
+    /** 404: la comanda ya no existe. */
+    data object NoExiste : ErrorAvance
+}
+
 data class CocinaUiState(
+    /**
+     * Esta persona puede iniciar y terminar la preparación (cocinero y administrador, RF-25). Para los demás
+     * roles los botones no se muestran.
+     */
+    val puedeCambiarEstado: Boolean = false,
+    /** Comandas con un cambio de estado en camino: su botón queda desactivado para no enviarlo dos veces. */
+    val avanzando: Set<Long> = emptySet(),
+    /** El último avance que falló; se quita al tocarlo o al lograr otro. */
+    val errorAvance: ErrorAvance? = null,
     /** De la más antigua a la más reciente por hora de envío (el orden lo da el servidor). */
     val comandas: List<ComandaCocina> = emptyList(),
     /** Solo la primera carga muestra el indicador; las del tiempo real son silenciosas. */
@@ -91,9 +114,10 @@ class CocinaViewModel(
     private val medidor: MedidorCocina? = null,
     private val esperasReintentoMs: List<Long> = ESPERAS_REINTENTO_MS,
     private val duracionAvisoMs: Long = DURACION_AVISO_MS,
+    puedeCambiarEstado: Boolean = false,
 ) : ViewModel() {
 
-    private val _estado = MutableStateFlow(CocinaUiState())
+    private val _estado = MutableStateFlow(CocinaUiState(puedeCambiarEstado = puedeCambiarEstado))
     val estado: StateFlow<CocinaUiState> = _estado.asStateFlow()
 
     /**
@@ -128,6 +152,38 @@ class CocinaViewModel(
         vencimientos.remove(id)?.cancel()
         _estado.update { s -> s.copy(avisos = s.avisos.filterNot { it.id == id }) }
     }
+
+    /**
+     * Avanza una comanda un paso (5.2.1, RF-25): pendiente → en preparación → lista. No hace nada si la
+     * persona no puede cambiar estados, si la comanda ya está lista o si ya hay un cambio suyo en camino.
+     * La lista no se modifica a mano: se vuelve a pedir al servidor, que es quien confirma el estado.
+     */
+    fun avanzar(comandaId: Long) {
+        val actual = _estado.value
+        if (!actual.puedeCambiarEstado || comandaId in actual.avanzando) return
+        val comanda = actual.comandas.firstOrNull { it.id == comandaId } ?: return
+        val destino = when (comanda.estado) {
+            EstadoCocina.PENDIENTE -> EstadoCocina.EN_PREPARACION
+            EstadoCocina.EN_PREPARACION -> EstadoCocina.LISTA
+            EstadoCocina.LISTA -> return
+        }
+        _estado.update { it.copy(avanzando = it.avanzando + comandaId, errorAvance = null) }
+        viewModelScope.launch {
+            val resultado = try {
+                repositorio.cambiarPreparacion(comandaId, destino)
+            } finally {
+                _estado.update { it.copy(avanzando = it.avanzando - comandaId) }
+            }
+            val error = resultado.aErrorAvance()
+            if (error != null) _estado.update { it.copy(errorAvance = error) }
+            // Con éxito o con un rechazo por estado viejo, lo que se ve debe ser lo que dice el servidor.
+            if (error == null || error == ErrorAvance.YaCambio || error == ErrorAvance.NoExiste) {
+                consultar(silencioso = true)
+            }
+        }
+    }
+
+    fun descartarErrorAvance() = _estado.update { it.copy(errorAvance = null) }
 
     fun pausarActualizaciones() {
         actualizacionesActivas = false
@@ -254,8 +310,23 @@ class CocinaViewModel(
         else -> ErrorCocina.ErrorDelServidor
     }
 
+    private fun ResultadoCatalogo<Unit>.aErrorAvance(): ErrorAvance? = when (this) {
+        is ResultadoCatalogo.Exito -> null
+        ResultadoCatalogo.SesionInvalida -> null // el cliente HTTP ya cerró la sesión
+        is ResultadoCatalogo.SinPermiso -> ErrorAvance.SinPermiso(mensaje)
+        is ResultadoCatalogo.DatosInvalidos, is ResultadoCatalogo.Conflicto -> ErrorAvance.YaCambio
+        ResultadoCatalogo.NoEncontrado -> ErrorAvance.NoExiste
+        ResultadoCatalogo.SinConexion -> ErrorAvance.SinConexion
+        ResultadoCatalogo.ErrorDelServidor -> ErrorAvance.ErrorDelServidor
+    }
+
     companion object {
-        fun factory(repositorio: CocinaRepository, medidor: MedidorCocina? = null): ViewModelProvider.Factory =
-            viewModelFactory { initializer { CocinaViewModel(repositorio, medidor) } }
+        fun factory(
+            repositorio: CocinaRepository,
+            medidor: MedidorCocina? = null,
+            puedeCambiarEstado: Boolean = false,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { CocinaViewModel(repositorio, medidor, puedeCambiarEstado = puedeCambiarEstado) }
+        }
     }
 }
