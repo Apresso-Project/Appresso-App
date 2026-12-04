@@ -1,0 +1,4 @@
+-proc:none
+-d
+/tmp/out_chk
+main/java/com/appresso/backend/comandas/PoliticaTransiciones.java

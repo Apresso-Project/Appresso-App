@@ -97,3 +97,45 @@ Criterio: al menos el 95 % de las operaciones se refleja en menos de 3 s. Cuenta
 ## Pruebas automáticas relacionadas
 
 `cd android && ./gradlew testDebugUnitTest` incluye `MedidorCocinaTest` (cálculo de `llegada`, `actualizacion`, `total`, percentil 95 y porcentaje bajo 3 s con un reloj simulado), `CocinaViewModelTest` (la medición ocurre cuando la lista nueva está en pantalla, también para un cambio que llega durante una consulta; alertas de 5.1.1), `NovedadesCocinaTest` (qué cambios alertan), `CambiosCocinaTest` (incluye el respaldo sin conexión) y `CocinaRepositoryRemotoTest` (marca «Eliminado» e `id`). En el backend, `CocinaTiempoRealTest` mide cada paso con un cliente WebSocket real y `CocinaRendimientoTest` mide el percentil 95 con varios dispositivos y meseros a la vez (resultados en `api-menu-cocina.md`).
+
+---
+
+# Medición del aviso al mesero (HU 5.2.1, SCRUM-151)
+
+**Criterio (5.2.1; RF-25, RF-26, RNF-02):** cuando el cocinero marca una comanda «En preparación» o «Lista», el dispositivo del mesero **ve el cambio y el aviso en menos de 3 segundos, sin recargar**.
+
+## 1. Servidor (automática)
+
+`AvisoMeseroTiempoRealTest` levanta el backend, conecta un cliente STOMP real con el rol de **mesero** a `/topic/comandas`, y hace que el cocinero cambie el estado por la API real (`PATCH /api/comandas/{id}/preparacion`, con commit real). Con 8 comandas (16 muestras: en preparación y lista) mide desde que se pide el cambio hasta que **llegó el evento al mesero y** la lista REST de su aviso (`GET /api/comandas?estado=LISTA`) ya incluye la comanda con el nombre de su mesa. Exige que **todas** las muestras queden bajo 3 s (más estricto que el 95 % de RNF-02) e imprime una línea:
+
+```
+Aviso al mesero (ms), n=16: p95=…, máximo=…, muestras=[…]
+```
+
+Corre con `./gradlew test --tests "*AvisoMeseroTiempoRealTest*" -i` (el `-i` muestra la línea). Mide el servidor en una sola máquina: no incluye la red del local ni el teléfono.
+
+> **Resultado registrado:** _pendiente de pegar aquí la línea impresa en el equipo del equipo (no se inventan cifras)._
+
+## 2. Teléfono del mesero (con dispositivo)
+
+La app mide cada cambio con el mismo `MedidorCocina` y escribe una línea por muestra con la etiqueta **`AvisoMesero`**: `adb logcat -s AvisoMesero`. Los campos son los de la tabla de arriba, pero `actualizacion` termina cuando la lista de comandas listas ya está aplicada al aviso en pantalla.
+
+Procedimiento:
+
+1. Backend con perfil `dev`, activar la **hora automática** en el PC y en los teléfonos.
+2. Teléfono A con sesión de **mesero** (en cualquier pantalla de la app, incluido el inicio) y teléfono/tableta B con sesión de **cocinero**. Comanda enviada por el mesero (`ENVIADA`).
+3. En B, tocar «Iniciar preparación» y después «Marcar como lista» (confirmar). En A, **sin tocar nada**, debe aparecer la franja «Comanda lista · Mesa N».
+4. Repetir con al menos 20 comandas y revisar `p95` y `bajo 3 s` en las líneas de logcat. Repetir una vez con A en segundo plano y volver a abrir: el aviso debe estar ahí (se relee al volver).
+5. Confirmar a simple vista que la franja sigue hasta tocar «Atendida».
+
+> **Resultado en dispositivo:** _pendiente: pegar aquí las líneas de logcat y el modelo de los teléfonos._
+
+## Pruebas automáticas relacionadas
+
+| Prueba | Qué cubre |
+|---|---|
+| `AvisoMeseroTiempoRealTest` | El plazo de 3 s del servidor hasta el aviso del mesero (arriba). |
+| `AvisosComandaListaViewModelTest` | El aviso persiste hasta «Atendida», se relee con cada cambio, reintenta si falla y mide cada cambio con `MedidorCocina`. |
+| `MedidorCocinaTest` | El cálculo de llegada, actualización, total, p95 y porcentaje bajo 3 s. |
+| `PreparacionCocinaTest` | Permisos, transiciones, historial y evento de `PATCH /api/comandas/{id}/preparacion`. |
+
