@@ -34,6 +34,9 @@ import com.appresso.app.data.remote.EventoRed
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.clientes.ClientesRoute
+import com.appresso.app.ui.recompensas.NivelesRoute
+import com.appresso.app.ui.recompensas.NivelesViewModel
+import com.appresso.app.ui.recompensas.OpcionProducto
 import com.appresso.app.ui.comandas.ComandaRoute
 import com.appresso.app.ui.comandas.ComandaViewModel
 import com.appresso.app.ui.comandas.ListadoComandasRoute
@@ -284,6 +287,30 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
                 onVolver = onVolver,
                 onCerrarSesion = { contenedor.almacenSesion.borrar() },
             )
+        }
+
+        // 7.2.1: el administrador gestiona los niveles. El cliente sigue con la sección provisional
+        // hasta 7.2.2 / 7.3.1 (consulta de puntos y canjes).
+        Opcion.RECOMPENSAS_Y_PROMOCIONES -> if (puede(destino.rol, Accion.GESTIONAR_RECOMPENSAS)) {
+            val viewModel: NivelesViewModel = viewModel(
+                key = "niveles-$token",
+                factory = NivelesViewModel.factory(contenedor.recompensasRepository) {
+                    when (val r = contenedor.catalogoRepository.listarProductos()) {
+                        is ResultadoCatalogo.Exito ->
+                            ResultadoCatalogo.Exito(r.valor.filter { it.enElMenu }.map { OpcionProducto(it.id, it.nombre) })
+                        is ResultadoCatalogo.DatosInvalidos -> r
+                        is ResultadoCatalogo.Conflicto -> r
+                        is ResultadoCatalogo.SinPermiso -> r
+                        ResultadoCatalogo.SesionInvalida -> ResultadoCatalogo.SesionInvalida
+                        ResultadoCatalogo.NoEncontrado -> ResultadoCatalogo.NoEncontrado
+                        ResultadoCatalogo.SinConexion -> ResultadoCatalogo.SinConexion
+                        ResultadoCatalogo.ErrorDelServidor -> ResultadoCatalogo.ErrorDelServidor
+                    }
+                },
+            )
+            NivelesRoute(viewModel = viewModel, onVolver = onVolver)
+        } else {
+            SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
         }
 
         Opcion.COBROS -> CobrosRoute(
