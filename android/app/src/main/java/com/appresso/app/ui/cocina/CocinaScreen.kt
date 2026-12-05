@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -19,13 +20,20 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +83,9 @@ import java.time.format.DateTimeFormatter
  * 34 sp, productos en 26 sp y observaciones en 20 sp; el estado y las marcas siempre en texto, el color
  * solo acompaña (RNF-17).
  *
- * Es de solo lectura: cambiar el estado de preparación es otra historia (5.2.1). Las alertas de comanda
+ * Cocinero y administrador (RF-25) ven en cada tarjeta el botón del siguiente paso: «Iniciar preparación»
+ * (pendiente → en preparación) o «Marcar como lista» (en preparación → lista, con confirmación porque avisa
+ * al mesero y no se deshace). Los demás roles no ven botones. Las alertas de comanda
  * nueva y de productos agregados o eliminados (RF-21) aparecen arriba y resaltan la tarjeta; se quitan
  * solas. Una rejilla adaptable pone varias columnas en una tableta y una sola en el teléfono, sin
  * desplazamiento horizontal. Solo dibuja: el estado viene de [CocinaViewModel] y la conexión de
@@ -92,7 +102,28 @@ fun CocinaScreen(
     modifier: Modifier = Modifier,
     ahora: Instant = Instant.now(),
     onDescartarAviso: (Long) -> Unit = {},
+    onAvanzar: (Long) -> Unit = {},
+    onDescartarErrorAvance: () -> Unit = {},
 ) {
+    // Terminar una comanda avisa al mesero y no se deshace: se pide confirmar. Sobrevive a girar la pantalla.
+    var porTerminar by rememberSaveable { mutableStateOf<Long?>(null) }
+    val comandaPorTerminar = estado.comandas.firstOrNull { it.id == porTerminar }
+    if (comandaPorTerminar != null) {
+        AlertDialog(
+            onDismissRequest = { porTerminar = null },
+            title = { Text(stringResource(R.string.cocina_confirmar_lista_titulo)) },
+            text = { Text(stringResource(R.string.cocina_confirmar_lista_texto, comandaPorTerminar.mesa)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    porTerminar = null
+                    onAvanzar(comandaPorTerminar.id)
+                }) { Text(stringResource(R.string.cocina_confirmar_lista_si)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { porTerminar = null }) { Text(stringResource(R.string.cocina_confirmar_lista_no)) }
+            },
+        )
+    }
     PantallaProvisional(titulo = stringResource(R.string.cocina_titulo), modifier = modifier) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -127,6 +158,14 @@ fun CocinaScreen(
             MensajeConBorde(stringResource(R.string.cocina_desactualizada))
         }
         PanelAvisos(estado.avisos, onDescartarAviso)
+        estado.errorAvance?.let { error ->
+            val ocultar = stringResource(R.string.cocina_aviso_ocultar)
+            Box(
+                Modifier
+                    .semantics { liveRegion = LiveRegionMode.Assertive }
+                    .clickable(onClickLabel = ocultar, onClick = onDescartarErrorAvance),
+            ) { MensajeConBorde(textoDe(error)) }
+        }
 
         when {
             estado.cargando && estado.comandas.isEmpty() -> Centrado {
@@ -178,6 +217,13 @@ fun CocinaScreen(
                             ahora = ahora,
                             resaltada = comanda.id in resaltadas,
                             nueva = comanda.id in nuevas,
+                            puedeAvanzar = estado.puedeCambiarEstado,
+                            avanzando = comanda.id in estado.avanzando,
+                            onAvanzar = {
+                                // «Lista» pide confirmar; iniciar la preparación es inmediato y se corrige a tiempo.
+                                if (comanda.estado == EstadoCocina.EN_PREPARACION) porTerminar = comanda.id
+                                else onAvanzar(comanda.id)
+                            },
                         )
                     }
                 }
@@ -316,7 +362,16 @@ private fun MensajeConBorde(texto: String) {
 }
 
 @Composable
-private fun TarjetaComanda(comanda: ComandaCocina, turno: Int, ahora: Instant, resaltada: Boolean, nueva: Boolean) {
+private fun TarjetaComanda(
+    comanda: ComandaCocina,
+    turno: Int,
+    ahora: Instant,
+    resaltada: Boolean,
+    nueva: Boolean,
+    puedeAvanzar: Boolean,
+    avanzando: Boolean,
+    onAvanzar: () -> Unit,
+) {
     val forma = RoundedCornerShape(16.dp)
     Column(
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -375,6 +430,28 @@ private fun TarjetaComanda(comanda: ComandaCocina, turno: Int, ahora: Instant, r
             }
         }
         comanda.items.forEach { ItemDeComanda(it) }
+        val textoBoton = when (comanda.estado) {
+            EstadoCocina.PENDIENTE -> R.string.cocina_iniciar_preparacion
+            EstadoCocina.EN_PREPARACION -> R.string.cocina_marcar_lista
+            EstadoCocina.LISTA -> null
+        }
+        // Solo cocinero y administrador (RF-25): para los demás roles el botón ni existe.
+        if (puedeAvanzar && textoBoton != null) {
+            Button(
+                onClick = onAvanzar,
+                enabled = !avanzando,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = White),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp),
+            ) {
+                Text(
+                    text = stringResource(if (avanzando) R.string.cocina_avanzando else textoBoton),
+                    style = EstilosCocina.estado,
+                )
+            }
+        }
     }
 }
 
@@ -476,6 +553,15 @@ private fun Marca(texto: String, fondo: Color) {
             .background(fondo)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
+}
+
+@Composable
+private fun textoDe(error: ErrorAvance): String = when (error) {
+    ErrorAvance.SinConexion -> stringResource(R.string.cocina_avance_sin_conexion)
+    ErrorAvance.ErrorDelServidor -> stringResource(R.string.cat_error_servidor)
+    ErrorAvance.YaCambio -> stringResource(R.string.cocina_avance_ya_cambio)
+    ErrorAvance.NoExiste -> stringResource(R.string.cocina_avance_no_existe)
+    is ErrorAvance.SinPermiso -> error.mensajeServidor ?: stringResource(R.string.error_prohibido)
 }
 
 @Composable

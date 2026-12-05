@@ -45,6 +45,7 @@ $reglas = @(
     @{ Metodo = 'GET'; Ruta = '/api/mesas'; Permitidos = @('ADMINISTRADOR', 'MESERO'); RF = 'RF-15, RF-64' },
     @{ Metodo = 'POST'; Ruta = '/api/mesas'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-64' },
     @{ Metodo = 'DELETE'; Ruta = '/api/mesas/1'; Permitidos = @(); RF = '—' },
+    @{ Metodo = 'PATCH'; Ruta = '/api/comandas/1/preparacion'; Permitidos = @('ADMINISTRADOR', 'COCINERO'); RF = 'RF-25, 5.2.1' },
     @{ Metodo = 'PATCH'; Ruta = '/api/comandas/1/estado'; Permitidos = @('ADMINISTRADOR', 'CAJERO', 'MESERO', 'COCINERO'); RF = 'RF-25, RF-COMANDA-ESTADO' },
     @{ Metodo = 'POST'; Ruta = '/api/comandas'; Permitidos = @('ADMINISTRADOR', 'MESERO'); RF = 'RF-15' },
     @{ Metodo = 'POST'; Ruta = '/api/comandas/1/productos'; Permitidos = @('ADMINISTRADOR', 'MESERO'); RF = 'RF-16, RF-20' },

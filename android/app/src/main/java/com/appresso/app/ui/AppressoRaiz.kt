@@ -3,6 +3,10 @@ package com.appresso.app.ui
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -35,6 +39,8 @@ import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.comandas.ComandaRoute
+import com.appresso.app.ui.comandas.AvisosComandaListaViewModel
+import com.appresso.app.ui.comandas.BannerComandasListas
 import com.appresso.app.ui.comandas.ComandaViewModel
 import com.appresso.app.ui.comandas.ListadoComandasRoute
 import com.appresso.app.ui.comandas.ListadoComandasViewModel
@@ -72,6 +78,7 @@ import com.appresso.app.tiemporeal.MedidorCocina
 import com.appresso.app.tiemporeal.Topicos
 import com.appresso.app.tiemporeal.cambiosDeCatalogo
 import com.appresso.app.tiemporeal.EstadoConexion
+import com.appresso.app.tiemporeal.cambiosDeAvisoLista
 import com.appresso.app.tiemporeal.cambiosDeCocina
 import com.appresso.app.tiemporeal.comoResincronizacion
 import com.appresso.app.tiemporeal.respaldoSinConexion
@@ -128,26 +135,102 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
         snackbarHost = { SnackbarHost(snackbar, modifier = Modifier.navigationBarsPadding()) },
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            when (val destino = destinoPara(sesion, abierta)) {
-                Destino.Login -> PantallasPublicas(contenedor)
+            val destino = destinoPara(sesion, abierta)
+            // El mesero ve el aviso «comanda lista» en toda la app, hasta que lo atienda (5.2.1, RF-25).
+            val rolDelAviso = (destino as? Destino.Inicio)?.rol ?: (destino as? Destino.Seccion)?.rol
+            ConAvisoComandaLista(
+                activo = rolDelAviso != null && puede(rolDelAviso, Accion.RECIBIR_AVISO_COMANDA_LISTA),
+                contenedor = contenedor,
+                token = sesion?.token,
+            ) {
+                when (destino) {
+                    Destino.Login -> PantallasPublicas(contenedor)
 
-                is Destino.Inicio -> InicioScreen(
-                    nombre = destino.nombre,
-                    rol = destino.rol,
-                    opciones = destino.opciones,
-                    onAbrir = { abierta = it },
-                    onCerrarSesion = { contenedor.almacenSesion.borrar() },
-                    productosConStockBajo = if (puede(destino.rol, Accion.GESTIONAR_INVENTARIO)) {
-                        observarStockBajo(contenedor, sesion?.token)
-                    } else emptyList(),
-                )
+                    is Destino.Inicio -> InicioScreen(
+                        nombre = destino.nombre,
+                        rol = destino.rol,
+                        opciones = destino.opciones,
+                        onAbrir = { abierta = it },
+                        onCerrarSesion = { contenedor.almacenSesion.borrar() },
+                        productosConStockBajo = if (puede(destino.rol, Accion.GESTIONAR_INVENTARIO)) {
+                            observarStockBajo(contenedor, sesion?.token)
+                        } else emptyList(),
+                    )
 
-                is Destino.Seccion -> {
-                    BackHandler { abierta = null }
-                    Seccion(destino, contenedor, token = sesion?.token, onVolver = { abierta = null })
+                    is Destino.Seccion -> {
+                        BackHandler { abierta = null }
+                        Seccion(destino, contenedor, token = sesion?.token, onVolver = { abierta = null })
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Pone encima de [contenido] la franja «Comanda lista» del mesero (5.2.1, SCRUM-150) cuando [activo].
+ *
+ * Escucha los cambios de comandas por su propia conexión en vivo (no la de las pantallas, que se detiene
+ * al cerrarlas); mientras no haya conexión relee cada 5 s, igual que cocina. Con la franja visible, el
+ * contenido cede la barra de estado a la franja para no duplicar el espacio.
+ */
+@Composable
+private fun ConAvisoComandaLista(
+    activo: Boolean,
+    contenedor: ContenedorApp,
+    token: String?,
+    contenido: @Composable () -> Unit,
+) {
+    if (!activo) {
+        contenido()
+        return
+    }
+    val contexto = LocalContext.current
+    val ciclo = LocalLifecycleOwner.current.lifecycle
+    val conexion = remember(contenedor, token) { contenedor.tiempoRealDeAvisos(contexto) }
+    DisposableEffect(conexion, ciclo) {
+        ciclo.addObserver(conexion)
+        onDispose {
+            ciclo.removeObserver(conexion)
+            conexion.detener()
+        }
+    }
+    // Un medidor por visita; cada cambio se mide hasta que el aviso está en pantalla (SCRUM-151).
+    // `adb logcat -s AvisoMesero`.
+    val medidor = remember { MedidorCocina(registro = { Log.i("AvisoMesero", it) }) }
+    val viewModel: AvisosComandaListaViewModel = viewModel(
+        key = "avisos-lista-$token",
+        factory = AvisosComandaListaViewModel.factory(
+            contenedor.comandasRepository,
+            contenedor.almacenAtendidas(contexto),
+            medidor,
+        ),
+    )
+    LifecycleStartEffect(viewModel) {
+        viewModel.reanudar()
+        onStopOrDispose { viewModel.pausar() }
+    }
+    val cambios = remember(conexion) {
+        merge(
+            conexion.eventos.cambiosDeAvisoLista(),
+            conexion.resincronizar.comoResincronizacion(),
+            conexion.estado.filter { it.estado == EstadoConexion.CONECTADO }.comoResincronizacion(),
+            conexion.estado.respaldoSinConexion(),
+        )
+    }
+    LaunchedEffect(viewModel, cambios) { cambios.collect { viewModel.alCambiar(it) } }
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        BannerComandasListas(
+            avisos = estado.avisos,
+            desactualizado = estado.desactualizado,
+            onAtender = viewModel::atender,
+        )
+        Box(
+            Modifier
+                .weight(1f)
+                .then(if (estado.avisos.isNotEmpty()) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+        ) { contenido() }
     }
 }
 
@@ -246,7 +329,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
 
         Opcion.MENU -> MenuSeccion(contenedor, token, onVolver)
 
-        Opcion.COCINA -> CocinaSeccion(contenedor, token, onVolver)
+        Opcion.COCINA -> CocinaSeccion(destino.rol, contenedor, token, onVolver)
 
         Opcion.MESAS_Y_COMANDAS -> MesasYComandasSeccion(destino.rol, contenedor, token, onVolver)
 
@@ -415,7 +498,7 @@ private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () 
  * (SCRUM-115), y el indicador de la pantalla lo avisa (RNF-21). Nada de esto requiere tocar la pantalla.
  */
 @Composable
-private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+private fun CocinaSeccion(rol: Rol, contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
     val contexto = LocalContext.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
     val tiempoReal = remember(contenedor) { contenedor.tiempoReal(contexto, Topicos.COMANDAS) }
@@ -441,7 +524,12 @@ private fun CocinaSeccion(contenedor: ContenedorApp, token: String?, onVolver: (
     val visita = rememberSaveable { UUID.randomUUID().toString() }
     val viewModel: CocinaViewModel = viewModel(
         key = "cocina-$token-$visita",
-        factory = CocinaViewModel.factory(contenedor.cocinaRepository, medidor),
+        factory = CocinaViewModel.factory(
+            contenedor.cocinaRepository,
+            medidor,
+            // RF-25: solo cocinero y administrador ven los botones de estado.
+            puedeCambiarEstado = puede(rol, Accion.CAMBIAR_ESTADO_PREPARACION),
+        ),
     )
     LifecycleStartEffect(viewModel) {
         viewModel.reanudarActualizaciones()

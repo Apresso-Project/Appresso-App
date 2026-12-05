@@ -40,6 +40,26 @@ public final class PoliticaTransiciones {
 		};
 	}
 
+	/** Los dos estados a los que cocina puede llevar una comanda (RF-25). */
+	public static boolean esDeCocina(EstadoComanda destino) {
+		return destino == EstadoComanda.EN_PREPARACION || destino == EstadoComanda.LISTA;
+	}
+
+	/**
+	 * Valida un cambio pedido desde la pantalla de cocina (RF-25): solo {@code ENVIADA → EN_PREPARACION} y
+	 * {@code EN_PREPARACION → LISTA}, y solo cocinero o administrador. Cualquier otra transición (enviar,
+	 * cerrar, saltar o retroceder) se rechaza aunque la política general la permitiera a otro rol.
+	 *
+	 * @throws TransicionInvalidaException si no es una de las dos transiciones de cocina o el rol no corresponde
+	 */
+	public static void validarPreparacion(EstadoComanda actual, EstadoComanda nuevo, Rol rol) {
+		if (!esDeCocina(nuevo)) {
+			throw new TransicionInvalidaException(
+					"Desde cocina solo se puede iniciar la preparación o marcar la comanda como lista");
+		}
+		validar(actual, nuevo, rol);
+	}
+
 	/**
 	 * Valida la transición y el rol.
 	 *

@@ -157,6 +157,28 @@ Cuerpo opcional: `{"motivo": "El cliente se fue"}` (hasta 200 caracteres; queda 
 
 El historial registra el estado anterior, la fecha, el usuario y el motivo, si se indicó. Una comanda cancelada queda cerrada sin pago y el servidor rechaza cualquier cobro posterior.
 
+## Cocina: iniciar y terminar la preparación (RF-25)
+
+### `PATCH /api/comandas/{id}/preparacion` (SCRUM-148, HU 5.2.1)
+
+Endpoint de la pantalla de cocina. Solo **cocinero** y **administrador**; mesero, cajero y cliente reciben `403`, y sin sesión `401`.
+
+```json
+{ "estado": "EN_PREPARACION" }   // o "LISTA"
+```
+
+| Estado actual | Destino pedido | Resultado |
+|---|---|---|
+| ENVIADA | EN_PREPARACION | 200, devuelve la comanda |
+| EN_PREPARACION | LISTA | 200, devuelve la comanda |
+| cualquier otro par (saltar pasos, repetir, retroceder, PENDIENTE, ENVIADA, CERRADA) | | 400 `{mensaje}`, no cambia nada y no se publica evento |
+
+- Estado ausente o inventado: 400. Comanda inexistente: 404.
+- El genérico `PATCH /comandas/{id}/estado` sigue existiendo (lo usa el mesero para enviar), pero la pantalla de cocina usa solo este endpoint.
+- **Registro (RF-27):** cada cambio guarda en `HistorialComanda` el estado anterior y el nuevo, la descripción ("Preparación iniciada" / "Comanda lista"), el **usuario** y la **fecha y hora**.
+- **Tiempo real (RF-26):** tras confirmar la transacción se publica `COMANDA_ESTADO_CAMBIADO` en `/topic/comandas`, que recibe el dispositivo del mesero sin recargar.
+- Pruebas: `PreparacionCocinaTest`.
+
 ## Mesas (RF-64)
 
 | Método y ruta | Quién | Descripción | Respuesta |

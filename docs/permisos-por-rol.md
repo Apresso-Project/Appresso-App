@@ -55,6 +55,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | GET | `/api/mesas/**` | ✅ | | ✅ | | | RF-15, RF-64 |
 | POST | `/api/mesas` (crear mesa) | ✅ | | | | | RF-64 |
 | Otros | `/api/mesas/**` | | | | | | — |
+| PATCH | `/api/comandas/*/preparacion` (cocina: iniciar y terminar, [5.2.1](api-comandas.md#cocina-iniciar-y-terminar-la-preparación-rf-25)) | ✅ | | | ✅ | | RF-25 |
 | PATCH | `/api/comandas/*/estado` ([qué estado pone cada rol](api-comandas.md#ciclo-de-vida)) | ✅ | ✅ | ✅ | ✅ | | RF-25, RF-COMANDA-ESTADO |
 | POST | `/api/comandas` | ✅ | | ✅ | | | RF-15 |
 | POST | `/api/comandas/*/productos` (agregar productos) | ✅ | | ✅ | | | RF-16, RF-20 |

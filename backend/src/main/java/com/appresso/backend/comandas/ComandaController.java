@@ -107,4 +107,15 @@ public class ComandaController {
 		return servicio.cambiarEstado(id, solicitud.estado(), yo.id());
 	}
 
+	/**
+	 * Cocina avanza la comanda (RF-25): {@code {"estado":"EN_PREPARACION"}} al iniciar y
+	 * {@code {"estado":"LISTA"}} al terminar. Solo cocinero y administrador (403 a los demás); cualquier
+	 * otra transición (enviar, cerrar, saltar o retroceder) responde 400.
+	 */
+	@PatchMapping("/{id}/preparacion")
+	public ComandaRespuesta cambiarPreparacion(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.cambiarPreparacion(id, solicitud.estado(), yo.id());
+	}
+
 }

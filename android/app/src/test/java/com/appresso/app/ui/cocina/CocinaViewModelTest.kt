@@ -481,12 +481,152 @@ class CocinaViewModelTest {
         assertEquals(0, medidor.cantidad())
     }
 
+    // ------------------------------------------------------------------ 5.2.1: avanzar el estado (SCRUM-149)
+
+    private fun vmConPermiso(puede: Boolean = true) = CocinaViewModel(repo, puedeCambiarEstado = puede)
+
+    @Test
+    fun `iniciar la preparacion pide en preparacion y vuelve a leer la lista del servidor`() {
+        val otro = vmConPermiso()
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.EN_PREPARACION), comanda(2)))
+        val antes = repo.consultas
+
+        otro.avanzar(1)
+
+        assertEquals(listOf(1L to EstadoCocina.EN_PREPARACION), repo.avances)
+        assertEquals(antes + 1, repo.consultas)
+        assertEquals(EstadoCocina.EN_PREPARACION, otro.estado.value.comandas.first().estado)
+        assertTrue(otro.estado.value.avanzando.isEmpty())
+        assertNull(otro.estado.value.errorAvance)
+    }
+
+    @Test
+    fun `marcar como lista pide lista desde en preparacion`() {
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.EN_PREPARACION)))
+        val otro = vmConPermiso()
+
+        otro.avanzar(1)
+
+        assertEquals(listOf(1L to EstadoCocina.LISTA), repo.avances)
+    }
+
+    @Test
+    fun `una comanda lista ya no avanza y una desconocida tampoco`() {
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.LISTA)))
+        val otro = vmConPermiso()
+
+        otro.avanzar(1)
+        otro.avanzar(99)
+
+        assertTrue(repo.avances.isEmpty())
+    }
+
+    @Test
+    fun `sin permiso de cocina no se envia ningun cambio`() {
+        val otro = vmConPermiso(puede = false)
+
+        assertFalse(otro.estado.value.puedeCambiarEstado)
+        otro.avanzar(1)
+
+        assertTrue(repo.avances.isEmpty())
+    }
+
+    @Test
+    fun `un segundo toque mientras el primero esta en camino no envia otro cambio`() {
+        val otro = vmConPermiso()
+        val espera = CompletableDeferred<ResultadoCatalogo<Unit>>()
+        repo.avanceEnEspera = espera
+
+        otro.avanzar(1)
+        assertEquals(setOf(1L), otro.estado.value.avanzando)
+        otro.avanzar(1)
+
+        assertEquals(1, repo.avances.size)
+        espera.complete(ResultadoCatalogo.Exito(Unit))
+        assertTrue(otro.estado.value.avanzando.isEmpty())
+    }
+
+    @Test
+    fun `un rechazo por estado viejo avisa y relee la lista`() {
+        val otro = vmConPermiso()
+        repo.resultadoAvance = ResultadoCatalogo.DatosInvalidos("ya no", emptyMap())
+        val antes = repo.consultas
+
+        otro.avanzar(1)
+
+        assertEquals(ErrorAvance.YaCambio, otro.estado.value.errorAvance)
+        assertEquals(antes + 1, repo.consultas)
+    }
+
+    @Test
+    fun `un conflicto tambien se explica como cambio previo`() {
+        val otro = vmConPermiso()
+        repo.resultadoAvance = ResultadoCatalogo.Conflicto("x", emptyMap())
+
+        otro.avanzar(1)
+
+        assertEquals(ErrorAvance.YaCambio, otro.estado.value.errorAvance)
+    }
+
+    @Test
+    fun `sin conexion el aviso queda, la lista se conserva y no se relee`() {
+        val otro = vmConPermiso()
+        repo.resultadoAvance = ResultadoCatalogo.SinConexion
+        val antes = repo.consultas
+
+        otro.avanzar(1)
+
+        assertEquals(ErrorAvance.SinConexion, otro.estado.value.errorAvance)
+        assertEquals(antes, repo.consultas)
+        assertEquals(listOf(1L, 2L), otro.estado.value.comandas.map { it.id })
+        assertTrue(otro.estado.value.avanzando.isEmpty())
+    }
+
+    @Test
+    fun `permiso denegado muestra el mensaje del servidor y 404 relee la lista`() {
+        val otro = vmConPermiso()
+        repo.resultadoAvance = ResultadoCatalogo.SinPermiso("Sin permiso")
+        otro.avanzar(1)
+        assertEquals(ErrorAvance.SinPermiso("Sin permiso"), otro.estado.value.errorAvance)
+
+        repo.resultadoAvance = ResultadoCatalogo.NoEncontrado
+        otro.avanzar(1)
+        assertEquals(ErrorAvance.NoExiste, otro.estado.value.errorAvance)
+    }
+
+    @Test
+    fun `lograr un avance quita el aviso de error anterior y descartarlo lo oculta`() {
+        val otro = vmConPermiso()
+        repo.resultadoAvance = ResultadoCatalogo.ErrorDelServidor
+        otro.avanzar(1)
+        assertEquals(ErrorAvance.ErrorDelServidor, otro.estado.value.errorAvance)
+
+        otro.descartarErrorAvance()
+        assertNull(otro.estado.value.errorAvance)
+
+        repo.resultadoAvance = ResultadoCatalogo.ErrorDelServidor
+        otro.avanzar(1)
+        repo.resultadoAvance = ResultadoCatalogo.Exito(Unit)
+        otro.avanzar(1)
+        assertNull(otro.estado.value.errorAvance)
+    }
+
     private class RepositorioFalso : CocinaRepository {
         var resultado: ResultadoCatalogo<List<ComandaCocina>> = ResultadoCatalogo.Exito(emptyList())
         var enEspera: CompletableDeferred<ResultadoCatalogo<List<ComandaCocina>>>? = null
         var consultas = 0
         var activas = 0
         var maxActivas = 0
+
+        /** Cada avance pedido (id, destino), en orden. */
+        val avances = ArrayList<Pair<Long, EstadoCocina>>()
+        var resultadoAvance: ResultadoCatalogo<Unit> = ResultadoCatalogo.Exito(Unit)
+        var avanceEnEspera: CompletableDeferred<ResultadoCatalogo<Unit>>? = null
+
+        override suspend fun cambiarPreparacion(id: Long, destino: EstadoCocina): ResultadoCatalogo<Unit> {
+            avances.add(id to destino)
+            return avanceEnEspera?.await() ?: resultadoAvance
+        }
 
         override suspend fun consultar(): ResultadoCatalogo<List<ComandaCocina>> {
             consultas++

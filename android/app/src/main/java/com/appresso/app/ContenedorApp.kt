@@ -1,6 +1,8 @@
 package com.appresso.app
 
 import android.content.Context
+import com.appresso.app.data.comandas.AlmacenAtendidas
+import com.appresso.app.data.comandas.AlmacenAtendidasPreferencias
 import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AuthRepository
 import com.appresso.app.data.auth.AuthRepositoryRemoto
@@ -106,6 +108,10 @@ class ContenedorApp(
 
     private val conexionesTiempoReal = mutableMapOf<String, ConexionTiempoReal>()
 
+    private companion object {
+        const val CLAVE_AVISOS = "avisos-comanda-lista"
+    }
+
     /**
      * Reutiliza la conexión del tópico que necesita cada pantalla. Cada CONNECT toma el token de
      * la sesión actual. El menú y el inventario solo requieren eventos del catálogo.
@@ -120,6 +126,30 @@ class ContenedorApp(
                 token = { almacenSesion.sesion.value?.token },
             )
         }
+
+    /**
+     * Conexión propia del aviso «comanda lista» del mesero (5.2.1). Es distinta de la que usan las pantallas
+     * ([tiempoReal]) porque estas la detienen al cerrarse y el aviso debe seguir escuchando en toda la app.
+     */
+    @Synchronized
+    fun tiempoRealDeAvisos(context: Context): ConexionTiempoReal =
+        conexionesTiempoReal.getOrPut(CLAVE_AVISOS) {
+            ConexionTiempoReal(
+                context.applicationContext,
+                urlTiempoReal(urlBase),
+                topicos = setOf(Topicos.COMANDAS),
+                token = { almacenSesion.sesion.value?.token },
+            )
+        }
+
+    /** Qué avisos «comanda lista» ya atendió el mesero en este dispositivo. */
+    @Synchronized
+    fun almacenAtendidas(context: Context): AlmacenAtendidas =
+        atendidas ?: AlmacenAtendidasPreferencias(
+            context.applicationContext.getSharedPreferences("avisos_comanda_lista", Context.MODE_PRIVATE),
+        ).also { atendidas = it }
+
+    private var atendidas: AlmacenAtendidas? = null
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))

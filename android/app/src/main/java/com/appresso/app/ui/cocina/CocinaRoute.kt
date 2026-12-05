@@ -64,6 +64,8 @@ fun CocinaRoute(
         modifier = modifier,
         ahora = ahora,
         onDescartarAviso = viewModel::descartarAviso,
+        onAvanzar = viewModel::avanzar,
+        onDescartarErrorAvance = viewModel::descartarErrorAvance,
     )
 }
 
