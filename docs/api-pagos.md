@@ -72,7 +72,7 @@ La app muestra el `mensaje` del servidor y refresca el detalle de la comanda des
 
 Todo ocurre en una sola transacción: si algo falla, no queda nada a medias.
 
-> Mostrar el código QR no crea ningún registro: el pago existe solo cuando se confirma. El QR y su pantalla son del entregable 6.2.1.
+> Mostrar el código QR no crea ningún registro: el pago existe solo cuando se confirma. El QR y su pantalla son del entregable 6.2.1 ([api-qr-transferencia.md](api-qr-transferencia.md)).
 
 ## Saldos
 
@@ -130,4 +130,4 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - Si el resultado es incierto, la pantalla conserva el identificador, el medio y el importe revisado. El reintento envía los mismos datos y devuelve el pago anterior si ya estaba registrado.
 - Una doble pulsación no envía dos pagos (el botón se deshabilita y el ViewModel ignora la segunda llamada).
 - «Cobros» consulta la comanda por número mediante `GET /api/comandas/{id}`. Cuando está `LISTA` y tiene un importe positivo, la pantalla y el diálogo muestran el importe revisado y permiten confirmar.
-- Pendiente (6.2.1): mostrar el código QR antes de confirmar una transferencia.
+- Al elegir transferencia, la pantalla muestra el QR del establecimiento antes de confirmar (6.2.1). Ver [api-qr-transferencia.md](api-qr-transferencia.md).
