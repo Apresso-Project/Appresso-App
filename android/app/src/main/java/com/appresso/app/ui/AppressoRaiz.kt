@@ -293,6 +293,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             consultarComanda = contenedor.comandasRepository::consultarComanda,
             cambiosComandas = cambiosDeComandas(contenedor, token),
             onVolver = onVolver,
+            qrRepositorio = contenedor.qrPagoRepository,
         )
 
         else -> SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
