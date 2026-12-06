@@ -22,6 +22,7 @@ import com.appresso.app.data.auth.Rol
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.pagos.PagosRepository
+import com.appresso.app.data.pagos.QrPagoRepository
 import com.appresso.app.R
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.theme.Espresso
@@ -30,7 +31,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 /**
- * Sección «Cobros» del menú. Busca la comanda por número y abre su confirmación de pago.
+ * Sección «Cobros» del menú. Busca la comanda por número y abre su confirmación de pago. Con
+ * transferencia, la confirmación muestra el QR del establecimiento ([qrRepositorio], 6.2.1).
  */
 @Composable
 fun CobrosRoute(
@@ -41,6 +43,7 @@ fun CobrosRoute(
     cambiosComandas: Flow<Long?>,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    qrRepositorio: QrPagoRepository? = null,
 ) {
     var texto by rememberSaveable(token) { mutableStateOf("") }
     var comandaId by rememberSaveable(token) { mutableStateOf<Long?>(null) }
@@ -51,7 +54,7 @@ fun CobrosRoute(
         // con un identificador de operación nuevo.
         val viewModel: PagoViewModel = viewModel(
             key = "pago-$token-$id",
-            factory = PagoViewModel.factory(id, rol, repositorio, consultarComanda),
+            factory = PagoViewModel.factory(id, rol, repositorio, consultarComanda, qrRepositorio),
         )
         LaunchedEffect(cambiosComandas, viewModel) {
             cambiosComandas.collect { afectada ->

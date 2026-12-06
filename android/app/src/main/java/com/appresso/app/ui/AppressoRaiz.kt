@@ -295,6 +295,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             consultarComanda = contenedor.comandasRepository::consultarComanda,
             cambiosComandas = cambiosDeComandas(contenedor, token),
             onVolver = onVolver,
+            qrRepositorio = contenedor.qrPagoRepository,
         )
 
         // El cajero también entra a «Caja» (para el cierre de la jornada, aún sin módulo), pero los

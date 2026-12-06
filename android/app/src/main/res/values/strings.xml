@@ -540,6 +540,20 @@
     <string name="pago_error_conflicto">La comanda no se puede pagar en este momento.</string>
     <string name="pago_error_datos">Revisa los datos del pago.</string>
 
+    <!-- 6.2.1: QR de pago por transferencia -->
+    <string name="qr_cargando">Cargando el código QR de pago…</string>
+    <string name="qr_instruccion_escanear">Pide al cliente que escanee este código con la app de su banco.</string>
+    <string name="qr_descripcion">Código QR para pagar por transferencia</string>
+    <string name="qr_descripcion_con_nombre">Código QR para pagar por transferencia a %1$s</string>
+    <string name="qr_cuenta_de">Cuenta de destino: %1$s</string>
+    <string name="qr_instruccion_comprobante">Cuando el cliente te muestre el comprobante, revisa el valor y la cuenta de destino. Después pulsa «Confirmar pago».</string>
+    <string name="qr_no_configurado">Falta configurar el QR de pago. Pide al administrador que lo registre.</string>
+    <string name="qr_error_sin_conexion">Sin conexión. No se pudo cargar el código QR.</string>
+    <string name="qr_error_imagen">No se pudo mostrar la imagen del QR. Revisa la conexión o pide al administrador que revise el QR configurado.</string>
+    <string name="qr_error_sin_permiso">Tu rol no puede ver el código QR de pago.</string>
+    <string name="qr_error_servidor">Algo salió mal al cargar el código QR.</string>
+    <string name="qr_reintentar">Volver a cargar el QR</string>
+
     <!-- Caja: ingresos y retiros directos del administrador (6.3.1) -->
     <string name="caja_instruccion">Registra el efectivo que entra o sale de la caja sin pasar por una comanda.</string>
     <string name="caja_saldo">Saldo en efectivo</string>

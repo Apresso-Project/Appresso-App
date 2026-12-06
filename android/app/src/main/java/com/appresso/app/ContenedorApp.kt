@@ -31,11 +31,14 @@ import com.appresso.app.data.remote.CatalogoApi
 import com.appresso.app.data.remote.BusEventosRed
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.PagosRepositoryRemoto
+import com.appresso.app.data.pagos.QrPagoRepository
+import com.appresso.app.data.pagos.QrPagoRepositoryRemoto
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
+import com.appresso.app.data.remote.QrPagoApi
 import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
@@ -129,6 +132,14 @@ class ContenedorApp(
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
+    }
+
+    /**
+     * QR de pago por transferencia (6.2.1). La dirección se pide al backend con el token; la imagen
+     * se descarga con un cliente aparte, sin token, porque puede estar en otro servidor.
+     */
+    val qrPagoRepository: QrPagoRepository by lazy {
+        QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente())
     }
 
     /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */

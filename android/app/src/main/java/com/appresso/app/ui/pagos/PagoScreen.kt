@@ -31,7 +31,9 @@ import com.appresso.app.ui.theme.Success
 
 /**
  * Confirmación de pago (SCRUM-110): resumen de la comanda, elección del medio (efectivo o
- * transferencia, según el rol) y botón para confirmar. Al registrarse el pago muestra el resultado.
+ * transferencia, según el rol) y botón para confirmar. Con transferencia muestra el QR del
+ * establecimiento (6.2.1) y el mismo botón sirve para confirmar tras revisar el comprobante.
+ * Al registrarse el pago muestra el resultado.
  * Sin lógica: todo viene de [PagoViewModel].
  */
 @Composable
@@ -42,6 +44,7 @@ fun PagoScreen(
     onActualizar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    onReintentarQr: () -> Unit = {},
 ) {
     PantallaProvisional(titulo = stringResource(R.string.pago_titulo), modifier = modifier) {
         val pagado = estado.pagado
@@ -155,6 +158,10 @@ fun PagoScreen(
                             )
                         }
                     }
+                }
+
+                if (estado.mostrarQr) {
+                    SeccionQrTransferencia(estado = estado.qr, onReintentar = onReintentarQr)
                 }
 
                 estado.error?.let {
