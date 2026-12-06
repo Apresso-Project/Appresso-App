@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.appresso.backend.seguridad.UsuarioAutenticado;
@@ -13,8 +14,9 @@ import com.appresso.backend.seguridad.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
 /**
- * Consulta de saldos (RF-39), ingresos (RF-32) y retiros directos (RF-33) de efectivo. Solo el
- * administrador, según {@code PoliticaPermisos}. Contrato en docs/api-pagos.md.
+ * Consulta de saldos (RF-39), ingresos (RF-32) y retiros directos (RF-33) de efectivo, solo del
+ * administrador, e historial de movimientos (RF-37), del administrador y del cajero, según
+ * {@code PoliticaPermisos}. Contratos en docs/api-pagos.md y docs/api-solicitudes-retiro.md.
  */
 @RestController
 @RequestMapping("/api/caja")
@@ -22,15 +24,26 @@ public class CajaController {
 
 	private final SaldoCajaService saldos;
 	private final MovimientoCajaService movimientos;
+	private final HistorialCajaService historial;
 
-	public CajaController(SaldoCajaService saldos, MovimientoCajaService movimientos) {
+	public CajaController(SaldoCajaService saldos, MovimientoCajaService movimientos, HistorialCajaService historial) {
 		this.saldos = saldos;
 		this.movimientos = movimientos;
+		this.historial = historial;
 	}
 
 	@GetMapping("/saldos")
 	public SaldosRespuesta saldos() {
 		return saldos.saldos();
+	}
+
+	/** Historial de pagos, ingresos y retiros, del más reciente al más antiguo (6.3.2, RF-37). */
+	@GetMapping("/movimientos")
+	public HistorialCajaRespuesta consultarHistorial(@RequestParam(defaultValue = "0") int pagina,
+			@RequestParam(defaultValue = "" + HistorialCajaService.TAMANO_POR_DEFECTO) int tamano,
+			@RequestParam(required = false) TipoMovimientoCaja tipo,
+			@RequestParam(required = false) Long jornadaId, @AuthenticationPrincipal UsuarioAutenticado yo) {
+		return historial.consultar(pagina, tamano, tipo, jornadaId, yo.id());
 	}
 
 	@PostMapping("/ingresos")

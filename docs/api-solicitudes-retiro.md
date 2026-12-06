@@ -82,3 +82,62 @@ Respuesta **200**: la solicitud con su nuevo estado, `resueltaPorId`, `resueltaP
 **Qué pasa al rechazar.** La solicitud pasa a `RECHAZADA` con el administrador y la fecha, y queda la auditoría `SOLICITUD_RETIRO_RECHAZADA`. No se crea ningún movimiento y el saldo queda igual.
 
 Las decisiones se atienden una a la vez, con el mismo bloqueo de los ingresos y retiros directos: si dos administradores deciden la misma solicitud al mismo tiempo, solo gana el primero y el segundo recibe 409; una aprobación tampoco puede gastar el efectivo que ya usó otro retiro.
+
+## Historial de movimientos de caja (SCRUM-165)
+
+`GET /api/caja/movimientos` — administrador y cajero (RF-37). Los demás roles reciben 403.
+
+| Parámetro | Por defecto | Qué hace |
+|---|---|---|
+| `pagina` | `0` | Número de página, desde 0 |
+| `tamano` | `50` | Movimientos por página, de 1 a 200 |
+| `tipo` | (todos) | `PAGO`, `INGRESO` o `RETIRO` |
+| `jornadaId` | (todas) | Solo los de una jornada. **Solo el administrador**: el cajero siempre ve la jornada actual |
+
+- El **administrador** ve todo el historial.
+- El **cajero** ve solo los movimientos de la jornada actual (la abierta; si no hay, la última), para revisar lo registrado en su turno.
+- Orden: del más reciente al más antiguo.
+
+Respuesta **200**:
+
+```json
+{
+  "movimientos": [
+    {
+      "id": 41,
+      "tipo": "RETIRO",
+      "medio": "EFECTIVO",
+      "valor": 1000.00,
+      "concepto": "Compra de hielo",
+      "fecha": "2026-12-06T20:05:00Z",
+      "jornadaId": 2,
+      "registradoPorId": 3,
+      "registradoPorNombre": "Carlos Cajero",
+      "autorizadoPorId": 1,
+      "autorizadoPorNombre": "Laura Administradora",
+      "comandaId": null,
+      "solicitudRetiroId": 7
+    }
+  ],
+  "pagina": 0,
+  "tamano": 50,
+  "total": 1,
+  "hayMas": false
+}
+```
+
+Qué significa cada dato de trazabilidad según el tipo:
+
+| Tipo | `registradoPor*` (solicitante) | `autorizadoPor*` | Enlace |
+|---|---|---|---|
+| `PAGO` | Quien confirmó el pago | `null` | `comandaId` |
+| `INGRESO` | El administrador que lo registró | `null` | — |
+| `RETIRO` directo | El administrador | El mismo administrador | — |
+| `RETIRO` aprobado | El **cajero** que lo solicitó | El **administrador** que lo aprobó | `solicitudRetiroId` |
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **400** | `Revisa los datos ingresados.` con `campos.pagina` o `campos.tamano` | Página negativa o tamaño fuera de 1 a 200 |
+| **400** | `La solicitud no tiene un formato válido.` | `tipo` que no existe o un número mal escrito |
+
+Las solicitudes rechazadas o pendientes no aparecen aquí porque no movieron dinero; se consultan en `GET /api/solicitudes-retiro`.

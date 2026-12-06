@@ -4,6 +4,9 @@ import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,5 +36,21 @@ public interface MovimientoCajaRepository extends JpaRepository<MovimientoCaja, 
 			where m.medio = :medio
 			""")
 	BigDecimal sumarPorMedio(@Param("medio") MedioPago medio);
+
+	// ---------------------------------------------------------------- historial (6.3.2, RF-37)
+	// Del más reciente al más antiguo, con quién lo registró y quién lo autorizó en la misma consulta.
+
+	@EntityGraph(attributePaths = { "jornada", "registradoPor", "autorizadoPor", "pago", "solicitudRetiro" })
+	Page<MovimientoCaja> findAllByOrderByFechaDescIdDesc(Pageable paginacion);
+
+	@EntityGraph(attributePaths = { "jornada", "registradoPor", "autorizadoPor", "pago", "solicitudRetiro" })
+	Page<MovimientoCaja> findByTipoOrderByFechaDescIdDesc(TipoMovimientoCaja tipo, Pageable paginacion);
+
+	@EntityGraph(attributePaths = { "jornada", "registradoPor", "autorizadoPor", "pago", "solicitudRetiro" })
+	Page<MovimientoCaja> findByJornadaIdOrderByFechaDescIdDesc(Long jornadaId, Pageable paginacion);
+
+	@EntityGraph(attributePaths = { "jornada", "registradoPor", "autorizadoPor", "pago", "solicitudRetiro" })
+	Page<MovimientoCaja> findByJornadaIdAndTipoOrderByFechaDescIdDesc(Long jornadaId, TipoMovimientoCaja tipo,
+			Pageable paginacion);
 
 }
