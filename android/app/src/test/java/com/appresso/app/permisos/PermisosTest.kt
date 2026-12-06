@@ -83,6 +83,9 @@ class PermisosTest {
             Accion.CERRAR_CAJA to Rol.CAJERO, // RF-44
             Accion.DECIDIR_RETIRO to Rol.ADMINISTRADOR, // RF-36
             Accion.CREAR_MESA to Rol.ADMINISTRADOR, // RF-64
+            Accion.VER_SALDOS to Rol.ADMINISTRADOR, // RF-39
+            Accion.REGISTRAR_INGRESO to Rol.ADMINISTRADOR, // RF-32
+            Accion.REGISTRAR_RETIRO to Rol.ADMINISTRADOR, // RF-33
         )
         // El administrador puede además hacer lo de los demás roles (decisión del equipo).
         exclusivas.forEach { (accion, unico) ->

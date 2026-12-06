@@ -19,10 +19,10 @@
     <!-- Login: errores. Sin datos técnicos y sin decir qué dato falló en las credenciales. -->
     <string name="login_error_identifier_invalid">Escribe tu correo (personal) o tu número de documento (clientes).</string>
     <string name="login_error_password_too_long">La contraseña no puede superar 72 caracteres.</string>
-    <string name="login_error_credentials">Credenciales inválidas</string>
+    <string name="login_error_credentials">Credenciales inválidas. Usa tu correo si eres del personal o tu número de documento si eres cliente. Revisa tu contraseña.</string>
     <string name="login_error_locked">Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intenta de nuevo más tarde.</string>
     <string name="login_error_invalid_data">Revisa los datos ingresados.</string>
-    <string name="login_error_no_connection">Sin conexión a Internet. Por favor, verifica tu red.</string>
+    <string name="login_error_no_connection">No se pudo conectar con el servidor de Appresso. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="login_error_server">Algo salió mal. Intenta de nuevo en unos minutos.</string>
     <string name="error_prohibido">No tienes permiso para realizar esta acción.</string>
     <string name="error_sin_conexion">Sin conexión a Internet. Por favor, verifica tu red.</string>
@@ -539,6 +539,7 @@
     <string name="pago_error_no_encontrada">Esa comanda no existe. Revisa el número.</string>
     <string name="pago_error_conflicto">La comanda no se puede pagar en este momento.</string>
     <string name="pago_error_datos">Revisa los datos del pago.</string>
+
     <!-- 6.2.1: QR de pago por transferencia -->
     <string name="qr_cargando">Cargando el código QR de pago…</string>
     <string name="qr_instruccion_escanear">Pide al cliente que escanee este código con la app de su banco.</string>
@@ -552,4 +553,42 @@
     <string name="qr_error_sin_permiso">Tu rol no puede ver el código QR de pago.</string>
     <string name="qr_error_servidor">Algo salió mal al cargar el código QR.</string>
     <string name="qr_reintentar">Volver a cargar el QR</string>
+
+    <!-- Caja: ingresos y retiros directos del administrador (6.3.1) -->
+    <string name="caja_instruccion">Registra el efectivo que entra o sale de la caja sin pasar por una comanda.</string>
+    <string name="caja_saldo">Saldo en efectivo</string>
+    <string name="caja_saldo_cargando">Consultando…</string>
+    <string name="caja_saldo_error">No se pudo consultar el saldo.</string>
+    <string name="caja_ingreso">Registrar ingreso</string>
+    <string name="caja_retiro">Registrar retiro</string>
+    <string name="caja_volver">Volver</string>
+    <string name="caja_valor">Valor</string>
+    <string name="caja_valor_ejemplo">Ejemplo: 50000</string>
+    <string name="caja_fecha">Fecha</string>
+    <string name="caja_fecha_cambiar">Cambiar</string>
+    <string name="caja_fecha_elegir">Elegir</string>
+    <string name="caja_concepto">Concepto</string>
+    <string name="caja_concepto_ejemplo_ingreso">Ejemplo: base para cambio</string>
+    <string name="caja_concepto_ejemplo_retiro">Ejemplo: pago al proveedor</string>
+    <string name="caja_registrando">Registrando</string>
+    <string name="caja_reintentar">Reintentar</string>
+    <string name="caja_pendiente">Queda un registro por verificar. Reintenta con los mismos datos: no se registrará dos veces.</string>
+    <string name="caja_error_almacen">No se pudo guardar o recuperar la operación en este dispositivo. Reintenta para continuar.</string>
+    <string name="caja_confirmar_ingreso">¿Registrar un ingreso de %1$s?</string>
+    <string name="caja_confirmar_retiro">¿Registrar un retiro de %1$s?</string>
+    <string name="caja_confirmar_aviso">Cambia el saldo en efectivo de inmediato y no se puede editar después.</string>
+    <string name="caja_confirmar_si">Sí, registrar</string>
+    <string name="caja_cancelar">Cancelar</string>
+    <string name="caja_ingreso_registrado">Ingreso registrado</string>
+    <string name="caja_retiro_registrado">Retiro registrado</string>
+    <string name="caja_registrado_por">Registrado por %1$s</string>
+    <string name="caja_listo">Listo</string>
+    <string name="caja_error_obligatorio">Este campo es obligatorio.</string>
+    <string name="caja_error_valor">Escribe el valor solo con números, sin puntos de miles y con hasta 2 decimales. Ejemplo: 50000 o 50000,50.</string>
+    <string name="caja_error_valor_positivo">El valor debe ser mayor que cero.</string>
+    <string name="caja_error_fecha_futura">La fecha no puede ser futura.</string>
+    <string name="caja_error_concepto_largo">El concepto no puede superar %1$d caracteres.</string>
+    <string name="caja_error_sin_conexion">Sin conexión. No sabemos si se registró: reintenta, no se registrará dos veces.</string>
+    <string name="caja_error_servidor">Algo salió mal. Reintenta: si ya se registró, no se registrará otra vez.</string>
+    <string name="caja_error_rechazado">No se pudo registrar el movimiento.</string>
 </resources>
