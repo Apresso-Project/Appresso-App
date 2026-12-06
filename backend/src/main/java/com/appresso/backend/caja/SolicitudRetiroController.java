@@ -5,6 +5,8 @@ import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,6 +44,13 @@ public class SolicitudRetiroController {
 	public List<SolicitudRetiroRespuesta> listar(@RequestParam(required = false) EstadoSolicitudRetiro estado,
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return servicio.listar(estado, yo.id());
+	}
+
+	/** Solo el administrador. 409 si ya estaba resuelta o si el efectivo no alcanza para aprobarla. */
+	@PatchMapping("/{id}/decision")
+	public SolicitudRetiroRespuesta decidir(@PathVariable Long id, @Valid @RequestBody DecisionSolicitudRetiro cuerpo,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.decidir(id, cuerpo.decision(), yo.id());
 	}
 
 }

@@ -44,6 +44,11 @@ public class CajaExceptionHandler {
 				.body(new ErrorRespuesta(e.getMessage(), Map.of("valor", e.getMessage())));
 	}
 
+	@ExceptionHandler(SolicitudResueltaException.class)
+	public ResponseEntity<ErrorRespuesta> solicitudResuelta(SolicitudResueltaException e) {
+		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorRespuesta(e.getMessage()));
+	}
+
 	@ExceptionHandler(OperacionRepetidaException.class)
 	public ResponseEntity<ErrorRespuesta> operacionRepetida(OperacionRepetidaException e) {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorRespuesta(e.getMessage()));

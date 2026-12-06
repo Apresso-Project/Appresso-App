@@ -52,3 +52,33 @@ Respuesta **201**:
 - `?estado=PENDIENTE` (opcional): `PENDIENTE`, `APROBADA` o `RECHAZADA`. Otro valor responde 400 `La solicitud no tiene un formato válido.`
 - El **administrador** ve las de todos los cajeros; el **cajero**, solo las suyas.
 - Devuelve las 100 más recientes, de la más nueva a la más antigua, con los mismos campos de la respuesta anterior.
+
+## Aprobar o rechazar una solicitud (SCRUM-164)
+
+`PATCH /api/solicitudes-retiro/{id}/decision` — solo administrador (RF-36). Los demás roles reciben 403.
+
+```json
+{ "decision": "APROBADA" }
+```
+
+`decision`: `APROBADA` o `RECHAZADA`. El administrador es el de la sesión y la fecha la pone el servidor.
+
+Respuesta **200**: la solicitud con su nuevo estado, `resueltaPorId`, `resueltaPorNombre` y `fechaResolucion`.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **400** | `Revisa los datos ingresados.` con `campos.decision` | Falta la decisión o es `PENDIENTE` |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, decisión que no existe o id que no es número |
+| **404** | `La solicitud de retiro no existe.` | No hay una solicitud con ese id |
+| **409** | `Esta solicitud ya fue aprobada y no se puede cambiar.` / `Esta solicitud ya fue rechazada y no se puede cambiar.` | Ya estaba resuelta: una solicitud se decide **una sola vez** |
+| **409** | `El retiro supera el efectivo disponible en caja.` (también en `campos.valor`) | Al aprobar, el valor es mayor que el efectivo en caja. La solicitud **sigue pendiente** |
+
+**Qué pasa al aprobar.** En una sola transacción:
+
+1. Se anota en la jornada actual un movimiento `RETIRO` de `EFECTIVO` por el valor pedido, con el motivo como concepto, el **cajero en `registradoPor`** y el **administrador en `autorizadoPor`**, ligado a la solicitud. El efectivo de `GET /api/caja/saldos` baja de inmediato; las transferencias no cambian.
+2. La solicitud pasa a `APROBADA` con el administrador y la fecha de la decisión.
+3. Queda la auditoría `SOLICITUD_RETIRO_APROBADA`.
+
+**Qué pasa al rechazar.** La solicitud pasa a `RECHAZADA` con el administrador y la fecha, y queda la auditoría `SOLICITUD_RETIRO_RECHAZADA`. No se crea ningún movimiento y el saldo queda igual.
+
+Las decisiones se atienden una a la vez, con el mismo bloqueo de los ingresos y retiros directos: si dos administradores deciden la misma solicitud al mismo tiempo, solo gana el primero y el segundo recibe 409; una aprobación tampoco puede gastar el efectivo que ya usó otro retiro.

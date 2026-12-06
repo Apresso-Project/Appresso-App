@@ -22,16 +22,19 @@ import com.appresso.backend.usuarios.UsuarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
- * Solicitudes de retiro de efectivo del cajero (6.3.2, RF-34). Aunque la ruta ya filtra por rol
- * ({@code PoliticaPermisos}), se vuelve a validar aquí.
+ * Solicitudes de retiro de efectivo del cajero (6.3.2, RF-34 y RF-36). Aunque la ruta ya filtra por
+ * rol ({@code PoliticaPermisos}), se vuelve a validar aquí.
  *
  * <p>Una solicitud nueva queda {@code PENDIENTE} y <b>no crea ningún movimiento</b>: el saldo, que se
  * calcula del libro de caja ({@link SaldoCajaService}), sigue igual hasta que el administrador la
- * apruebe.</p>
+ * apruebe. Al aprobarla se anota el {@code RETIRO} de efectivo en el libro, con el cajero como
+ * solicitante y el administrador como quien lo autorizó (RF-37). Rechazarla no toca el libro. Una
+ * solicitud resuelta ya no cambia.</p>
  *
- * <p>Se atiende una a la vez con el mismo bloqueo de los ingresos y retiros
- * ({@link JornadaRepository#bloquearApertura()}): así un reenvío con el mismo identificador encuentra
- * la solicitud ya guardada (RNF-11).</p>
+ * <p>Todo se atiende una operación a la vez con el mismo bloqueo de los ingresos y retiros
+ * ({@link JornadaRepository#bloquearApertura()}): un reenvío encuentra la solicitud ya guardada
+ * (RNF-11), dos decisiones simultáneas sobre la misma solicitud no pueden ganar las dos y una
+ * aprobación no puede gastar el efectivo que ya usó otro retiro.</p>
  */
 @Service
 public class SolicitudRetiroService {
@@ -46,16 +49,23 @@ public class SolicitudRetiroService {
 	private static final Set<Rol> PUEDEN_SOLICITAR = EnumSet.of(Rol.CAJERO, Rol.ADMINISTRADOR);
 
 	private final SolicitudRetiroRepository solicitudes;
+	private final MovimientoCajaRepository movimientos;
 	private final UsuarioRepository usuarios;
 	private final JornadaRepository jornadas;
+	private final JornadaActualService jornadaActual;
+	private final SaldoCajaService saldos;
 	private final RegistroAuditoriaRepository auditoria;
 	private final Clock reloj;
 
-	public SolicitudRetiroService(SolicitudRetiroRepository solicitudes, UsuarioRepository usuarios,
-			JornadaRepository jornadas, RegistroAuditoriaRepository auditoria, Clock reloj) {
+	public SolicitudRetiroService(SolicitudRetiroRepository solicitudes, MovimientoCajaRepository movimientos,
+			UsuarioRepository usuarios, JornadaRepository jornadas, JornadaActualService jornadaActual,
+			SaldoCajaService saldos, RegistroAuditoriaRepository auditoria, Clock reloj) {
 		this.solicitudes = solicitudes;
+		this.movimientos = movimientos;
 		this.usuarios = usuarios;
 		this.jornadas = jornadas;
+		this.jornadaActual = jornadaActual;
+		this.saldos = saldos;
 		this.auditoria = auditoria;
 		this.reloj = reloj;
 	}
@@ -88,6 +98,62 @@ public class SolicitudRetiroService {
 		auditar(cajero, "SOLICITUD_RETIRO_REGISTRADA", nueva,
 				"Solicitud de retiro pendiente, valor " + valor + ", motivo: " + motivoLimpio);
 		return new Resultado(SolicitudRetiroRespuesta.de(nueva), false);
+	}
+
+	/**
+	 * Aprueba o rechaza una solicitud pendiente (RF-36), una sola vez.
+	 * <ul>
+	 * <li><b>Aprobar</b> anota en la jornada actual un {@code RETIRO} de efectivo por el valor pedido: el
+	 * saldo baja de inmediato. Si el efectivo no alcanza, no se aprueba y la solicitud sigue pendiente.</li>
+	 * <li><b>Rechazar</b> solo cambia el estado: el saldo queda igual.</li>
+	 * </ul>
+	 * En ambos casos quedan el administrador y la fecha de la decisión.
+	 */
+	@Transactional
+	public SolicitudRetiroRespuesta decidir(Long solicitudId, EstadoSolicitudRetiro decision, Long actorId) {
+		Usuario admin = exigirRol(actorId, EnumSet.of(Rol.ADMINISTRADOR));
+		if (decision == null || decision == EstadoSolicitudRetiro.PENDIENTE) {
+			throw new MovimientoInvalidoException("decision", "La decisión debe ser APROBADA o RECHAZADA");
+		}
+		// Primero el bloqueo y después la lectura: así se ve la decisión de quien llegó antes.
+		jornadas.bloquearApertura();
+		SolicitudRetiro solicitud = solicitudes.findById(solicitudId)
+				.orElseThrow(() -> new EntityNotFoundException("La solicitud de retiro no existe."));
+		if (solicitud.resuelta()) {
+			throw new SolicitudResueltaException(solicitud.getEstado());
+		}
+
+		if (decision == EstadoSolicitudRetiro.APROBADA) {
+			Jornada jornada = jornadaActual.obtenerOAbrir(admin, "aprobar una solicitud de retiro");
+			if (solicitud.getValor().compareTo(saldos.efectivoDe(jornada)) > 0) {
+				throw new SaldoInsuficienteException();
+			}
+			MovimientoCaja retiro = new MovimientoCaja();
+			retiro.setJornada(jornada);
+			retiro.setTipo(TipoMovimientoCaja.RETIRO);
+			retiro.setMedio(MedioPago.EFECTIVO);
+			retiro.setValor(solicitud.getValor());
+			retiro.setConcepto(solicitud.getMotivo());
+			retiro.setFecha(reloj.instant());
+			retiro.setRegistradoPor(solicitud.getCajero());
+			retiro.setAutorizadoPor(admin);
+			retiro.setSolicitudRetiro(solicitud);
+			movimientos.save(retiro);
+			resolver(solicitud, EstadoSolicitudRetiro.APROBADA, admin);
+			auditar(admin, "SOLICITUD_RETIRO_APROBADA", solicitud, "Retiro aprobado, valor " + solicitud.getValor()
+					+ ", solicitado por " + solicitud.getCajero().getNombre() + ", movimiento " + retiro.getId());
+		} else {
+			resolver(solicitud, EstadoSolicitudRetiro.RECHAZADA, admin);
+			auditar(admin, "SOLICITUD_RETIRO_RECHAZADA", solicitud, "Retiro rechazado, valor "
+					+ solicitud.getValor() + ", solicitado por " + solicitud.getCajero().getNombre());
+		}
+		return SolicitudRetiroRespuesta.de(solicitud);
+	}
+
+	private void resolver(SolicitudRetiro solicitud, EstadoSolicitudRetiro estado, Usuario admin) {
+		solicitud.setEstado(estado);
+		solicitud.setResueltaPor(admin);
+		solicitud.setFechaResolucion(reloj.instant());
 	}
 
 	/**
