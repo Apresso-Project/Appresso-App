@@ -318,16 +318,18 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             }
         }
 
-        // El cajero pide retiros (RF-34). La vista del administrador llega con SCRUM-168.
+        // El cajero pide retiros y ve los suyos (RF-34); el administrador aprueba o rechaza (RF-36).
         Opcion.SOLICITUDES_RETIRO -> {
-            val esCajero = puede(destino.rol, Accion.SOLICITAR_RETIRO) && !puede(destino.rol, Accion.DECIDIR_RETIRO)
+            val puedeDecidir = puede(destino.rol, Accion.DECIDIR_RETIRO)
+            val esCajero = puede(destino.rol, Accion.SOLICITAR_RETIRO) && !puedeDecidir
             val pendiente = remember(contenedor, token, esCajero) {
                 token?.takeIf { esCajero }
                     ?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.SOLICITUD_RETIRO) }
             }
-            if (token != null && pendiente != null) {
-                val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
-                SolicitudesRetiroRoute(token, repositorio, pendiente, onVolver)
+            if (token != null && (puedeDecidir || pendiente != null)) {
+                val caja = remember(contenedor, token) { contenedor.cajaRepository(token) }
+                val solicitudes = remember(contenedor, token) { contenedor.solicitudesRetiroRepository(token) }
+                SolicitudesRetiroRoute(token, puedeDecidir, caja, solicitudes, pendiente, onVolver)
             } else {
                 SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
             }

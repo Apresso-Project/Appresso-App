@@ -7,6 +7,8 @@ import com.appresso.app.data.auth.AuthRepositoryRemoto
 import com.appresso.app.data.caja.AlmacenMovimientosCaja
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.CajaRepositoryRemoto
+import com.appresso.app.data.caja.SolicitudesRetiroRepository
+import com.appresso.app.data.caja.SolicitudesRetiroRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
 import com.appresso.app.data.clientes.ClientesRepositoryRemoto
 import com.appresso.app.data.cuenta.CuentaClienteRepository
@@ -39,6 +41,7 @@ import com.appresso.app.data.remote.CuentaApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
 import com.appresso.app.data.remote.QrPagoApi
+import com.appresso.app.data.remote.SolicitudesRetiroApi
 import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
@@ -145,4 +148,8 @@ class ContenedorApp(
     /** Ingresos y retiros directos del administrador (6.3.1) y solicitudes de retiro del cajero (6.3.2). */
     fun cajaRepository(token: String): CajaRepository =
         CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
+
+    /** Solicitudes de retiro: el administrador las decide y el cajero ve las suyas (6.3.2). */
+    fun solicitudesRetiroRepository(token: String): SolicitudesRetiroRepository =
+        SolicitudesRetiroRepositoryRemoto(retrofit.create(SolicitudesRetiroApi::class.java), TokenSesionSolicitud(token))
 }

@@ -14,29 +14,48 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.appresso.app.R
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.SolicitudesRetiroRepository
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 
 /**
- * Sección «Solicitudes de retiro» del cajero (6.3.2): pide un retiro de efectivo al administrador
- * con valor y motivo. Usa el mismo formulario de «Caja» ([MovimientoScreen]), así un envío sin
- * respuesta clara se reintenta sin crear dos solicitudes.
+ * Sección «Solicitudes de retiro» (6.3.2).
+ *
+ * - **Administrador** ([puedeDecidir]): las pendientes de todos los cajeros, la más antigua arriba,
+ *   con «Aprobar» y «Rechazar» (RF-36), y debajo las resueltas.
+ * - **Cajero**: pide un retiro con valor y motivo (RF-34) y ve el estado de las suyas. Usa el mismo
+ *   formulario de «Caja» ([MovimientoScreen]), así un envío sin respuesta clara se reintenta sin
+ *   crear dos solicitudes. [solicitudPendiente] es null para el administrador.
+ *
+ * La lista se vuelve a pedir al entrar, al volver a la app y al volver del formulario.
  */
 @Composable
 fun SolicitudesRetiroRoute(
     token: String,
+    puedeDecidir: Boolean,
     cajaRepositorio: CajaRepository,
-    solicitudPendiente: MovimientoPendiente,
+    solicitudesRepositorio: SolicitudesRetiroRepository,
+    solicitudPendiente: MovimientoPendiente?,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lista: SolicitudesRetiroViewModel = viewModel(
+        key = "solicitudes-retiro-$token",
+        factory = SolicitudesRetiroViewModel.factory(solicitudesRepositorio),
+    )
+    if (solicitudPendiente == null) {
+        ListaConMarco(lista, puedeDecidir, onVolver, modifier)
+        return
+    }
+
     var enFormulario by rememberSaveable(token) { mutableStateOf(false) }
     val formulario: MovimientoViewModel = viewModel(
         key = "solicitud-retiro-$token",
@@ -61,7 +80,7 @@ fun SolicitudesRetiroRoute(
         return
     }
 
-    PantallaProvisional(titulo = stringResource(R.string.opcion_solicitudes_retiro), modifier = modifier) {
+    ListaConMarco(lista, puedeDecidir, onVolver, modifier) {
         Text(
             text = stringResource(R.string.solicitudes_instruccion_cajero),
             style = MaterialTheme.typography.bodyLarge,
@@ -77,6 +96,35 @@ fun SolicitudesRetiroRoute(
         ) {
             Text(stringResource(R.string.solicitud_nueva))
         }
+    }
+}
+
+@Composable
+private fun ListaConMarco(
+    lista: SolicitudesRetiroViewModel,
+    puedeDecidir: Boolean,
+    onVolver: () -> Unit,
+    modifier: Modifier,
+    encabezado: @Composable () -> Unit = {},
+) {
+    val estado by lista.estado.collectAsStateWithLifecycle()
+    LifecycleStartEffect(lista) {
+        lista.cargar()
+        onStopOrDispose { }
+    }
+    PantallaProvisional(titulo = stringResource(R.string.opcion_solicitudes_retiro), modifier = modifier) {
+        encabezado()
+        ListaSolicitudesRetiro(
+            estado = estado,
+            puedeDecidir = puedeDecidir,
+            onAprobar = { lista.pedirDecision(it, aprobar = true) },
+            onRechazar = { lista.pedirDecision(it, aprobar = false) },
+            onConfirmarDecision = lista::confirmarDecision,
+            onCancelarDecision = lista::cancelarDecision,
+            onReintentar = lista::cargar,
+            onDescartarAviso = lista::descartarAviso,
+            modifier = Modifier.weight(1f),
+        )
         OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.caja_volver))
         }
