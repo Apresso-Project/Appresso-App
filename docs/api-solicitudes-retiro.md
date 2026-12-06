@@ -177,3 +177,7 @@ Respuesta **204**. Repetirlo no duplica nada. Un token pertenece a **la última 
 | `FCM_CREDENCIALES` | Cuenta de servicio de Firebase: ruta de su JSON (p. ej. `secretos/firebase-cuenta-servicio.json`) o el JSON completo. **Nunca** al repositorio (`backend/secretos/` está en `.gitignore`) |
 
 Para obtenerla: consola de Firebase → ⚙️ Configuración del proyecto → **Cuentas de servicio** → *Generar nueva clave privada*. Sin la variable no se envía nada; con el perfil `dev`, el contenido del aviso se escribe en la consola del backend (`[dev] Sin FCM_CREDENCIALES. Push no enviado: …`). Si la variable tiene un JSON inválido, el backend no arranca y lo dice.
+
+## En la app Android
+
+- **Formulario del cajero (SCRUM-167).** «Solicitudes de retiro» → *Nueva solicitud de retiro*. Usa el mismo formulario de «Caja» (`MovimientoScreen` con `TipoMovimiento.SOLICITUD_RETIRO`): valor y motivo, cada error debajo de su campo (también los que devuelve el servidor en `campos.motivo`) y una pregunta antes de enviar que recuerda que el saldo no cambia hasta la aprobación. El intento se guarda cifrado antes de enviarlo (`AlmacenMovimientosCaja`): si no hay respuesta clara, *Reintentar* reenvía los mismos datos con el mismo identificador y el servidor no crea otra solicitud. Llamada: `CajaApi.solicitarRetiro` y `CajaRepository.solicitarRetiro`.

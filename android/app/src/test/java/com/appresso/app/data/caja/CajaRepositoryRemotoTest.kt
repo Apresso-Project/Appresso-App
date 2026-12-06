@@ -102,6 +102,27 @@ class CajaRepositoryRemotoTest {
     }
 
     @Test
+    fun `la solicitud de retiro envia valor motivo e identificador y devuelve al cajero`() = runTest {
+        servidor.enqueue(
+            json(
+                201,
+                """{"id":7,"valor":50000.50,"motivo":"Compra de hielo","estado":"PENDIENTE",""" +
+                    """"fechaSolicitud":"2026-12-06T19:30:00Z","cajeroId":3,"cajeroNombre":"Carlos",""" +
+                    """"resueltaPorId":null,"resueltaPorNombre":null,"fechaResolucion":null,""" +
+                    """"identificadorOperacion":"$operacion"}""",
+            ),
+        )
+
+        val r = repositorio.solicitarRetiro(valor, "Compra de hielo", operacion)
+
+        assertEquals(ResultadoCatalogo.Exito(MovimientoCaja(7, valor, "Compra de hielo", "Carlos")), r)
+        assertEquals(
+            mapOf("valor" to "50000.50", "motivo" to "Compra de hielo", "identificadorOperacion" to operacion),
+            cuerpoEnviado("/api/solicitudes-retiro"),
+        )
+    }
+
+    @Test
     fun `los errores 400 y 409 conservan el problema de cada campo`() = runTest {
         servidor.enqueue(json(400, """{"mensaje":"Revisa","campos":{"valor":"Malo","concepto":"Falta"}}"""))
         servidor.enqueue(json(409, """{"mensaje":"Supera","campos":{"valor":"Supera"}}"""))

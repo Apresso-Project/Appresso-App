@@ -54,6 +54,7 @@ import com.appresso.app.ui.cuenta.RegistroClienteRoute
 import com.appresso.app.ui.cuenta.RegistroClienteViewModel
 import com.appresso.app.permisos.puede
 import com.appresso.app.ui.caja.CajaRoute
+import com.appresso.app.ui.caja.SolicitudesRetiroRoute
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.catalogo.CategoriasRoute
 import com.appresso.app.ui.catalogo.CategoriasViewModel
@@ -312,6 +313,21 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             if (token != null && ingreso != null && retiro != null) {
                 val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
                 CajaRoute(token, repositorio, ingreso, retiro, onVolver)
+            } else {
+                SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
+            }
+        }
+
+        // El cajero pide retiros (RF-34). La vista del administrador llega con SCRUM-168.
+        Opcion.SOLICITUDES_RETIRO -> {
+            val esCajero = puede(destino.rol, Accion.SOLICITAR_RETIRO) && !puede(destino.rol, Accion.DECIDIR_RETIRO)
+            val pendiente = remember(contenedor, token, esCajero) {
+                token?.takeIf { esCajero }
+                    ?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.SOLICITUD_RETIRO) }
+            }
+            if (token != null && pendiente != null) {
+                val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
+                SolicitudesRetiroRoute(token, repositorio, pendiente, onVolver)
             } else {
                 SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
             }

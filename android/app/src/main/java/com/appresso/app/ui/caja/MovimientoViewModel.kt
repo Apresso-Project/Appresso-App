@@ -73,8 +73,9 @@ data class MovimientoUiState(
 }
 
 /**
- * Formulario de un ingreso o un retiro directo de efectivo (6.3.1). Valida cada campo antes de
- * enviar y ubica en su campo los errores que devuelve el servidor.
+ * Formulario de un ingreso o un retiro directo de efectivo (6.3.1), o de la solicitud de retiro del
+ * cajero (6.3.2, donde el «concepto» es el motivo). Valida cada campo antes de enviar y ubica en su
+ * campo los errores que devuelve el servidor.
  *
  * Persiste el intento de la cuenta antes de enviarlo. El mismo administrador puede recuperar
  * los datos y el identificador después de reiniciar la app o volver a iniciar sesión.
@@ -200,6 +201,7 @@ class MovimientoViewModel(
                 TipoMovimiento.INGRESO ->
                     repositorio.registrarIngreso(valor, Instant.parse(envio.fecha), envio.concepto, envio.id)
                 TipoMovimiento.RETIRO -> repositorio.registrarRetiro(valor, envio.concepto, envio.id)
+                TipoMovimiento.SOLICITUD_RETIRO -> repositorio.solicitarRetiro(valor, envio.concepto, envio.id)
             }
             val incierto = r == ResultadoCatalogo.SinConexion || r == ResultadoCatalogo.ErrorDelServidor ||
                 r == ResultadoCatalogo.SesionInvalida
@@ -242,7 +244,7 @@ class MovimientoViewModel(
     private fun campoDe(nombre: String): CampoMovimiento? = when (nombre) {
         "valor" -> CampoMovimiento.VALOR
         "fecha" -> CampoMovimiento.FECHA.takeIf { tipo == TipoMovimiento.INGRESO }
-        "concepto" -> CampoMovimiento.CONCEPTO
+        "concepto", "motivo" -> CampoMovimiento.CONCEPTO
         else -> null
     }
 

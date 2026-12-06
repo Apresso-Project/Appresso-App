@@ -142,7 +142,7 @@ class ContenedorApp(
         QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente())
     }
 
-    /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */
+    /** Ingresos y retiros directos del administrador (6.3.1) y solicitudes de retiro del cajero (6.3.2). */
     fun cajaRepository(token: String): CajaRepository =
         CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
 }

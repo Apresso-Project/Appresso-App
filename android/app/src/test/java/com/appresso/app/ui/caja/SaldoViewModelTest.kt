@@ -36,6 +36,12 @@ class SaldoViewModelTest {
             concepto: String,
             identificadorOperacion: String,
         ): ResultadoCatalogo<MovimientoCaja> = error("No se usa")
+
+        override suspend fun solicitarRetiro(
+            valor: BigDecimal,
+            motivo: String,
+            identificadorOperacion: String,
+        ): ResultadoCatalogo<MovimientoCaja> = error("No se usa")
     })
 
     @Before
