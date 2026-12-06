@@ -2,6 +2,7 @@ package com.appresso.app.ui.caja
 
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.MovimientoCaja
+import com.appresso.app.data.caja.PaginaHistorial
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import java.math.BigDecimal
 import java.time.Instant
@@ -42,6 +43,8 @@ class SaldoViewModelTest {
             motivo: String,
             identificadorOperacion: String,
         ): ResultadoCatalogo<MovimientoCaja> = error("No se usa")
+
+        override suspend fun historial(pagina: Int): ResultadoCatalogo<PaginaHistorial> = error("No se usa")
     })
 
     @Before

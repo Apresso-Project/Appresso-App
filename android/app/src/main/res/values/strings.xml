@@ -628,4 +628,31 @@
     <string name="solicitudes_aviso_no_aplicada">No se pudo aplicar la decisión.</string>
     <string name="solicitudes_aviso_incierta">Sin conexión. No sabemos si se aplicó: revisa la lista. Si sigue pendiente, decide otra vez; no se descontará dos veces.</string>
     <string name="solicitudes_entendido">Entendido</string>
+    <!-- Historial de caja (6.3.2) -->
+    <string name="historial_abrir">Historial de movimientos</string>
+    <string name="historial_titulo">Historial de caja</string>
+    <string name="historial_vacio">Todavía no hay movimientos.</string>
+    <string name="historial_error">No se pudo consultar el historial.</string>
+    <string name="historial_cargar_mas">Ver más</string>
+    <string name="historial_tipo_pago">Pago</string>
+    <string name="historial_tipo_ingreso">Ingreso</string>
+    <string name="historial_tipo_retiro">Retiro directo</string>
+    <string name="historial_tipo_retiro_solicitado">Retiro solicitado</string>
+    <string name="historial_medio_efectivo">Efectivo</string>
+    <string name="historial_medio_transferencia">Transferencia</string>
+    <string name="historial_registrado_por">Registrado por %1$s</string>
+    <string name="historial_solicitado_por">Solicitado por %1$s</string>
+    <string name="historial_autorizado_por">Autorizado por %1$s</string>
+    <string name="historial_dato_concepto">Concepto</string>
+    <string name="historial_dato_medio">Medio</string>
+    <string name="historial_dato_fecha">Fecha</string>
+    <string name="historial_dato_registro">Registrado por</string>
+    <string name="historial_dato_solicitante">Solicitado por</string>
+    <string name="historial_dato_autorizacion">Autorizado por</string>
+    <string name="historial_dato_comanda">Comanda</string>
+    <string name="historial_dato_solicitud">Solicitud de retiro</string>
+    <string name="push_canal_solicitudes">Solicitudes de retiro</string>
+    <string name="push_canal_solicitudes_desc">Avisa al administrador cuando un cajero pide un retiro de efectivo.</string>
+    <string name="push_titulo_solicitud">Solicitud de retiro</string>
+    <string name="push_cuerpo_solicitud">%1$s pide un retiro. Motivo: %2$s</string>
 </resources>

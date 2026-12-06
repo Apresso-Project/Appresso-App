@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +26,8 @@ import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Sección «Solicitudes de retiro» (6.3.2).
@@ -35,7 +38,8 @@ import com.appresso.app.ui.theme.Ink
  *   formulario de «Caja» ([MovimientoScreen]), así un envío sin respuesta clara se reintenta sin
  *   crear dos solicitudes. [solicitudPendiente] es null para el administrador.
  *
- * La lista se vuelve a pedir al entrar, al volver a la app y al volver del formulario.
+ * La lista se vuelve a pedir al entrar, al volver a la app, al volver del formulario y cuando llega
+ * un aviso push con la sección abierta ([avisosPush]).
  */
 @Composable
 fun SolicitudesRetiroRoute(
@@ -46,11 +50,13 @@ fun SolicitudesRetiroRoute(
     solicitudPendiente: MovimientoPendiente?,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    avisosPush: Flow<*> = emptyFlow<Unit>(),
 ) {
     val lista: SolicitudesRetiroViewModel = viewModel(
         key = "solicitudes-retiro-$token",
         factory = SolicitudesRetiroViewModel.factory(solicitudesRepositorio),
     )
+    LaunchedEffect(lista, avisosPush) { avisosPush.collect { lista.cargar() } }
     if (solicitudPendiente == null) {
         ListaConMarco(lista, puedeDecidir, onVolver, modifier)
         return

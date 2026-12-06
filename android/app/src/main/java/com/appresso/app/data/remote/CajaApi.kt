@@ -6,6 +6,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 import retrofit2.http.Tag
 
 /**
@@ -29,6 +30,14 @@ interface CajaApi {
         @Body solicitud: RetiroBody,
         @Tag sesion: TokenSesionSolicitud? = null,
     ): Response<MovimientoCajaDto>
+
+    /** Historial de pagos, ingresos y retiros, del más reciente al más antiguo (6.3.2, RF-37). */
+    @GET("api/caja/movimientos")
+    suspend fun historial(
+        @Query("pagina") pagina: Int,
+        @Query("tamano") tamano: Int,
+        @Tag sesion: TokenSesionSolicitud? = null,
+    ): Response<HistorialDto>
 
     /** Cajero: queda pendiente y no cambia el saldo hasta que el administrador la apruebe. */
     @POST("api/solicitudes-retiro")
@@ -91,4 +100,31 @@ data class SolicitudRetiroDto(
     val resueltaPorId: Long? = null,
     val resueltaPorNombre: String? = null,
     val fechaResolucion: String? = null,
+)
+
+@Serializable
+data class HistorialDto(
+    val movimientos: List<MovimientoHistorialDto>,
+    val pagina: Int,
+    val hayMas: Boolean,
+)
+
+/**
+ * Un movimiento del historial con su trazabilidad (RF-37). `registradoPor*` es quien lo originó (en un
+ * retiro aprobado, el cajero que lo pidió) y `autorizadoPor*` el administrador que autorizó el retiro.
+ */
+@Serializable
+data class MovimientoHistorialDto(
+    val id: Long,
+    /** PAGO, INGRESO o RETIRO. */
+    val tipo: String,
+    /** EFECTIVO o TRANSFERENCIA. */
+    val medio: String,
+    @Serializable(with = DineroSerializer::class) val valor: BigDecimal,
+    val concepto: String,
+    val fecha: String,
+    val registradoPorNombre: String,
+    val autorizadoPorNombre: String? = null,
+    val comandaId: Long? = null,
+    val solicitudRetiroId: Long? = null,
 )

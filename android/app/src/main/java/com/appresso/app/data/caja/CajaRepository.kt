@@ -47,4 +47,15 @@ interface CajaRepository {
         motivo: String,
         identificadorOperacion: String,
     ): ResultadoCatalogo<MovimientoCaja>
+
+    /**
+     * Una página del historial de caja (6.3.2, RF-37), desde 0. El administrador ve todo el historial;
+     * el cajero, solo la jornada actual.
+     */
+    suspend fun historial(pagina: Int): ResultadoCatalogo<PaginaHistorial>
+
+    companion object {
+        /** Movimientos por página del historial. */
+        const val TAMANO_PAGINA = 30
+    }
 }

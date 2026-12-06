@@ -5,6 +5,7 @@ import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.IntentoMovimiento
 import com.appresso.app.data.caja.MovimientoCaja
 import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.PaginaHistorial
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import java.io.IOException
@@ -388,6 +389,8 @@ class MovimientoViewModelTest {
 
         override suspend fun solicitarRetiro(valor: BigDecimal, motivo: String, identificadorOperacion: String) =
             responder(Envio(TipoMovimiento.SOLICITUD_RETIRO, valor, null, motivo, identificadorOperacion))
+
+        override suspend fun historial(pagina: Int): ResultadoCatalogo<PaginaHistorial> = error("No se usa")
 
         private suspend fun responder(envio: Envio): ResultadoCatalogo<MovimientoCaja> {
             envios += envio

@@ -123,6 +123,46 @@ class CajaRepositoryRemotoTest {
     }
 
     @Test
+    fun `el historial pide la pagina y lee la trazabilidad de cada movimiento`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """{"movimientos":[{"id":41,"tipo":"RETIRO","medio":"EFECTIVO","valor":1000.00,""" +
+                    """"concepto":"Hielo","fecha":"2026-12-06T20:05:00Z","jornadaId":2,"registradoPorId":3,""" +
+                    """"registradoPorNombre":"Carlos","autorizadoPorId":1,"autorizadoPorNombre":"Laura",""" +
+                    """"comandaId":null,"solicitudRetiroId":7},{"id":40,"tipo":"PAGO","medio":"TRANSFERENCIA",""" +
+                    """"valor":35500,"concepto":"Pago de la comanda 12","fecha":"2026-12-06T20:00:00Z","jornadaId":2,""" +
+                    """"registradoPorId":3,"registradoPorNombre":"Carlos","autorizadoPorId":null,""" +
+                    """"autorizadoPorNombre":null,"comandaId":12,"solicitudRetiroId":null}],""" +
+                    """"pagina":1,"tamano":30,"total":32,"hayMas":false}""",
+            ),
+        )
+
+        val r = repositorio.historial(1)
+
+        assertEquals(
+            ResultadoCatalogo.Exito(
+                PaginaHistorial(
+                    listOf(
+                        MovimientoHistorial(
+                            41, TipoMovimientoCaja.RETIRO, MedioCaja.EFECTIVO, BigDecimal("1000.00"), "Hielo",
+                            Instant.parse("2026-12-06T20:05:00Z"), "Carlos", "Laura", solicitudRetiroId = 7,
+                        ),
+                        MovimientoHistorial(
+                            40, TipoMovimientoCaja.PAGO, MedioCaja.TRANSFERENCIA, BigDecimal("35500"),
+                            "Pago de la comanda 12", Instant.parse("2026-12-06T20:00:00Z"), "Carlos", comandaId = 12,
+                        ),
+                    ),
+                    hayMas = false,
+                ),
+            ),
+            r,
+        )
+        val pedido = servidor.takeRequest()
+        assertEquals("GET /api/caja/movimientos?pagina=1&tamano=30", "${pedido.method} ${pedido.path}")
+    }
+
+    @Test
     fun `los errores 400 y 409 conservan el problema de cada campo`() = runTest {
         servidor.enqueue(json(400, """{"mensaje":"Revisa","campos":{"valor":"Malo","concepto":"Falta"}}"""))
         servidor.enqueue(json(409, """{"mensaje":"Supera","campos":{"valor":"Supera"}}"""))
