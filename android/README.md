@@ -53,11 +53,11 @@ No hay que configurar nada: levanta el backend (ver `backend/README.md`) y ejecu
 4. Levanta el backend. La primera vez, Windows pregunta si permite que Java reciba conexiones: acepta para **redes privadas**. Si no preguntó o dijiste que no, habilita el puerto 8080 de entrada en el Firewall de Windows.
 5. Comprueba desde el **navegador del teléfono** que `http://<tu IP>:8080/api/health` responde `{"status":"ok"}`. Si no responde, el problema es la red o el firewall, no la app.
 
-6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer "Panel del administrador" con tu nombre. Con una contraseña equivocada debe decir "Credenciales inválidas", y con el backend apagado, "Sin conexión a Internet. Por favor, verifica tu red.".
+6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer «Panel del administrador» con tu nombre. Con una contraseña equivocada debe aparecer «Credenciales inválidas» con una indicación del identificador por rol. Con el backend apagado debe aparecer «No se pudo conectar con el servidor de Appresso».
 
 Si la red Wi-Fi aísla los dispositivos entre sí (pasa en redes de universidades o públicas), el paso 5 no funcionará. Alternativas: crear un punto de acceso desde otro teléfono, o usar el cable USB con `adb reverse tcp:8080 tcp:8080` y la URL `http://localhost:8080`.
 
-Si `/api/health` responde en el navegador y la app sigue mostrando «Sin conexión», comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
+Si `/api/health` responde en el navegador y la app sigue sin conectar, comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
 
 ### Entorno interno de Render
 

@@ -19,5 +19,6 @@ internal fun textoDe(error: ErrorCampoMovimiento): String = when (error) {
 internal fun textoDe(error: ErrorMovimiento): String = when (error) {
     ErrorMovimiento.SinConexion -> stringResource(R.string.caja_error_sin_conexion)
     ErrorMovimiento.ErrorDelServidor -> stringResource(R.string.caja_error_servidor)
+    ErrorMovimiento.ErrorAlmacen -> stringResource(R.string.caja_error_almacen)
     is ErrorMovimiento.Rechazado -> error.mensajeServidor ?: stringResource(R.string.caja_error_rechazado)
 }

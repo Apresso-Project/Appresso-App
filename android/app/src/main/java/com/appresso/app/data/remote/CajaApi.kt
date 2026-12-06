@@ -6,6 +6,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Tag
 
 /**
  * Saldo, ingresos y retiros directos de efectivo (6.3.1), solo del administrador. Contrato en
@@ -17,10 +18,16 @@ interface CajaApi {
     suspend fun saldos(): Response<SaldosDto>
 
     @POST("api/caja/ingresos")
-    suspend fun registrarIngreso(@Body solicitud: IngresoBody): Response<MovimientoCajaDto>
+    suspend fun registrarIngreso(
+        @Body solicitud: IngresoBody,
+        @Tag sesion: TokenSesionSolicitud? = null,
+    ): Response<MovimientoCajaDto>
 
     @POST("api/caja/retiros")
-    suspend fun registrarRetiro(@Body solicitud: RetiroBody): Response<MovimientoCajaDto>
+    suspend fun registrarRetiro(
+        @Body solicitud: RetiroBody,
+        @Tag sesion: TokenSesionSolicitud? = null,
+    ): Response<MovimientoCajaDto>
 }
 
 /** El servidor también envía las transferencias; esta pantalla solo muestra el efectivo. */

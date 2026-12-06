@@ -34,6 +34,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.caja.MovimientoCaja
+import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.pagos.formatoPesos

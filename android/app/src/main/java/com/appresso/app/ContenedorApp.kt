@@ -4,6 +4,7 @@ import android.content.Context
 import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AuthRepository
 import com.appresso.app.data.auth.AuthRepositoryRemoto
+import com.appresso.app.data.caja.AlmacenMovimientosCaja
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.CajaRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
@@ -35,6 +36,7 @@ import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
+import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
@@ -51,6 +53,7 @@ class ContenedorApp(
     private val urlBase: String,
     /** En la app, `AlmacenSesionKeystore` (sesión cifrada, 8.4.1). */
     val almacenSesion: AlmacenSesion,
+    val movimientosCaja: AlmacenMovimientosCaja,
 ) {
 
     /** Canal por el que el cliente HTTP avisa de los 403 y de la pérdida de conexión. */
@@ -129,7 +132,6 @@ class ContenedorApp(
     }
 
     /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */
-    val cajaRepository: CajaRepository by lazy {
-        CajaRepositoryRemoto(retrofit.create(CajaApi::class.java))
-    }
+    fun cajaRepository(token: String): CajaRepository =
+        CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
 }

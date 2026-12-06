@@ -8,7 +8,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.IntentoMovimiento
 import com.appresso.app.data.caja.MovimientoCaja
+import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import java.math.BigDecimal
 import java.time.Clock
@@ -16,13 +19,12 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-enum class TipoMovimiento { INGRESO, RETIRO }
 
 enum class CampoMovimiento { VALOR, FECHA, CONCEPTO }
 
@@ -45,6 +47,8 @@ sealed interface ErrorMovimiento {
 
     /** Igual que [SinConexion]: reintentar es seguro. */
     data object ErrorDelServidor : ErrorMovimiento
+
+    data object ErrorAlmacen : ErrorMovimiento
 
     /** El servidor lo rechazó y no se registró. */
     data class Rechazado(val mensajeServidor: String?) : ErrorMovimiento
@@ -72,40 +76,66 @@ data class MovimientoUiState(
  * Formulario de un ingreso o un retiro directo de efectivo (6.3.1). Valida cada campo antes de
  * enviar y ubica en su campo los errores que devuelve el servidor.
  *
- * Mientras el resultado de un envío sea incierto conserva sus datos y su identificador, también si
- * se sale del formulario o el sistema cierra la app: así el reintento no lo registra dos veces.
+ * Persiste el intento de la cuenta antes de enviarlo. El mismo administrador puede recuperar
+ * los datos y el identificador después de reiniciar la app o volver a iniciar sesión.
  */
 class MovimientoViewModel(
     private val tipo: TipoMovimiento,
     private val repositorio: CajaRepository,
+    private val almacen: MovimientoPendiente,
     private val guardado: SavedStateHandle = SavedStateHandle(),
     private val reloj: Clock = Clock.systemDefaultZone(),
     private val nuevoIdentificador: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
 
-    private data class Intento(val id: String, val valor: BigDecimal, val fecha: Instant, val concepto: String)
-
-    private var intento: Intento? = guardado.get<Array<String>>(CLAVE_INTENTO)?.let {
-        Intento(it[0], BigDecimal(it[1]), Instant.parse(it[2]), it[3])
-    }
-
-    private val _estado = MutableStateFlow(
-        intento?.let {
-            MovimientoUiState(
-                tipo = tipo,
-                fecha = it.fecha.atZone(reloj.zone).toLocalDate(),
-                valor = it.valor.toPlainString(),
-                concepto = it.concepto,
-                pendiente = true,
-            )
-        } ?: vacio(),
-    )
+    private var intento: IntentoMovimiento? = null
+    private var cargaFallida = false
+    private val _estado = MutableStateFlow(vacio())
     val estado: StateFlow<MovimientoUiState> = _estado.asStateFlow()
+
+    init {
+        cargarPendiente()
+    }
 
     private fun vacio() = MovimientoUiState(tipo = tipo, fecha = LocalDate.now(reloj))
 
     /** Al entrar al formulario: empieza en blanco, salvo que quede un envío por resolver. */
-    fun abrir() = _estado.update { if (it.enviando || it.pendiente) it else vacio() }
+    fun abrir() = _estado.update { if (it.enviando || it.pendiente || cargaFallida) it else vacio() }
+
+    private fun cargarPendiente() {
+        _estado.update { it.copy(enviando = true) }
+        viewModelScope.launch {
+            try {
+                // Recupera también un intento que una versión anterior dejó en el estado de la sesión.
+                val anterior = guardado.get<Array<String>>(CLAVE_INTENTO)?.let {
+                    IntentoMovimiento(it[0], it[1], it[2], it[3])
+                }
+                val pendiente = if (anterior == null) almacen.leer() else almacen.conservar(anterior)
+                guardado.remove<Array<String>>(CLAVE_INTENTO)
+                cargaFallida = false
+                if (pendiente == null) _estado.value = vacio() else mostrarPendiente(pendiente)
+            } catch (e: Exception) {
+                cargaFallida = true
+                errorAlmacen(e)
+            }
+        }
+    }
+
+    private fun mostrarPendiente(pendiente: IntentoMovimiento) {
+        intento = pendiente
+        _estado.value = MovimientoUiState(
+            tipo = tipo,
+            fecha = Instant.parse(pendiente.fecha).atZone(reloj.zone).toLocalDate(),
+            valor = pendiente.valor,
+            concepto = pendiente.concepto,
+            pendiente = true,
+        )
+    }
+
+    private fun errorAlmacen(error: Exception) {
+        if (error is CancellationException) throw error
+        _estado.update { it.copy(enviando = false, pendiente = true, error = ErrorMovimiento.ErrorAlmacen) }
+    }
 
     fun onValorChange(valor: String) = editar(CampoMovimiento.VALOR) { it.copy(valor = valor) }
 
@@ -122,6 +152,10 @@ class MovimientoViewModel(
     fun registrar() {
         val actual = _estado.value
         if (actual.enviando || actual.registrado != null) return
+        if (cargaFallida) {
+            cargarPendiente()
+            return
+        }
         val pendiente = intento
         if (pendiente != null) {
             enviar(pendiente)
@@ -143,26 +177,40 @@ class MovimientoViewModel(
         val valor = actual.valorPorConfirmar ?: return
         // El día elegido con la hora actual: para hoy es «ahora» y un día anterior nunca queda futuro.
         val fecha = actual.fecha.atTime(LocalTime.now(reloj)).atZone(reloj.zone).toInstant()
-        val nuevo = Intento(nuevoIdentificador(), valor, fecha, actual.concepto.trim())
+        val nuevo = IntentoMovimiento(nuevoIdentificador(), valor.toPlainString(), fecha.toString(), actual.concepto.trim())
         intento = nuevo
-        guardado[CLAVE_INTENTO] =
-            arrayOf(nuevo.id, nuevo.valor.toPlainString(), nuevo.fecha.toString(), nuevo.concepto)
         enviar(nuevo)
     }
 
-    private fun enviar(envio: Intento) {
+    private fun enviar(envio: IntentoMovimiento) {
         _estado.update { it.copy(valorPorConfirmar = null, enviando = true, error = null) }
         viewModelScope.launch {
+            try {
+                val conservado = almacen.conservar(envio)
+                if (conservado != envio) {
+                    mostrarPendiente(conservado)
+                    return@launch
+                }
+            } catch (e: Exception) {
+                errorAlmacen(e)
+                return@launch
+            }
+            val valor = BigDecimal(envio.valor)
             val r = when (tipo) {
                 TipoMovimiento.INGRESO ->
-                    repositorio.registrarIngreso(envio.valor, envio.fecha, envio.concepto, envio.id)
-                TipoMovimiento.RETIRO -> repositorio.registrarRetiro(envio.valor, envio.concepto, envio.id)
+                    repositorio.registrarIngreso(valor, Instant.parse(envio.fecha), envio.concepto, envio.id)
+                TipoMovimiento.RETIRO -> repositorio.registrarRetiro(valor, envio.concepto, envio.id)
             }
             val incierto = r == ResultadoCatalogo.SinConexion || r == ResultadoCatalogo.ErrorDelServidor ||
                 r == ResultadoCatalogo.SesionInvalida
             if (!incierto) {
+                try {
+                    almacen.resolver(envio.id)
+                } catch (e: Exception) {
+                    errorAlmacen(e)
+                    return@launch
+                }
                 intento = null
-                guardado.remove<Array<String>>(CLAVE_INTENTO)
             }
             _estado.update { it.aplicar(r).copy(enviando = false, pendiente = incierto) }
         }
@@ -226,7 +274,11 @@ class MovimientoViewModel(
         private fun leerValor(texto: String): BigDecimal? =
             texto.trim().takeIf(VALOR::matches)?.let { BigDecimal(it.replace(',', '.')) }
 
-        fun factory(tipo: TipoMovimiento, repositorio: CajaRepository): ViewModelProvider.Factory =
-            viewModelFactory { initializer { MovimientoViewModel(tipo, repositorio, createSavedStateHandle()) } }
+        fun factory(
+            tipo: TipoMovimiento,
+            repositorio: CajaRepository,
+            almacen: MovimientoPendiente,
+        ): ViewModelProvider.Factory =
+            viewModelFactory { initializer { MovimientoViewModel(tipo, repositorio, almacen, createSavedStateHandle()) } }
     }
 }

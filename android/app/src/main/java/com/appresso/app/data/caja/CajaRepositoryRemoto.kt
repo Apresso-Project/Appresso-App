@@ -6,11 +6,15 @@ import com.appresso.app.data.remote.CajaApi
 import com.appresso.app.data.remote.IngresoBody
 import com.appresso.app.data.remote.MovimientoCajaDto
 import com.appresso.app.data.remote.RetiroBody
+import com.appresso.app.data.remote.TokenSesionSolicitud
 import java.math.BigDecimal
 import java.time.Instant
 
 /** Habla con `/api/caja` (contrato en docs/api-pagos.md). */
-class CajaRepositoryRemoto(private val api: CajaApi) : CajaRepository {
+class CajaRepositoryRemoto(
+    private val api: CajaApi,
+    private val sesion: TokenSesionSolicitud? = null,
+) : CajaRepository {
 
     override suspend fun saldoEfectivo(): ResultadoCatalogo<BigDecimal> =
         ejecutarConsulta(llamada = { api.saldos() }, transformar = { it.efectivo })
@@ -21,7 +25,7 @@ class CajaRepositoryRemoto(private val api: CajaApi) : CajaRepository {
         concepto: String,
         identificadorOperacion: String,
     ): ResultadoCatalogo<MovimientoCaja> = ejecutarConsulta(
-        llamada = { api.registrarIngreso(IngresoBody(valor, fecha.toString(), concepto, identificadorOperacion)) },
+        llamada = { api.registrarIngreso(IngresoBody(valor, fecha.toString(), concepto, identificadorOperacion), sesion) },
         transformar = { it.aMovimiento() },
     )
 
@@ -30,7 +34,7 @@ class CajaRepositoryRemoto(private val api: CajaApi) : CajaRepository {
         concepto: String,
         identificadorOperacion: String,
     ): ResultadoCatalogo<MovimientoCaja> = ejecutarConsulta(
-        llamada = { api.registrarRetiro(RetiroBody(valor, concepto, identificadorOperacion)) },
+        llamada = { api.registrarRetiro(RetiroBody(valor, concepto, identificadorOperacion), sesion) },
         transformar = { it.aMovimiento() },
     )
 }

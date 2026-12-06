@@ -2,8 +2,12 @@ package com.appresso.app.ui.caja
 
 import androidx.lifecycle.SavedStateHandle
 import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.IntentoMovimiento
 import com.appresso.app.data.caja.MovimientoCaja
+import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.data.catalogo.ResultadoCatalogo
+import java.io.IOException
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -39,8 +43,11 @@ class MovimientoViewModelTest {
     @After
     fun detener() = Dispatchers.resetMain()
 
-    private fun vm(tipo: TipoMovimiento, guardado: SavedStateHandle = SavedStateHandle()) =
-        MovimientoViewModel(tipo, repo, guardado, reloj) { "operacion-${++ids}" }
+    private fun vm(
+        tipo: TipoMovimiento,
+        almacen: MovimientoPendiente = AlmacenFalso(),
+        guardado: SavedStateHandle = SavedStateHandle(),
+    ) = MovimientoViewModel(tipo, repo, almacen, guardado, reloj) { "operacion-${++ids}" }
 
     private fun MovimientoViewModel.llenar(valor: String = "50000", concepto: String = "Base") = apply {
         onValorChange(valor)
@@ -239,18 +246,70 @@ class MovimientoViewModelTest {
     }
 
     @Test
-    fun `un envio pendiente sobrevive al cierre de la app por el sistema`() {
-        val guardado = SavedStateHandle()
-        repo.respuestas += ResultadoCatalogo.SinConexion
-        vm(TipoMovimiento.INGRESO, guardado).llenar().enviar()
+    fun `la cuenta recupera el mismo movimiento al iniciar sesion otra vez`() {
+        for (tipo in TipoMovimiento.entries) {
+            val almacen = AlmacenFalso()
+            repo.envios.clear()
+            repo.respuestas += ResultadoCatalogo.SinConexion
+            repo.respuestas += ResultadoCatalogo.SesionInvalida
+            val primeraSesion = vm(tipo, almacen).llenar()
+            primeraSesion.enviar()
+            primeraSesion.registrar()
 
-        val v = vm(TipoMovimiento.INGRESO, guardado)
-        assertTrue(v.estado.value.pendiente)
-        assertEquals("50000", v.estado.value.valor)
-        assertEquals(hoy, v.estado.value.fecha)
+            val nuevaSesion = vm(tipo, almacen)
+            assertTrue(nuevaSesion.estado.value.pendiente)
+            assertEquals("50000", nuevaSesion.estado.value.valor)
+            assertEquals(hoy, nuevaSesion.estado.value.fecha)
+            nuevaSesion.registrar()
+            assertEquals(List(3) { repo.envios.first() }, repo.envios)
+            assertFalse(nuevaSesion.estado.value.pendiente)
+            assertNull(almacen.intento)
+        }
+    }
+
+    @Test
+    fun `un intento de una version anterior se migra sin crear otro identificador`() {
+        val guardado = SavedStateHandle(
+            mapOf("intentoMovimiento" to arrayOf("existente", "50000", ahora.toString(), "Base")),
+        )
+        val almacen = AlmacenFalso()
+        val v = vm(TipoMovimiento.INGRESO, almacen, guardado)
+
+        assertEquals("existente", almacen.intento?.id)
+        assertNull(guardado.get<Array<String>>("intentoMovimiento"))
         v.registrar()
+        assertEquals("existente", repo.envios.single().id)
+    }
 
-        assertEquals(repo.envios[0], repo.envios[1])
+    @Test
+    fun `el movimiento se envia solo despues de conservar el intento`() {
+        val almacen = AlmacenFalso().apply { fallaAlGuardar = true }
+        val v = vm(TipoMovimiento.RETIRO, almacen).llenar()
+        v.enviar()
+
+        assertTrue(repo.envios.isEmpty())
+        assertTrue(v.estado.value.pendiente)
+        assertEquals(ErrorMovimiento.ErrorAlmacen, v.estado.value.error)
+
+        almacen.fallaAlGuardar = false
+        v.registrar()
+        assertEquals("operacion-1", repo.envios.single().id)
+    }
+
+    private class AlmacenFalso : MovimientoPendiente {
+        var intento: IntentoMovimiento? = null
+        var fallaAlGuardar = false
+
+        override suspend fun leer() = intento
+
+        override suspend fun conservar(intento: IntentoMovimiento): IntentoMovimiento {
+            if (fallaAlGuardar) throw IOException("Disco no disponible")
+            return this.intento ?: intento.also { this.intento = it }
+        }
+
+        override suspend fun resolver(id: String) {
+            if (intento?.id == id) intento = null
+        }
     }
 
     private data class Envio(

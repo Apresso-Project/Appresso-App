@@ -20,6 +20,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.appresso.app.R
 import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.Error
@@ -32,17 +34,23 @@ import com.appresso.app.ui.theme.Muted
  * la muestra comprueba antes el permiso (ver `AppressoRaiz`); los demás roles no llegan aquí.
  */
 @Composable
-fun CajaRoute(token: String?, repositorio: CajaRepository, onVolver: () -> Unit, modifier: Modifier = Modifier) {
+fun CajaRoute(
+    token: String,
+    repositorio: CajaRepository,
+    ingresoPendiente: MovimientoPendiente,
+    retiroPendiente: MovimientoPendiente,
+    onVolver: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var abierto by rememberSaveable(token) { mutableStateOf<TipoMovimiento?>(null) }
-    // La clave evita que otra cuenta herede el formulario. No cambia en cada visita, para conservar un
-    // envío sin respuesta clara aunque se salga del formulario.
+    // Los formularios siguen a la sesión. Los intentos pendientes siguen a la cuenta.
     val ingreso: MovimientoViewModel = viewModel(
         key = "caja-ingreso-$token",
-        factory = MovimientoViewModel.factory(TipoMovimiento.INGRESO, repositorio),
+        factory = MovimientoViewModel.factory(TipoMovimiento.INGRESO, repositorio, ingresoPendiente),
     )
     val retiro: MovimientoViewModel = viewModel(
         key = "caja-retiro-$token",
-        factory = MovimientoViewModel.factory(TipoMovimiento.RETIRO, repositorio),
+        factory = MovimientoViewModel.factory(TipoMovimiento.RETIRO, repositorio, retiroPendiente),
     )
 
     val tipo = abierto
