@@ -125,6 +125,14 @@ private fun TarjetaCliente(cliente: Cliente) {
                 style = MaterialTheme.typography.headlineSmall,
                 color = Caramel,
             )
+            // 7.2.2: para que el mesero sepa si es su primera compra.
+            if (cliente.pedidosPagados == 0L) {
+                Text(
+                    text = stringResource(R.string.cliente_sin_pedidos_pagados),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
+            }
         }
     }
 }

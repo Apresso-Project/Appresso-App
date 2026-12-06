@@ -74,4 +74,35 @@ class ClientesRepositoryRemotoTest {
         .setResponseCode(codigo)
         .setHeader("Content-Type", "application/json")
         .setBody(cuerpo)
+
+    // ---------------------------------------------------------------- mis puntos (7.2.2)
+
+    @Test
+    fun `mis puntos consulta la cuenta propia y lee los pedidos pagados`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """{"id":7,"nombre":"Ana","apellido":"Pérez","documento":"1234567890","puntos":3,"pedidosPagados":3}""",
+            ),
+        )
+
+        val resultado = repositorio.misPuntos()
+
+        assertEquals(ResultadoBusqueda.Encontrado(Cliente(7, "Ana", "Pérez", "1234567890", 3, 3)), resultado)
+        val solicitud = servidor.takeRequest()
+        assertEquals("GET", solicitud.method)
+        assertEquals("/api/clientes/yo", solicitud.path)
+    }
+
+    @Test
+    fun `mis puntos sin registro de cliente o con otro rol`() = runTest {
+        servidor.enqueue(json(404, """{"mensaje":"Cliente no encontrado"}"""))
+        servidor.enqueue(json(403, """{"mensaje":"No tienes permiso para realizar esta acción."}"""))
+
+        assertEquals(ResultadoBusqueda.NoEncontrado, repositorio.misPuntos())
+        assertEquals(
+            ResultadoBusqueda.SinPermiso("No tienes permiso para realizar esta acción."),
+            repositorio.misPuntos(),
+        )
+    }
 }

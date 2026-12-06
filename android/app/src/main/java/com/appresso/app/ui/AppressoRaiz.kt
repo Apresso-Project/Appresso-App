@@ -34,6 +34,8 @@ import com.appresso.app.data.remote.EventoRed
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.clientes.ClientesRoute
+import com.appresso.app.ui.mispuntos.MisPuntosRoute
+import com.appresso.app.ui.mispuntos.MisPuntosViewModel
 import com.appresso.app.ui.recompensas.NivelesRoute
 import com.appresso.app.ui.recompensas.NivelesViewModel
 import com.appresso.app.ui.recompensas.OpcionProducto
@@ -275,6 +277,15 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
                 viewModel = viewModel,
                 onVolver = onVolver,
             )
+        }
+
+        // 7.2.2: el saldo del cliente. Usa la misma API de clientes (`/api/clientes/yo`).
+        Opcion.MIS_PUNTOS -> {
+            val viewModel: MisPuntosViewModel = viewModel(
+                key = "mis-puntos-$token",
+                factory = MisPuntosViewModel.factory(contenedor.clientesRepository),
+            )
+            MisPuntosRoute(viewModel = viewModel, onVolver = onVolver)
         }
 
         Opcion.MIS_DATOS -> {

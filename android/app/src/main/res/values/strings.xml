@@ -211,6 +211,28 @@
     <string name="clientes_buscar">Buscar</string>
     <string name="clientes_buscando">Buscando</string>
     <string name="cliente_documento_formato">Documento: %1$s</string>
+    <string name="cliente_sin_pedidos_pagados">Aún no tiene pedidos pagados.</string>
+
+    <!-- 7.2.2 Mis puntos de fidelidad (cliente) -->
+    <string name="mis_puntos_titulo">Mis puntos de fidelidad</string>
+    <string name="mis_puntos_cargando">Consultando tus puntos</string>
+    <string name="mis_puntos_hola">Hola, %1$s. Tienes</string>
+    <plurals name="mis_puntos_unidad">
+        <item quantity="one">punto de fidelidad</item>
+        <item quantity="many">puntos de fidelidad</item>
+        <item quantity="other">puntos de fidelidad</item>
+    </plurals>
+    <string name="mis_puntos_motivacion">¡Aún no tienes pedidos pagados! Haz tu primer pedido en CaffeBar y empieza a sumar puntos para tus recompensas.</string>
+    <plurals name="mis_puntos_pedidos">
+        <item quantity="one">Llevas %1$d pedido pagado. ¡Sigue sumando!</item>
+        <item quantity="many">Llevas %1$d pedidos pagados. ¡Sigue sumando!</item>
+        <item quantity="other">Llevas %1$d pedidos pagados. ¡Sigue sumando!</item>
+    </plurals>
+    <string name="mis_puntos_como_funciona">Cada pedido pagado te suma 1 punto.</string>
+    <string name="mis_puntos_actualizar">Actualizar</string>
+    <string name="mis_puntos_actualizando">Actualizando…</string>
+    <string name="mis_puntos_sin_registro">Tu cuenta no tiene un registro de cliente. Si el problema sigue, pide ayuda en caja.</string>
+
     <plurals name="cliente_puntos">
         <item quantity="one">%1$d punto</item>
         <item quantity="many">%1$d puntos</item>

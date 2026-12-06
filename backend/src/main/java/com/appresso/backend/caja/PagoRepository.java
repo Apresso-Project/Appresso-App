@@ -13,4 +13,7 @@ public interface PagoRepository extends JpaRepository<Pago, Long> {
 	/** ¿Ya hay un pago con este identificador de operación (RNF-11)? */
 	boolean existsByIdentificadorOperacion(UUID identificadorOperacion);
 
+	/** Pedidos pagados de un cliente (7.2.2): cada pago es de una comanda distinta. */
+	long countByComandaClienteId(Long clienteId);
+
 }

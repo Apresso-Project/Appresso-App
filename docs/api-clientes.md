@@ -84,12 +84,12 @@ Para el mesero y el administrador (RF-51, RF-57). El documento se normaliza igua
 
 | Código | Cuándo | Cuerpo |
 |---|---|---|
-| **200** | El cliente existe | `{ "id", "nombre", "apellido", "documento", "puntos" }` |
+| **200** | El cliente existe | `{ "id", "nombre", "apellido", "documento", "puntos", "pedidosPagados" }` |
 | **404** | No hay cliente con ese documento | `{ "mensaje": "Cliente no encontrado" }` |
 | **403** | Cajero, cocinero o cliente | `{ "mensaje": "No tienes permiso para realizar esta acción." }` |
 
 ```json
-{ "id": 7, "nombre": "Ana", "apellido": "Pérez", "documento": "1234567890", "puntos": 3 }
+{ "id": 7, "nombre": "Ana", "apellido": "Pérez", "documento": "1234567890", "puntos": 3, "pedidosPagados": 3 }
 ```
 
 Solo lo necesario para identificar al cliente y ver sus puntos: **no** incluye celular, correo ni datos del consentimiento (RNF-09). Ante un `404`, la app indica que el cliente puede crear su cuenta desde la app.
@@ -97,6 +97,13 @@ Solo lo necesario para identificar al cliente y ver sus puntos: **no** incluye c
 ## Mi cuenta — `GET /api/clientes/yo`
 
 Solo para el cliente (RF-55). Responde lo mismo que la búsqueda, con sus propios datos. Un `404` significa que la cuenta no tiene registro de cliente.
+
+### Consulta de puntos (7.2.2)
+
+- `puntos` es el saldo **vigente**: se lee de la base en cada consulta, sin caché, así que ya incluye el punto del último pago confirmado ([`api-recompensas.md`](api-recompensas.md#acumulación-de-puntos-rf-52)).
+- `pedidosPagados` es cuántas comandas suyas se han pagado. En `0`, la app del cliente muestra un mensaje para animarlo a hacer su primer pedido. No se usa `puntos == 0` porque los puntos pueden volver a 0 tras un canje (7.3.1).
+- Quién ve qué: el cliente, solo los suyos (`/yo`); el mesero y el administrador, los de cualquier cliente buscándolo por documento. Cajero y cocinero: 403 en las dos rutas. El personal no puede usar `/yo` (403) ni el cliente buscar a otros (403).
+- En la app: **Mis puntos de fidelidad** (cliente) y **Clientes** (mesero y administrador). Las dos consultan al servidor cada vez que se abren o se pide actualizar.
 
 ## Eliminar mis datos — `POST /api/clientes/yo/eliminacion`
 
