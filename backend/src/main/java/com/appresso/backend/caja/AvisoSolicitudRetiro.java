@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -70,8 +71,10 @@ public class AvisoSolicitudRetiro {
 				dispositivos.borrarToken(token);
 			}
 		}
-		log.info("Solicitud de retiro {}: aviso enviado a {} de {} teléfono(s) de administrador.",
-				evento.solicitudId(), enviados, tokens.size());
+		// La demora del lado del servidor, para la medición de SCRUM-171 (docs/medicion-push.md).
+		log.info("Solicitud de retiro {}: aviso aceptado por FCM para {} de {} teléfono(s) de administrador, {} ms "
+				+ "después de registrarla.", evento.solicitudId(), enviados, tokens.size(),
+				Duration.between(evento.fechaSolicitud(), reloj.instant()).toMillis());
 	}
 
 	/** Título y cuerpo los muestra Android; los datos los usa la app al abrir la notificación. */
