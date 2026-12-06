@@ -25,7 +25,7 @@ Respuesta **200**:
 
 Si el administrador aún no lo registró, la respuesta es **200** con `configurado: false` y `qrPagoUrl: null`. La app muestra «Falta configurar el QR de pago. Pide al administrador que lo registre.» y un botón para volver a consultar. Sin QR se puede confirmar igual una transferencia ya verificada.
 
-La imagen se descarga desde `qrPagoUrl` con un cliente HTTP **sin el token** de la sesión, porque puede estar en otro servidor. Solo se aceptan direcciones `https://` y archivos de hasta 2 MB. Si la imagen no carga, la app lo indica y permite reintentar.
+La imagen se descarga desde `qrPagoUrl` con un cliente HTTP **sin el token** de la sesión, porque puede estar en otro servidor. Solo se aceptan direcciones `https://`, redirecciones que mantienen HTTPS y archivos de hasta 2 MB. Si la imagen no carga, la app lo indica y permite reintentar.
 
 ## Configurar el QR
 

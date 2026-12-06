@@ -5,7 +5,11 @@ import com.appresso.app.data.auth.Rol
 import com.appresso.app.data.auth.Sesion
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.QrPagoApi
+import java.net.InetSocketAddress
+import java.net.Proxy
 import kotlinx.coroutines.test.runTest
+import okhttp3.Call
+import okhttp3.EventListener
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okio.Buffer
@@ -103,6 +107,27 @@ class QrPagoRepositoryRemotoTest {
 
         assertEquals(ResultadoQr.ImagenNoDisponible, repositorio(exigirHttps = true).consultar())
         assertEquals(1, servidor.requestCount)
+    }
+
+    @Test
+    fun `el cliente de la imagen no sigue redirecciones que cambian de protocolo`() = runTest {
+        val direccion = servidor.url("/qr.png")
+        val otroProtocolo = direccion.newBuilder().scheme("https").build()
+        servidor.enqueue(qrConfigurado(direccion.toString()))
+        servidor.enqueue(MockResponse().setResponseCode(302).setHeader("Location", otroProtocolo))
+
+        var conexiones = 0
+        val cliente = ClienteHttp.crearCliente(tiempoLimiteSegundos = 2).newBuilder()
+            .eventListener(object : EventListener() {
+                override fun connectStart(call: Call, inetSocketAddress: InetSocketAddress, proxy: Proxy) {
+                    conexiones++
+                }
+            })
+            .build()
+        val repo = QrPagoRepositoryRemoto(api, cliente, exigirHttps = false)
+
+        assertEquals(ResultadoQr.ImagenNoDisponible, repo.consultar())
+        assertEquals(1, conexiones)
     }
 
     @Test

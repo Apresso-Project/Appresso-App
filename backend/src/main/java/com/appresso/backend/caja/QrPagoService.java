@@ -40,9 +40,12 @@ public class QrPagoService {
 	public QrPagoRespuesta configurar(String nombre, String qrPagoUrl, Long actorId) {
 		Usuario actor = usuarios.findById(actorId)
 				.orElseThrow(() -> new EntityNotFoundException("Usuario " + actorId + " no existe"));
-		ConfiguracionEstablecimiento configuracion = configuraciones.findFirstByOrderByIdAsc()
-				.orElseGet(ConfiguracionEstablecimiento::new);
-		configuracion.setNombre(nombre.trim());
+		String nombreLimpio = nombre.trim();
+		ConfiguracionEstablecimiento configuracion = configuraciones.findTopByOrderByIdAsc().orElseGet(() -> {
+			configuraciones.inicializar(nombreLimpio);
+			return configuraciones.findTopByOrderByIdAsc().orElseThrow();
+		});
+		configuracion.setNombre(nombreLimpio);
 		configuracion.setQrPagoUrl(qrPagoUrl.trim());
 		ConfiguracionEstablecimiento guardada = configuraciones.save(configuracion);
 

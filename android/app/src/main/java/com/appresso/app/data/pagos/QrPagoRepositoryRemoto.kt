@@ -23,10 +23,14 @@ import retrofit2.Response
  */
 class QrPagoRepositoryRemoto(
     private val api: QrPagoApi,
-    private val clienteImagenes: OkHttpClient,
+    clienteImagenes: OkHttpClient,
     private val exigirHttps: Boolean = true,
     private val tamanoMaximoBytes: Long = TAMANO_MAXIMO_BYTES,
 ) : QrPagoRepository {
+
+    private val clienteImagenes = clienteImagenes.newBuilder()
+        .followSslRedirects(false)
+        .build()
 
     override suspend fun consultar(): ResultadoQr {
         val respuesta = try {
