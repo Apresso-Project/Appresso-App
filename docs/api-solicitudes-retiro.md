@@ -141,3 +141,39 @@ Qué significa cada dato de trazabilidad según el tipo:
 | **400** | `La solicitud no tiene un formato válido.` | `tipo` que no existe o un número mal escrito |
 
 Las solicitudes rechazadas o pendientes no aparecen aquí porque no movieron dinero; se consultan en `GET /api/solicitudes-retiro`.
+
+## Notificación push al administrador (SCRUM-166)
+
+Cuando un cajero registra una solicitud **nueva** (no un reintento), el backend envía una notificación push a los teléfonos de **todas las cuentas de administrador activas** (RF-35). Usa Firebase Cloud Messaging (FCM), API HTTP v1.
+
+- **Cuándo:** después del commit, en otro hilo (`AvisoSolicitudRetiro`). La respuesta al cajero no espera el envío.
+- **Qué muestra el teléfono:** título `Solicitud de retiro` y cuerpo `Carlos Cajero pide $20.000. Motivo: Compra de hielo`. Android la muestra **aunque la app esté cerrada**, en el canal `solicitudes_retiro`.
+- **Datos que lee la app** (`data`): `tipo` = `SOLICITUD_RETIRO`, `solicitudId`, `cajero`, `valor`, `motivo`, `fechaSolicitud` y `enviadoEn` (milisegundos del servidor al enviar, para medir la demora, SCRUM-171).
+- **Sin conexión:** la notificación vive **24 horas** en FCM con prioridad alta. Si el teléfono del administrador está sin internet, la recibe al reconectarse.
+- **Si no llega** (teléfono apagado más de 24 h, permiso de notificaciones negado, FCM caído): la solicitud sigue `PENDIENTE` y visible en la app hasta que se apruebe o se rechace. La notificación es un aviso, no el registro.
+- Los tokens que FCM ya no reconoce (app desinstalada) se borran solos.
+
+### Registrar el teléfono
+
+`PUT /api/dispositivos-push` — cualquier cuenta con sesión (RF-35). La app lo llama al iniciar sesión y cada vez que FCM le entrega un token nuevo.
+
+```json
+{ "token": "<token FCM del teléfono>" }
+```
+
+Respuesta **204**. Repetirlo no duplica nada. Un token pertenece a **la última cuenta que inició sesión en ese teléfono**: si el cajero inicia sesión en el teléfono que usaba el administrador, ese teléfono deja de recibir los avisos del administrador.
+
+`POST /api/dispositivos-push/baja` con el mismo cuerpo — al cerrar sesión. Solo borra el token si es de la cuenta de la sesión. Respuesta **204** (también si no existía).
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **400** | `Revisa los datos ingresados.` con `campos.token` | Token vacío o de más de 255 caracteres |
+| **401** | | Sin sesión |
+
+### Configuración en el backend
+
+| Variable | Qué es |
+|---|---|
+| `FCM_CREDENCIALES` | Cuenta de servicio de Firebase: ruta de su JSON (p. ej. `secretos/firebase-cuenta-servicio.json`) o el JSON completo. **Nunca** al repositorio (`backend/secretos/` está en `.gitignore`) |
+
+Para obtenerla: consola de Firebase → ⚙️ Configuración del proyecto → **Cuentas de servicio** → *Generar nueva clave privada*. Sin la variable no se envía nada; con el perfil `dev`, el contenido del aviso se escribe en la consola del backend (`[dev] Sin FCM_CREDENCIALES. Push no enviado: …`). Si la variable tiene un JSON inválido, el backend no arranca y lo dice.

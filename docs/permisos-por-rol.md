@@ -31,6 +31,12 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 |---|---|:-:|:-:|:-:|:-:|:-:|---|
 | Cualquiera | `/api/usuarios/**` | ✅ | | | | | RF-02 |
 
+### Notificaciones push
+
+| Método | Ruta | Admin | Cajero | Mesero | Cocinero | Cliente | RF |
+|---|---|:-:|:-:|:-:|:-:|:-:|---|
+| Cualquiera | `/api/dispositivos-push/**` ([registrar y dar de baja el teléfono propio](api-solicitudes-retiro.md#notificación-push-al-administrador-scrum-166)) | ✅ | ✅ | ✅ | ✅ | ✅ | RF-35 |
+
 ### Inventario
 
 | Método | Ruta | Admin | Cajero | Mesero | Cocinero | Cliente | RF |

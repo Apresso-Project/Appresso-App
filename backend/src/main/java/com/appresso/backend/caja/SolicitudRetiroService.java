@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -55,11 +56,13 @@ public class SolicitudRetiroService {
 	private final JornadaActualService jornadaActual;
 	private final SaldoCajaService saldos;
 	private final RegistroAuditoriaRepository auditoria;
+	private final ApplicationEventPublisher eventos;
 	private final Clock reloj;
 
 	public SolicitudRetiroService(SolicitudRetiroRepository solicitudes, MovimientoCajaRepository movimientos,
 			UsuarioRepository usuarios, JornadaRepository jornadas, JornadaActualService jornadaActual,
-			SaldoCajaService saldos, RegistroAuditoriaRepository auditoria, Clock reloj) {
+			SaldoCajaService saldos, RegistroAuditoriaRepository auditoria, ApplicationEventPublisher eventos,
+			Clock reloj) {
 		this.solicitudes = solicitudes;
 		this.movimientos = movimientos;
 		this.usuarios = usuarios;
@@ -67,10 +70,14 @@ public class SolicitudRetiroService {
 		this.jornadaActual = jornadaActual;
 		this.saldos = saldos;
 		this.auditoria = auditoria;
+		this.eventos = eventos;
 		this.reloj = reloj;
 	}
 
-	/** Registra la solicitud del cajero como pendiente, sin tocar el saldo (RF-34). */
+	/**
+	 * Registra la solicitud del cajero como pendiente, sin tocar el saldo (RF-34), y avisa a los
+	 * administradores con una notificación push (RF-35). Un reintento no vuelve a avisar.
+	 */
 	@Transactional
 	public Resultado solicitar(BigDecimal valor, String motivo, UUID identificadorOperacion, Long actorId) {
 		Usuario cajero = exigirRol(actorId, PUEDEN_SOLICITAR);
@@ -97,6 +104,9 @@ public class SolicitudRetiroService {
 		solicitudes.save(nueva);
 		auditar(cajero, "SOLICITUD_RETIRO_REGISTRADA", nueva,
 				"Solicitud de retiro pendiente, valor " + valor + ", motivo: " + motivoLimpio);
+		// El aviso push al administrador sale después del commit (AvisoSolicitudRetiro, RF-35).
+		eventos.publishEvent(new SolicitudRetiroRegistrada(nueva.getId(), cajero.getNombre(), nueva.getValor(),
+				nueva.getMotivo(), nueva.getFechaSolicitud()));
 		return new Resultado(SolicitudRetiroRespuesta.de(nueva), false);
 	}
 

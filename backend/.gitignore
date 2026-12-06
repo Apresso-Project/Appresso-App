@@ -39,3 +39,7 @@ out/
 ### Certificados locales de HTTPS (perfil "https", 8.4.1) ###
 certs/
 *.p12
+
+# Cuenta de servicio de Firebase (FCM_CREDENCIALES): nunca al repositorio.
+secretos/
+*firebase*adminsdk*.json
