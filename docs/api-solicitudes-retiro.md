@@ -185,3 +185,15 @@ Para obtenerla: consola de Firebase → ⚙️ Configuración del proyecto → *
 - **Aviso push e historial (SCRUM-169).**
   - *Aviso:* al iniciar sesión, la app registra el teléfono (`RegistroDispositivo`, `PUT /api/dispositivos-push`) y, al cerrar sesión, lo da de baja. Desde Android 13 le pide al administrador el permiso de notificaciones. Con la app **cerrada o en segundo plano**, Android muestra la notificación del backend en el canal «Solicitudes de retiro». Con la app **abierta**, `AvisosFirebaseService` la muestra igual y la lista de solicitudes, si está abierta, se actualiza sola. Tocar la notificación abre «Solicitudes de retiro» (si no hay sesión, después del login). Firebase se configura sin el plugin `google-services` (ver `android/README.md`).
   - *Historial:* «Caja» → *Historial de movimientos* (`HistorialCajaScreen`, `GET /api/caja/movimientos`). Cada movimiento muestra tipo y medio, valor con su signo escrito (+ suma, − resta), concepto, fecha y hora y quién lo registró. En los retiros aprobados dice «Solicitado por» el cajero y «Autorizado por» el administrador. Tocar uno abre el detalle con todos sus datos, incluida la comanda del pago o la solicitud del retiro. Se carga por páginas de 30 con *Ver más*.
+
+## Pruebas (SCRUM-170)
+
+`cd backend && ./gradlew test` (seguridad real, H2 y las mismas migraciones de producción). En la app: `cd android && ./gradlew testDebugUnitTest`.
+
+| Qué se verifica | Dónde |
+|---|---|
+| **Permisos:** solicitar y consultar, solo administrador y cajero; decidir, solo administrador; el cajero ve solo las suyas; sin sesión, 401. En la ruta **y** en el servicio | `SolicitudesRetiroContratoTest`, `DecisionSolicitudRetiroTest`, `HistorialCajaTest`, `PoliticaPermisosTest` (cada regla con los 5 roles), `DispositivoPushTest`; en la app, `PermisosTest` |
+| **Saldos:** la solicitud pendiente no mueve nada; aprobar baja solo el efectivo; rechazar no mueve nada; el saldo es el inicial más lo que muestra el historial | `SolicitudesRetiroContratoTest`, `SolicitudRetiroTest`, `DecisionSolicitudRetiroTest` |
+| **Decisiones duplicadas:** una solicitud resuelta responde 409 a cualquier decisión y no descuenta otra vez; 5 decisiones simultáneas sobre la misma solicitud aplican una sola; 5 aprobaciones simultáneas no dejan la caja en negativo; 5 reenvíos simultáneos crean una sola solicitud | `DecisionSolicitudRetiroTest`, `SolicitudesRetiroConcurrenciaTest`; en la app, `SolicitudesRetiroViewModelTest` (doble pulsación y 409) |
+| **Contrato:** campos exactos de solicitudes, historial y errores | `SolicitudesRetiroContratoTest`, `HistorialCajaTest`; en la app, `CajaRepositoryRemotoTest` y `SolicitudesRetiroRepositoryRemotoTest` |
+| **Aviso push:** llega a los administradores activos con cajero, valor y motivo; no al cajero ni a un administrador desactivado; un reenvío no avisa dos veces; los tokens inválidos se borran; firma y cuerpo de FCM | `AvisoSolicitudRetiroTest`, `EnvioPushFcmTest`, `DispositivoPushTest`; en la app, `AvisoSolicitudRetiroTest` y `RegistroDispositivoTest` |
