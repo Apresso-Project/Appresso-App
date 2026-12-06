@@ -9,16 +9,18 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.appresso.backend.auth.ErrorRespuesta;
 
 import jakarta.persistence.EntityNotFoundException;
 
 /**
- * Errores de {@link CajaController} con el formato de toda la API: {@code { "mensaje", "campos"? }}.
+ * Errores de {@link CajaController} y {@link SolicitudRetiroController} con el formato de toda la API:
+ * {@code { "mensaje", "campos"? }}.
  * Los 401 y 403 los responde la seguridad antes de llegar aquí.
  */
-@RestControllerAdvice(assignableTypes = CajaController.class)
+@RestControllerAdvice(assignableTypes = { CajaController.class, SolicitudRetiroController.class })
 public class CajaExceptionHandler {
 
 	private static final String REVISA = "Revisa los datos ingresados.";
@@ -47,7 +49,8 @@ public class CajaExceptionHandler {
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorRespuesta(e.getMessage()));
 	}
 
-	@ExceptionHandler(HttpMessageNotReadableException.class)
+	/** Un parámetro con un valor que no existe, p. ej. {@code ?estado=OTRO} o un id que no es número. */
+	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
 	public ResponseEntity<ErrorRespuesta> solicitudIlegible() {
 		return ResponseEntity.badRequest().body(new ErrorRespuesta("La solicitud no tiene un formato válido."));
 	}
