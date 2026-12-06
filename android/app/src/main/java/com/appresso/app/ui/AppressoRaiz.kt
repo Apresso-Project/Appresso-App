@@ -53,6 +53,8 @@ import com.appresso.app.ui.cuenta.RecuperarContrasenaViewModel
 import com.appresso.app.ui.cuenta.RegistroClienteRoute
 import com.appresso.app.ui.cuenta.RegistroClienteViewModel
 import com.appresso.app.permisos.puede
+import com.appresso.app.ui.caja.CajaRoute
+import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.catalogo.CategoriasRoute
 import com.appresso.app.ui.catalogo.CategoriasViewModel
 import com.appresso.app.ui.catalogo.HistorialInventarioRoute
@@ -294,6 +296,25 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             cambiosComandas = cambiosDeComandas(contenedor, token),
             onVolver = onVolver,
         )
+
+        // El cajero también entra a «Caja» (para el cierre de la jornada, aún sin módulo), pero los
+        // ingresos, los retiros directos y el saldo son solo del administrador (RF-32, RF-33).
+        Opcion.CAJA -> {
+            val puedeOperar = listOf(Accion.VER_SALDOS, Accion.REGISTRAR_INGRESO, Accion.REGISTRAR_RETIRO)
+                .all { puede(destino.rol, it) }
+            val ingreso = remember(contenedor, token, puedeOperar) {
+                token?.takeIf { puedeOperar }?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.INGRESO) }
+            }
+            val retiro = remember(contenedor, token, puedeOperar) {
+                token?.takeIf { puedeOperar }?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.RETIRO) }
+            }
+            if (token != null && ingreso != null && retiro != null) {
+                val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
+                CajaRoute(token, repositorio, ingreso, retiro, onVolver)
+            } else {
+                SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
+            }
+        }
 
         else -> SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
     }

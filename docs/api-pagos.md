@@ -89,12 +89,77 @@ Los saldos no se guardan: se calculan sumando el libro de caja (`MovimientoCaja`
 
 La jornada actual es la abierta; si no hay ninguna, la última que existió (o `jornadaId: null` y efectivo 0 si nunca hubo).
 
+## Registrar un ingreso de efectivo (6.3.1)
+
+`POST /api/caja/ingresos` — solo administrador (RF-32). Los demás roles reciben 403.
+
+```json
+{ "valor": "50000.00", "fecha": "2026-12-03T15:00:00Z", "concepto": "Base adicional para cambio",
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" }
+```
+
+- `valor`: obligatorio, mayor que cero, hasta 12 enteros y 2 decimales.
+- `fecha`: obligatoria, fecha y hora ISO-8601 con zona (`Z` o `-05:00`). Puede ser pasada, no futura (se toleran 5 minutos por relojes adelantados).
+- `concepto`: obligatorio, hasta 255 caracteres. Se guarda sin espacios al inicio ni al final.
+- `identificadorOperacion` (UUID): **obligatorio**. La app lo genera una vez por intento y lo reenvía igual, con los mismos datos, si no supo si la petición llegó (RNF-11).
+- El usuario es el de la sesión; no se envía.
+
+Respuesta **201**:
+
+```json
+{
+  "id": 31,
+  "tipo": "INGRESO",
+  "medio": "EFECTIVO",
+  "valor": 50000.00,
+  "fecha": "2026-12-03T15:00:00Z",
+  "concepto": "Base adicional para cambio",
+  "registradoPorId": 1,
+  "registradoPorNombre": "Laura Administradora",
+  "jornadaId": 2,
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+}
+```
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **200** | (el movimiento ya registrado) | Reintento con el **mismo** `identificadorOperacion` y los mismos datos: no cuenta otra vez |
+| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.fecha`, `campos.concepto` o `campos.identificadorOperacion` | Falta un campo o no es válido |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número, UUID inválido o fecha que no es ISO-8601 con zona |
+| **409** | `Ese identificador de operación ya se usó en otro movimiento.` | El identificador pertenece a un movimiento con otros datos, otro tipo u otro usuario |
+
+El ingreso queda como movimiento `INGRESO` de `EFECTIVO` en el libro de caja y como `INGRESO_REGISTRADO` en la auditoría, en una sola transacción. Suma de inmediato al efectivo de `GET /api/caja/saldos` y no toca las transferencias. Se anota siempre en la jornada actual, aunque su fecha sea anterior; si no hay jornada abierta, abre la provisional igual que un pago.
+
+## Registrar un retiro directo de efectivo (6.3.1)
+
+`POST /api/caja/retiros` — solo administrador (RF-33). Los demás roles reciben 403. El cajero usa las solicitudes de retiro (RF-34).
+
+```json
+{ "valor": "20000.00", "concepto": "Pago al proveedor de leche",
+  "identificadorOperacion": "9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d" }
+```
+
+- `valor`, `concepto` e `identificadorOperacion`: las mismas reglas que en un ingreso.
+- La fecha la pone el servidor y el usuario es el de la sesión; no se envían.
+
+Respuesta **201**: los mismos campos que un ingreso, con `"tipo": "RETIRO"`. `valor` sigue siendo positivo: el tipo indica que resta.
+
+| Código | Mensaje | Cuándo |
+|---|---|---|
+| **200** | (el movimiento ya registrado) | Reintento con el **mismo** `identificadorOperacion` y los mismos datos: no cuenta otra vez |
+| **400** | `Revisa los datos ingresados.` con `campos.valor`, `campos.concepto` o `campos.identificadorOperacion` | Falta un campo o no es válido |
+| **400** | `La solicitud no tiene un formato válido.` | JSON roto, valor que no es número o UUID inválido |
+| **409** | `Ese identificador de operación ya se usó en otro movimiento.` | El identificador pertenece a un movimiento con otros datos, otro tipo u otro usuario |
+| **409** | `El retiro supera el efectivo disponible en caja.` (también en `campos.valor`) | El valor es mayor que el saldo en efectivo. Se puede retirar exactamente todo el saldo |
+
+El retiro queda en el libro de caja y como `RETIRO_REGISTRADO` en la auditoría, en una sola transacción. Baja de inmediato el efectivo de `GET /api/caja/saldos` y no toca las transferencias. Los retiros se procesan uno tras otro, así dos simultáneos no dejan la caja en negativo. Usa la jornada actual igual que un ingreso.
+
 ## Decisiones tomadas
 
-- **Jornada provisional.** El primer cobro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
+- **Jornada provisional.** El primer cobro, ingreso o retiro sin jornada abierta conserva el efectivo de la última jornada. La primera jornada parte de cero. Se usa un bloqueo en la base de datos para que los cobros simultáneos compartan la jornada provisional. La apertura se audita como `JORNADA_ABIERTA_AUTOMATICA`.
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
 - Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. Para anularla se usa el [flujo de cancelación](api-comandas.md#modificar-y-cancelar-una-comanda-422). El cambio genérico a `CERRADA` devuelve **400**.
-- El QR corresponde a 6.2.1, los ingresos y retiros a 6.3.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
+- El QR corresponde a 6.2.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
 
 ## Ejemplos
 
@@ -112,6 +177,9 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
   -H "Authorization: Bearer $TOKEN_MESERO" -H "Content-Type: application/json" \
   -d '{"comandaId":18}'
 
+# Administrador registra un ingreso y un retiro de efectivo (un identificador nuevo por intento)
+curl -X POST http://localhost:8080/api/caja/ingresos   -H "Authorization: Bearer $TOKEN_ADMIN" -H "Content-Type: application/json"   -d '{"valor":"50000.00","fecha":"2026-12-03T15:00:00Z","concepto":"Base","identificadorOperacion":"9a1c2b3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"}'
+curl -X POST http://localhost:8080/api/caja/retiros   -H "Authorization: Bearer $TOKEN_ADMIN" -H "Content-Type: application/json"   -d '{"valor":"20000.00","concepto":"Proveedor","identificadorOperacion":"0b7e6c5d-1a2b-4c3d-9e8f-7a6b5c4d3e2f"}'
 ```
 
 ## Pruebas (SCRUM-108)
@@ -123,6 +191,20 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - **Los saldos no se cruzan:** cada pago suma a su medio, incluso cuando la primera transferencia abre una jornada tras un cierre. `PagosConcurrenciaTest` verifica que los primeros cobros simultáneos comparten una jornada.
 - **Contrato:** campos exactos de la respuesta, formato de los errores (400, 404, 409) y quién consulta `GET /api/caja/saldos`.
 - **Efectos:** la comanda queda `CERRADA`, la mesa `DISPONIBLE`, se publica el evento de tiempo real y el pago queda en el libro de caja y en la auditoría.
+
+## Pruebas de ingresos y retiros (6.3.1)
+
+| Qué se verifica | Dónde |
+|---|---|
+| **Permisos:** solo el administrador (los otros cuatro roles, 403; sin sesión, 401), en la ruta y en el servicio | `IngresoEfectivoTest`, `RetiroDirectoTest`, `PoliticaPermisosTest`; en la app, `PermisosTest` |
+| **Importes positivos:** 0, negativos y más de 2 decimales dan 400 con `campos.valor`; el libro solo guarda valores positivos | Las mismas y `CajaContratoTest`; en la app, `MovimientoViewModelTest` |
+| **Registro de movimientos:** valor, fecha, concepto, usuario y auditoría; lo rechazado no deja rastro; no se puede editar ni borrar | `IngresoEfectivoTest`, `RetiroDirectoTest`, `CajaContratoTest` |
+| **Separación de saldos:** pagos, ingresos y retiros mezclados mueven solo su saldo; un retiro no puede usar el dinero de las transferencias; el cliente no puede elegir el medio | `CajaContratoTest` |
+| **Contrato:** campos exactos de respuestas y errores | `CajaContratoTest`; en la app, `CajaRepositoryRemotoTest` |
+| **Simultáneos y reenvíos:** la caja no queda en negativo y un reenvío cuenta una sola vez | `RetirosConcurrenciaTest` |
+
+**Verificación en PostgreSQL 17 (3 de diciembre de 2026).** Las pruebas de caja y de permisos pasaron también sobre PostgreSQL, con la migración `V9` aplicada (las de concurrencia fijan H2). Con el backend real sobre PostgreSQL, por HTTP: 10 reenvíos simultáneos del mismo ingreso o retiro lo registraron una sola vez, y de 10 retiros simultáneos de 7000 con 10000 en caja se aceptó uno y los otros 9 recibieron 409.
+
 ## En la app Android
 
 - `PagosApi` y `PagosRepository` (`data/remote`, `data/pagos`): cada código de este contrato se traduce a un `ResultadoPago`. El valor se lee como `BigDecimal`, nunca como `Double`.
@@ -131,3 +213,4 @@ curl -X POST http://localhost:8080/api/pagos/transferencia \
 - Una doble pulsación no envía dos pagos (el botón se deshabilita y el ViewModel ignora la segunda llamada).
 - «Cobros» consulta la comanda por número mediante `GET /api/comandas/{id}`. Cuando está `LISTA` y tiene un importe positivo, la pantalla y el diálogo muestran el importe revisado y permiten confirmar.
 - Pendiente (6.2.1): mostrar el código QR antes de confirmar una transferencia.
+- **Ingresos y retiros directos (6.3.1):** `CajaApi`, `CajaRepository` (`data/caja`) y los formularios de «Caja» (`ui/caja`). La sección muestra el saldo en efectivo (`GET /api/caja/saldos`) y lo vuelve a pedir al entrar y al regresar de un formulario. Solo la ve así el administrador; el cajero que entra a «Caja» sigue viendo la sección provisional. Cada error, de la app o del servidor (`campos`), sale debajo de su campo. La fecha del ingreso se elige en un calendario sin días futuros y viaja con la hora actual. Android guarda el intento cifrado antes del envío. Si el resultado es incierto, el mismo administrador puede reintentar con los datos y el identificador originales después de volver a iniciar sesión o reiniciar la app.
