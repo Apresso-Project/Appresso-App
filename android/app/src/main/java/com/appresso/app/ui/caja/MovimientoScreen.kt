@@ -51,9 +51,40 @@ import java.time.format.DateTimeFormatter
 
 private val FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 
+/** Los textos que cambian según lo que registra el formulario. */
+private data class TextosFormulario(
+    val titulo: Int,
+    val boton: Int,
+    val confirmar: Int,
+    val aviso: Int,
+    val confirmarSi: Int,
+    val registrado: Int,
+    val campoTexto: Int,
+    val ejemploTexto: Int,
+    val registradoPor: Int,
+)
+
+private fun textosDe(tipo: TipoMovimiento) = when (tipo) {
+    TipoMovimiento.INGRESO -> TextosFormulario(
+        R.string.caja_ingreso, R.string.caja_ingreso, R.string.caja_confirmar_ingreso, R.string.caja_confirmar_aviso,
+        R.string.caja_confirmar_si, R.string.caja_ingreso_registrado, R.string.caja_concepto,
+        R.string.caja_concepto_ejemplo_ingreso, R.string.caja_registrado_por,
+    )
+    TipoMovimiento.RETIRO -> TextosFormulario(
+        R.string.caja_retiro, R.string.caja_retiro, R.string.caja_confirmar_retiro, R.string.caja_confirmar_aviso,
+        R.string.caja_confirmar_si, R.string.caja_retiro_registrado, R.string.caja_concepto,
+        R.string.caja_concepto_ejemplo_retiro, R.string.caja_registrado_por,
+    )
+    TipoMovimiento.SOLICITUD_RETIRO -> TextosFormulario(
+        R.string.solicitud_nueva, R.string.solicitud_enviar, R.string.solicitud_confirmar,
+        R.string.solicitud_confirmar_aviso, R.string.solicitud_confirmar_si, R.string.solicitud_enviada,
+        R.string.solicitud_motivo, R.string.solicitud_motivo_ejemplo, R.string.solicitud_enviada_por,
+    )
+}
+
 /**
- * Formulario de ingreso o de retiro directo de efectivo (6.3.1), con cada error debajo de su campo.
- * Sin lógica: todo viene de [MovimientoViewModel].
+ * Formulario de ingreso o de retiro directo de efectivo (6.3.1), o de solicitud de retiro del cajero
+ * (6.3.2), con cada error debajo de su campo. Sin lógica: todo viene de [MovimientoViewModel].
  */
 @Composable
 fun MovimientoScreen(
@@ -67,9 +98,9 @@ fun MovimientoScreen(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val esIngreso = estado.tipo == TipoMovimiento.INGRESO
+    val textos = textosDe(estado.tipo)
     PantallaProvisional(
-        titulo = stringResource(if (esIngreso) R.string.caja_ingreso else R.string.caja_retiro),
+        titulo = stringResource(textos.titulo),
         modifier = modifier,
     ) {
         Column(
@@ -82,7 +113,7 @@ fun MovimientoScreen(
         ) {
             val registrado = estado.registrado
             if (registrado != null) {
-                Registrado(registrado, esIngreso, onVolver)
+                Registrado(registrado, textos, onVolver)
             } else {
                 Formulario(estado, onValorChange, onFechaChange, onConceptoChange)
                 Button(
@@ -94,8 +125,7 @@ fun MovimientoScreen(
                     val texto = when {
                         estado.enviando -> R.string.caja_registrando
                         estado.pendiente -> R.string.caja_reintentar
-                        esIngreso -> R.string.caja_ingreso
-                        else -> R.string.caja_retiro
+                        else -> textos.boton
                     }
                     Text(stringResource(texto))
                 }
@@ -109,17 +139,10 @@ fun MovimientoScreen(
     estado.valorPorConfirmar?.let { valor ->
         AlertDialog(
             onDismissRequest = onCancelarConfirmacion,
-            title = {
-                Text(
-                    stringResource(
-                        if (esIngreso) R.string.caja_confirmar_ingreso else R.string.caja_confirmar_retiro,
-                        formatoPesos(valor),
-                    ),
-                )
-            },
-            text = { Text(stringResource(R.string.caja_confirmar_aviso)) },
+            title = { Text(stringResource(textos.confirmar, formatoPesos(valor))) },
+            text = { Text(stringResource(textos.aviso)) },
             confirmButton = {
-                TextButton(onClick = onConfirmar) { Text(stringResource(R.string.caja_confirmar_si)) }
+                TextButton(onClick = onConfirmar) { Text(stringResource(textos.confirmarSi)) }
             },
             dismissButton = {
                 TextButton(onClick = onCancelarConfirmacion) { Text(stringResource(R.string.caja_cancelar)) }
@@ -136,6 +159,8 @@ private fun Formulario(
     onConceptoChange: (String) -> Unit,
 ) {
     var eligiendoFecha by rememberSaveable { mutableStateOf(false) }
+    val textos = textosDe(estado.tipo)
+    val esMotivo = estado.tipo == TipoMovimiento.SOLICITUD_RETIRO
 
     CampoTexto(
         etiqueta = stringResource(R.string.caja_valor),
@@ -144,7 +169,7 @@ private fun Formulario(
         onValorChange = onValorChange,
         teclado = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
         soloLectura = !estado.editable,
-        error = estado.errores[CampoMovimiento.VALOR]?.let { textoDe(it) },
+        error = estado.errores[CampoMovimiento.VALOR]?.let { textoDe(it, esMotivo) },
     )
     if (estado.tipo == TipoMovimiento.INGRESO) {
         CampoTexto(
@@ -163,19 +188,13 @@ private fun Formulario(
         )
     }
     CampoTexto(
-        etiqueta = stringResource(R.string.caja_concepto),
-        placeholder = stringResource(
-            if (estado.tipo == TipoMovimiento.INGRESO) {
-                R.string.caja_concepto_ejemplo_ingreso
-            } else {
-                R.string.caja_concepto_ejemplo_retiro
-            },
-        ),
+        etiqueta = stringResource(textos.campoTexto),
+        placeholder = stringResource(textos.ejemploTexto),
         valor = estado.concepto,
         onValorChange = onConceptoChange,
         teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
         soloLectura = !estado.editable,
-        error = estado.errores[CampoMovimiento.CONCEPTO]?.let { textoDe(it) },
+        error = estado.errores[CampoMovimiento.CONCEPTO]?.let { textoDe(it, esMotivo) },
     )
     val error = estado.error
     if (error != null) {
@@ -227,16 +246,16 @@ private fun SelectorFecha(inicial: LocalDate, onElegir: (LocalDate) -> Unit, onC
 private fun diaDe(milisUtc: Long): LocalDate = Instant.ofEpochMilli(milisUtc).atZone(ZoneOffset.UTC).toLocalDate()
 
 @Composable
-private fun Registrado(movimiento: MovimientoCaja, esIngreso: Boolean, onVolver: () -> Unit) {
+private fun Registrado(movimiento: MovimientoCaja, textos: TextosFormulario, onVolver: () -> Unit) {
     Text(
-        text = stringResource(if (esIngreso) R.string.caja_ingreso_registrado else R.string.caja_retiro_registrado),
+        text = stringResource(textos.registrado),
         style = MaterialTheme.typography.titleLarge,
         color = Success,
     )
     Text(formatoPesos(movimiento.valor), style = MaterialTheme.typography.headlineSmall, color = Espresso)
     Text(movimiento.concepto, style = MaterialTheme.typography.bodyLarge, color = Ink)
     Text(
-        text = stringResource(R.string.caja_registrado_por, movimiento.registradoPor),
+        text = stringResource(textos.registradoPor, movimiento.registradoPor),
         style = MaterialTheme.typography.bodyMedium,
         color = Muted,
     )

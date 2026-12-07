@@ -22,7 +22,7 @@ import com.appresso.backend.usuarios.UsuarioService.UsuarioNoEncontradoException
  * con el mismo formato que el inicio de sesión: {@code { "mensaje", "campos"? }}.
  * Los 401 y 403 los responde la seguridad ({@code SeguridadConfig}) antes de llegar aquí.
  */
-@RestControllerAdvice(assignableTypes = UsuarioController.class)
+@RestControllerAdvice(assignableTypes = { UsuarioController.class, DispositivoPushController.class })
 public class UsuarioExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

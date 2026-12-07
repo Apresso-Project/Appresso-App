@@ -63,6 +63,26 @@ Si `/api/health` responde en el navegador y la app sigue sin conectar, comprueba
 
 Cuando el equipo tenga el servicio interno, configura `appresso.api.baseUrl=https://<servicio-interno>.onrender.com/` en `android/local.properties`, o pásala con `-Pappresso.api.baseUrl=...` al compilar. Reinstala la variante `debug` y verifica primero el `/api/health` de ese servicio por HTTPS. La app solo se comunica con el backend.
 
+### Notificaciones push (Firebase)
+
+Los avisos de solicitudes de retiro al administrador (6.3.2) usan Firebase Cloud Messaging. **Sin configurarlo la app funciona igual**, solo que no llegan notificaciones (la solicitud sigue visible en «Solicitudes de retiro»).
+
+1. En la [consola de Firebase](https://console.firebase.google.com/) crea un proyecto (o usa el del equipo) y agrega una **app Android** con el paquete `com.appresso.app`.
+2. Descarga `google-services.json` y ponlo en `android/app/google-services.json`. **No se sube al repositorio** (está en `.gitignore`). No hace falta el plugin `google-services`: `app/build.gradle.kts` lee del archivo los cuatro datos que necesita.
+3. Si prefieres no usar el archivo, pon los datos en `android/local.properties`:
+
+   ```properties
+   appresso.firebase.appId=1:123456789012:android:abc123def456
+   appresso.firebase.apiKey=AIza...
+   appresso.firebase.projectId=appresso-xxxxx
+   appresso.firebase.senderId=123456789012
+   ```
+
+4. Vuelve a compilar e instalar. Al iniciar sesión, la app registra el teléfono en el backend (`PUT /api/dispositivos-push`). Desde Android 13, al administrador se le pide permiso para mostrar notificaciones: acéptalo.
+5. El backend necesita la **cuenta de servicio** del mismo proyecto en `FCM_CREDENCIALES` (ver [`docs/api-solicitudes-retiro.md`](../docs/api-solicitudes-retiro.md#configuración-en-el-backend)).
+
+La medición de la llegada del aviso está en [`docs/medicion-push.md`](../docs/medicion-push.md).
+
 ## 4. Qué hay en el código
 
 ```

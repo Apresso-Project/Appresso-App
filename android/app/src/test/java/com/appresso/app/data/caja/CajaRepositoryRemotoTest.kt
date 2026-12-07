@@ -102,6 +102,67 @@ class CajaRepositoryRemotoTest {
     }
 
     @Test
+    fun `la solicitud de retiro envia valor motivo e identificador y devuelve al cajero`() = runTest {
+        servidor.enqueue(
+            json(
+                201,
+                """{"id":7,"valor":50000.50,"motivo":"Compra de hielo","estado":"PENDIENTE",""" +
+                    """"fechaSolicitud":"2026-12-06T19:30:00Z","cajeroId":3,"cajeroNombre":"Carlos",""" +
+                    """"resueltaPorId":null,"resueltaPorNombre":null,"fechaResolucion":null,""" +
+                    """"identificadorOperacion":"$operacion"}""",
+            ),
+        )
+
+        val r = repositorio.solicitarRetiro(valor, "Compra de hielo", operacion)
+
+        assertEquals(ResultadoCatalogo.Exito(MovimientoCaja(7, valor, "Compra de hielo", "Carlos")), r)
+        assertEquals(
+            mapOf("valor" to "50000.50", "motivo" to "Compra de hielo", "identificadorOperacion" to operacion),
+            cuerpoEnviado("/api/solicitudes-retiro"),
+        )
+    }
+
+    @Test
+    fun `el historial pide la pagina y lee la trazabilidad de cada movimiento`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """{"movimientos":[{"id":41,"tipo":"RETIRO","medio":"EFECTIVO","valor":1000.00,""" +
+                    """"concepto":"Hielo","fecha":"2026-12-06T20:05:00Z","jornadaId":2,"registradoPorId":3,""" +
+                    """"registradoPorNombre":"Carlos","autorizadoPorId":1,"autorizadoPorNombre":"Laura",""" +
+                    """"comandaId":null,"solicitudRetiroId":7},{"id":40,"tipo":"PAGO","medio":"TRANSFERENCIA",""" +
+                    """"valor":35500,"concepto":"Pago de la comanda 12","fecha":"2026-12-06T20:00:00Z","jornadaId":2,""" +
+                    """"registradoPorId":3,"registradoPorNombre":"Carlos","autorizadoPorId":null,""" +
+                    """"autorizadoPorNombre":null,"comandaId":12,"solicitudRetiroId":null}],""" +
+                    """"pagina":1,"tamano":30,"total":32,"hayMas":false}""",
+            ),
+        )
+
+        val r = repositorio.historial(1)
+
+        assertEquals(
+            ResultadoCatalogo.Exito(
+                PaginaHistorial(
+                    listOf(
+                        MovimientoHistorial(
+                            41, TipoMovimientoCaja.RETIRO, MedioCaja.EFECTIVO, BigDecimal("1000.00"), "Hielo",
+                            Instant.parse("2026-12-06T20:05:00Z"), "Carlos", "Laura", solicitudRetiroId = 7,
+                        ),
+                        MovimientoHistorial(
+                            40, TipoMovimientoCaja.PAGO, MedioCaja.TRANSFERENCIA, BigDecimal("35500"),
+                            "Pago de la comanda 12", Instant.parse("2026-12-06T20:00:00Z"), "Carlos", comandaId = 12,
+                        ),
+                    ),
+                    hayMas = false,
+                ),
+            ),
+            r,
+        )
+        val pedido = servidor.takeRequest()
+        assertEquals("GET /api/caja/movimientos?pagina=1&tamano=30", "${pedido.method} ${pedido.path}")
+    }
+
+    @Test
     fun `los errores 400 y 409 conservan el problema de cada campo`() = runTest {
         servidor.enqueue(json(400, """{"mensaje":"Revisa","campos":{"valor":"Malo","concepto":"Falta"}}"""))
         servidor.enqueue(json(409, """{"mensaje":"Supera","campos":{"valor":"Supera"}}"""))

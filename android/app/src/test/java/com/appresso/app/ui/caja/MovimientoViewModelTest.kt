@@ -5,6 +5,7 @@ import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.IntentoMovimiento
 import com.appresso.app.data.caja.MovimientoCaja
 import com.appresso.app.data.caja.MovimientoPendiente
+import com.appresso.app.data.caja.PaginaHistorial
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.data.catalogo.ResultadoCatalogo
 import java.io.IOException
@@ -296,6 +297,54 @@ class MovimientoViewModelTest {
         assertEquals("operacion-1", repo.envios.single().id)
     }
 
+    // ------------------------------------------------------------ solicitud de retiro del cajero (6.3.2)
+
+    @Test
+    fun `la solicitud de retiro se envia con el motivo y sin fecha`() {
+        val v = vm(TipoMovimiento.SOLICITUD_RETIRO).llenar("20000", "  Compra de hielo  ")
+
+        v.enviar()
+
+        assertEquals(
+            listOf(Envio(TipoMovimiento.SOLICITUD_RETIRO, BigDecimal("20000"), null, "Compra de hielo", "operacion-1")),
+            repo.envios,
+        )
+        assertEquals("Compra de hielo", v.estado.value.registrado?.concepto)
+        assertFalse(v.estado.value.pendiente)
+    }
+
+    @Test
+    fun `el error del motivo que devuelve el servidor queda en su campo`() {
+        repo.respuestas += ResultadoCatalogo.DatosInvalidos(
+            "Revisa los datos ingresados.",
+            mapOf("motivo" to "El motivo no puede superar 255 caracteres"),
+        )
+        val v = vm(TipoMovimiento.SOLICITUD_RETIRO).llenar()
+
+        v.enviar()
+
+        assertEquals(
+            mapOf(CampoMovimiento.CONCEPTO to ErrorCampoMovimiento.Servidor("El motivo no puede superar 255 caracteres")),
+            v.errores,
+        )
+        assertNull(v.estado.value.error)
+    }
+
+    @Test
+    fun `una solicitud sin respuesta se reintenta con el mismo identificador`() {
+        repo.respuestas += ResultadoCatalogo.SinConexion
+        val v = vm(TipoMovimiento.SOLICITUD_RETIRO).llenar()
+
+        v.enviar()
+        assertTrue(v.estado.value.pendiente)
+        assertEquals(ErrorMovimiento.SinConexion, v.estado.value.error)
+
+        v.registrar()
+        assertEquals(2, repo.envios.size)
+        assertEquals(repo.envios[0], repo.envios[1])
+        assertFalse(v.estado.value.pendiente)
+    }
+
     private class AlmacenFalso : MovimientoPendiente {
         var intento: IntentoMovimiento? = null
         var fallaAlGuardar = false
@@ -337,6 +386,11 @@ class MovimientoViewModelTest {
 
         override suspend fun registrarRetiro(valor: BigDecimal, concepto: String, identificadorOperacion: String) =
             responder(Envio(TipoMovimiento.RETIRO, valor, null, concepto, identificadorOperacion))
+
+        override suspend fun solicitarRetiro(valor: BigDecimal, motivo: String, identificadorOperacion: String) =
+            responder(Envio(TipoMovimiento.SOLICITUD_RETIRO, valor, null, motivo, identificadorOperacion))
+
+        override suspend fun historial(pagina: Int): ResultadoCatalogo<PaginaHistorial> = error("No se usa")
 
         private suspend fun responder(envio: Envio): ResultadoCatalogo<MovimientoCaja> {
             envios += envio

@@ -35,6 +35,7 @@ $usuarios = [ordered]@{
 
 $reglas = @(
     @{ Metodo = 'DELETE'; Ruta = '/api/usuarios'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-02' },
+    @{ Metodo = 'DELETE'; Ruta = '/api/dispositivos-push'; Permitidos = @('ADMINISTRADOR', 'CAJERO', 'MESERO', 'COCINERO', 'CLIENTE'); RF = 'RF-35' },
     @{ Metodo = 'GET'; Ruta = '/api/categorias'; Permitidos = @('ADMINISTRADOR', 'MESERO'); RF = 'RF-06, RF-11' },
     @{ Metodo = 'DELETE'; Ruta = '/api/categorias/1'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-06' },
     @{ Metodo = 'GET'; Ruta = '/api/productos'; Permitidos = @('ADMINISTRADOR', 'MESERO'); RF = 'RF-06, RF-11, RF-13' },
@@ -61,7 +62,7 @@ $reglas = @(
     @{ Metodo = 'DELETE'; Ruta = '/api/pagos/1'; Permitidos = @(); RF = '—' },
     @{ Metodo = 'GET'; Ruta = '/api/caja/qr'; Permitidos = @('ADMINISTRADOR', 'MESERO', 'CAJERO'); RF = 'RF-40' },
     @{ Metodo = 'GET'; Ruta = '/api/caja/saldos'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-39' },
-    @{ Metodo = 'GET'; Ruta = '/api/caja/movimientos'; Permitidos = @('ADMINISTRADOR', 'CAJERO'); RF = 'RF-38, RF-39' },
+    @{ Metodo = 'GET'; Ruta = '/api/caja/movimientos'; Permitidos = @('ADMINISTRADOR', 'CAJERO'); RF = 'RF-37, RF-38, RF-39' },
     @{ Metodo = 'POST'; Ruta = '/api/caja/ingresos'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-32' },
     @{ Metodo = 'POST'; Ruta = '/api/caja/retiros'; Permitidos = @('ADMINISTRADOR'); RF = 'RF-33' },
     @{ Metodo = 'DELETE'; Ruta = '/api/caja/otra'; Permitidos = @(); RF = '—' },

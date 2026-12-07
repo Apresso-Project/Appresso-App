@@ -17,7 +17,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-enum class TipoMovimiento { INGRESO, RETIRO }
+/**
+ * Lo que registra el formulario de caja. [SOLICITUD_RETIRO] es la petición de retiro del cajero
+ * (6.3.2): usa el mismo formulario (valor y motivo) y el mismo cuidado con los reintentos, pero no
+ * mueve el saldo hasta que el administrador la aprueba.
+ */
+enum class TipoMovimiento { INGRESO, RETIRO, SOLICITUD_RETIRO }
 
 @Serializable
 data class IntentoMovimiento(val id: String, val valor: String, val fecha: String, val concepto: String)

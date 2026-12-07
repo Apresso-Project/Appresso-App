@@ -7,6 +7,8 @@ import com.appresso.app.data.auth.AuthRepositoryRemoto
 import com.appresso.app.data.caja.AlmacenMovimientosCaja
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.CajaRepositoryRemoto
+import com.appresso.app.data.caja.SolicitudesRetiroRepository
+import com.appresso.app.data.caja.SolicitudesRetiroRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
 import com.appresso.app.data.clientes.ClientesRepositoryRemoto
 import com.appresso.app.data.cuenta.CuentaClienteRepository
@@ -36,16 +38,24 @@ import com.appresso.app.data.pagos.QrPagoRepositoryRemoto
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
+import com.appresso.app.data.remote.DispositivosApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
 import com.appresso.app.data.remote.QrPagoApi
+import com.appresso.app.data.remote.SolicitudesRetiroApi
 import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
+import com.appresso.app.push.AvisosPush
+import com.appresso.app.push.RegistroDispositivo
 import com.appresso.app.tiemporeal.ConexionTiempoReal
 import com.appresso.app.tiemporeal.Topicos
 import com.appresso.app.tiemporeal.urlTiempoReal
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import retrofit2.Retrofit
 
 /**
@@ -57,7 +67,15 @@ class ContenedorApp(
     /** En la app, `AlmacenSesionKeystore` (sesión cifrada, 8.4.1). */
     val almacenSesion: AlmacenSesion,
     val movimientosCaja: AlmacenMovimientosCaja,
+    /** ¿Firebase está configurado e iniciado? Sin él no hay notificaciones push (6.3.2). */
+    private val firebaseActivo: () -> Boolean = { false },
 ) {
+
+    /** Avisos push que llegan con la app abierta y sección pedida al tocar una notificación (6.3.2). */
+    val avisos = AvisosPush()
+
+    /** Para lo que debe terminar aunque la pantalla que lo pidió ya no exista (p. ej. la baja del teléfono). */
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Canal por el que el cliente HTTP avisa de los 403 y de la pérdida de conexión. */
     val busEventosRed = BusEventosRed()
@@ -142,7 +160,35 @@ class ContenedorApp(
         QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente())
     }
 
-    /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */
+    /** Ingresos y retiros directos del administrador (6.3.1) y solicitudes de retiro del cajero (6.3.2). */
     fun cajaRepository(token: String): CajaRepository =
         CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
+
+    /** Solicitudes de retiro: el administrador las decide y el cajero ve las suyas (6.3.2). */
+    fun solicitudesRetiroRepository(token: String): SolicitudesRetiroRepository =
+        SolicitudesRetiroRepositoryRemoto(retrofit.create(SolicitudesRetiroApi::class.java), TokenSesionSolicitud(token))
+
+    /**
+     * Registro del teléfono para avisos push. Usa un Retrofit sin la sesión automática: el token de la
+     * sesión va explícito, así la baja sale con la sesión que se está cerrando.
+     */
+    val registroDispositivo: RegistroDispositivo by lazy {
+        RegistroDispositivo(ClienteHttp.crearRetrofit(urlBase).create(DispositivosApi::class.java), firebaseActivo)
+    }
+
+    /** Asocia este teléfono a la sesión actual. [tokenFcm]: el token nuevo que acaba de entregar FCM. */
+    fun registrarDispositivo(tokenFcm: String? = null) {
+        val sesion = almacenSesion.sesion.value?.token ?: return
+        ambito.launch { registroDispositivo.registrar(sesion, tokenFcm) }
+    }
+
+    /**
+     * Cierra la sesión y, en segundo plano, le dice al backend que este teléfono ya no es de esa cuenta,
+     * para que deje de recibir sus avisos (p. ej. los retiros que solo ve el administrador).
+     */
+    fun cerrarSesion() {
+        val sesion = almacenSesion.sesion.value?.token
+        almacenSesion.borrar()
+        if (sesion != null) ambito.launch { registroDispositivo.darDeBaja(sesion) }
+    }
 }

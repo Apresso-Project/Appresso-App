@@ -1,6 +1,10 @@
 package com.appresso.app.ui
 
+import android.Manifest
+import android.os.Build
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,7 +57,11 @@ import com.appresso.app.ui.cuenta.RecuperarContrasenaViewModel
 import com.appresso.app.ui.cuenta.RegistroClienteRoute
 import com.appresso.app.ui.cuenta.RegistroClienteViewModel
 import com.appresso.app.permisos.puede
+import com.appresso.app.permisos.puedeVer
+import com.appresso.app.push.AvisoSolicitudRetiro
+import com.appresso.app.push.NotificacionesRetiro
 import com.appresso.app.ui.caja.CajaRoute
+import com.appresso.app.ui.caja.SolicitudesRetiroRoute
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.catalogo.CategoriasRoute
 import com.appresso.app.ui.catalogo.CategoriasViewModel
@@ -111,6 +119,8 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
     val textoSinConexion = stringResource(R.string.login_error_no_connection)
     val textoProhibido = stringResource(R.string.error_prohibido)
 
+    AvisosPushDeLaSesion(contenedor, sesion?.token, sesion?.rol, onAbrir = { abierta = it })
+
     LaunchedEffect(contenedor) {
         contenedor.busEventosRed.eventos.collect { evento ->
             snackbar.showSnackbar(
@@ -138,7 +148,7 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
                     rol = destino.rol,
                     opciones = destino.opciones,
                     onAbrir = { abierta = it },
-                    onCerrarSesion = { contenedor.almacenSesion.borrar() },
+                    onCerrarSesion = { contenedor.cerrarSesion() },
                     productosConStockBajo = if (puede(destino.rol, Accion.GESTIONAR_INVENTARIO)) {
                         observarStockBajo(contenedor, sesion?.token)
                     } else emptyList(),
@@ -150,6 +160,33 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Avisos push de la sesión (6.3.2, RF-35):
+ * - registra este teléfono para la cuenta que inició sesión (el backend le envía sus avisos);
+ * - al administrador, desde Android 13, le pide permiso para mostrar notificaciones;
+ * - si se tocó un aviso de solicitud de retiro, abre esa sección (si no hay sesión, espera al login).
+ */
+@Composable
+private fun AvisosPushDeLaSesion(contenedor: ContenedorApp, token: String?, rol: Rol?, onAbrir: (Opcion) -> Unit) {
+    val contexto = LocalContext.current
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(token) {
+        if (token == null || rol == null) return@LaunchedEffect
+        contenedor.registrarDispositivo()
+        if (puede(rol, Accion.DECIDIR_RETIRO) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !NotificacionesRetiro.puedeNotificar(contexto)
+        ) {
+            pedirPermiso.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val pedida by contenedor.avisos.seccionPedida.collectAsStateWithLifecycle()
+    LaunchedEffect(pedida, token) {
+        if (pedida != AvisoSolicitudRetiro.TIPO || token == null || rol == null) return@LaunchedEffect
+        if (puedeVer(rol, Opcion.SOLICITUDES_RETIRO)) onAbrir(Opcion.SOLICITUDES_RETIRO)
+        contenedor.avisos.atendida()
     }
 }
 
@@ -312,6 +349,26 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             if (token != null && ingreso != null && retiro != null) {
                 val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
                 CajaRoute(token, repositorio, ingreso, retiro, onVolver)
+            } else {
+                SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
+            }
+        }
+
+        // El cajero pide retiros y ve los suyos (RF-34); el administrador aprueba o rechaza (RF-36).
+        Opcion.SOLICITUDES_RETIRO -> {
+            val puedeDecidir = puede(destino.rol, Accion.DECIDIR_RETIRO)
+            val esCajero = puede(destino.rol, Accion.SOLICITAR_RETIRO) && !puedeDecidir
+            val pendiente = remember(contenedor, token, esCajero) {
+                token?.takeIf { esCajero }
+                    ?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.SOLICITUD_RETIRO) }
+            }
+            if (token != null && (puedeDecidir || pendiente != null)) {
+                val caja = remember(contenedor, token) { contenedor.cajaRepository(token) }
+                val solicitudes = remember(contenedor, token) { contenedor.solicitudesRetiroRepository(token) }
+                SolicitudesRetiroRoute(
+                    token, puedeDecidir, caja, solicitudes, pendiente, onVolver,
+                    avisosPush = contenedor.avisos.solicitudesRetiro,
+                )
             } else {
                 SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
             }

@@ -31,6 +31,12 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 |---|---|:-:|:-:|:-:|:-:|:-:|---|
 | Cualquiera | `/api/usuarios/**` | ✅ | | | | | RF-02 |
 
+### Notificaciones push
+
+| Método | Ruta | Admin | Cajero | Mesero | Cocinero | Cliente | RF |
+|---|---|:-:|:-:|:-:|:-:|:-:|---|
+| Cualquiera | `/api/dispositivos-push/**` ([registrar y dar de baja el teléfono propio](api-solicitudes-retiro.md#notificación-push-al-administrador-scrum-166)) | ✅ | ✅ | ✅ | ✅ | ✅ | RF-35 |
+
 ### Inventario
 
 | Método | Ruta | Admin | Cajero | Mesero | Cocinero | Cliente | RF |
@@ -78,13 +84,13 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | GET | `/api/caja/qr` | ✅ | ✅ | ✅ | | | RF-40 |
 | PUT | `/api/caja/qr` (configurar el QR) | ✅ | | | | | RF-40, 6.2.1 |
 | GET | `/api/caja/saldos` | ✅ | | | | | RF-39 |
-| GET | `/api/caja/movimientos` | ✅ | ✅ | | | | RF-38, RF-39 |
+| GET | `/api/caja/movimientos` ([historial con trazabilidad](api-solicitudes-retiro.md#historial-de-movimientos-de-caja-scrum-165); el cajero, solo la jornada actual) | ✅ | ✅ | | | | RF-37, RF-38, RF-39 |
 | POST | `/api/caja/ingresos` | ✅ | | | | | RF-32 |
 | POST | `/api/caja/retiros` | ✅ | | | | | RF-33 |
 | Otros | `/api/caja/**` | | | | | | — |
-| PATCH | `/api/solicitudes-retiro/*/decision` | ✅ | | | | | RF-36 |
+| PATCH | `/api/solicitudes-retiro/*/decision` ([aprobar o rechazar](api-solicitudes-retiro.md)) | ✅ | | | | | RF-36 |
 | POST | `/api/solicitudes-retiro` | ✅ | ✅ | | | | RF-34 |
-| GET | `/api/solicitudes-retiro/**` | ✅ | ✅ | | | | RF-36 |
+| GET | `/api/solicitudes-retiro/**` (el cajero, solo las suyas) | ✅ | ✅ | | | | RF-36 |
 | Otros | `/api/solicitudes-retiro/**` | | | | | | — |
 | POST | `/api/jornadas/cierre` | ✅ | ✅ | | | | RF-44 |
 | PATCH | `/api/jornadas/*/base` | ✅ | | | | | RF-47 |

@@ -30,7 +30,8 @@ import com.appresso.app.ui.theme.Ink
 import com.appresso.app.ui.theme.Muted
 
 /**
- * Sección «Caja» del administrador: saldo en efectivo y registro de ingresos y retiros directos de efectivo (6.3.1). Quien
+ * Sección «Caja» del administrador: saldo en efectivo, registro de ingresos y retiros directos de
+ * efectivo (6.3.1) e historial de movimientos con su trazabilidad (6.3.2). Quien
  * la muestra comprueba antes el permiso (ver `AppressoRaiz`); los demás roles no llegan aquí.
  */
 @Composable
@@ -43,6 +44,7 @@ fun CajaRoute(
     modifier: Modifier = Modifier,
 ) {
     var abierto by rememberSaveable(token) { mutableStateOf<TipoMovimiento?>(null) }
+    var enHistorial by rememberSaveable(token) { mutableStateOf(false) }
     // Los formularios siguen a la sesión. Los intentos pendientes siguen a la cuenta.
     val ingreso: MovimientoViewModel = viewModel(
         key = "caja-ingreso-$token",
@@ -52,6 +54,30 @@ fun CajaRoute(
         key = "caja-retiro-$token",
         factory = MovimientoViewModel.factory(TipoMovimiento.RETIRO, repositorio, retiroPendiente),
     )
+
+    if (enHistorial) {
+        val historial: HistorialCajaViewModel = viewModel(
+            key = "caja-historial-$token",
+            factory = HistorialCajaViewModel.factory(repositorio),
+        )
+        val estado by historial.estado.collectAsStateWithLifecycle()
+        BackHandler { enHistorial = false }
+        // Al entrar y al volver a la app: los movimientos nuevos aparecen arriba.
+        LifecycleStartEffect(historial) {
+            historial.cargar()
+            onStopOrDispose { }
+        }
+        HistorialCajaScreen(
+            estado = estado,
+            onCargarMas = historial::cargarMas,
+            onReintentar = historial::cargar,
+            onSeleccionar = historial::seleccionar,
+            onCerrarDetalle = historial::cerrarDetalle,
+            onVolver = { enHistorial = false },
+            modifier = modifier,
+        )
+        return
+    }
 
     val tipo = abierto
     if (tipo != null) {
@@ -107,6 +133,9 @@ fun CajaRoute(
             colors = ButtonDefaults.buttonColors(containerColor = Espresso),
         ) {
             Text(stringResource(R.string.caja_retiro))
+        }
+        OutlinedButton(onClick = { enHistorial = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.historial_abrir))
         }
         OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.caja_volver))
