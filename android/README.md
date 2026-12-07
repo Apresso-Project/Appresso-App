@@ -53,11 +53,11 @@ No hay que configurar nada: levanta el backend (ver `backend/README.md`) y ejecu
 4. Levanta el backend. La primera vez, Windows pregunta si permite que Java reciba conexiones: acepta para **redes privadas**. Si no preguntó o dijiste que no, habilita el puerto 8080 de entrada en el Firewall de Windows.
 5. Comprueba desde el **navegador del teléfono** que `http://<tu IP>:8080/api/health` responde `{"status":"ok"}`. Si no responde, el problema es la red o el firewall, no la app.
 
-6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer "Panel del administrador" con tu nombre. Con una contraseña equivocada debe decir "Credenciales inválidas", y con el backend apagado, "Sin conexión a Internet. Por favor, verifica tu red.".
+6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer «Panel del administrador» con tu nombre. Con una contraseña equivocada debe aparecer «Credenciales inválidas» con una indicación del identificador por rol. Con el backend apagado debe aparecer «No se pudo conectar con el servidor de Appresso».
 
 Si la red Wi-Fi aísla los dispositivos entre sí (pasa en redes de universidades o públicas), el paso 5 no funcionará. Alternativas: crear un punto de acceso desde otro teléfono, o usar el cable USB con `adb reverse tcp:8080 tcp:8080` y la URL `http://localhost:8080`.
 
-Si `/api/health` responde en el navegador y la app sigue mostrando «Sin conexión», comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
+Si `/api/health` responde en el navegador y la app sigue sin conectar, comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
 
 ### Entorno interno de Render
 
@@ -129,6 +129,7 @@ Registra fecha, commit del backend y del APK, modelo, versión Android, red, res
 | **3.3.1 · Menú y cocina** | Prueba funcional con el backend y el APK actuales. Con dos cuentas, ajusta existencias como administrador y verifica que el mesero vea desaparecer y reaparecer un producto al pasar por cero. Revisa conexión, reconexión y recarga en Cocina. La tabla de tiempos de Cocina se llena cuando se retome la medición del SCRUM-93. [Medición de cocina](../docs/medicion-cocina.md#resultados) |
 | **8.4.1 · Keystore** | Completar los seis casos de sesión cifrada, incluida la prueba instrumentada, reapertura, cierre, cuenta desactivada y revisión de logs. [Pruebas de seguridad, parte D](../docs/pruebas-seguridad.md#parte-d--token-en-el-teléfono-android-keystore) |
 | **8.4.1 · Supresión** | Completar los nueve casos de «Mis datos» y supresión con cuentas de prueba desechables. [Eliminación de datos, sección 6](../docs/eliminacion-de-datos.md#6-verificación) |
+| **6.2.1 · Transferencia QR** | Escanear el QR desde otro teléfono con la app del banco, verificar la cuenta de destino y confirmar que solo la confirmación suma a transferencias (SCRUM-155). [Prueba en teléfono](../docs/api-qr-transferencia.md#prueba-en-teléfono-scrum-155) |
 | **8.5.1 · Producción** | Completar la verificación de TLS y del APK firmado con el dominio real. [Pruebas en el servidor](../docs/pruebas-seguridad.md#por-repetir-en-el-servidor-851) |
 
 Las pruebas unitarias (`app/src/test`) corren en la JVM, sin emulador ni backend: el repositorio se prueba contra un servidor HTTP simulado (MockWebServer) que responde lo que respondería el real.
