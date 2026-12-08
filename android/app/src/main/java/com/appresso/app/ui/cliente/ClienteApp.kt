@@ -12,8 +12,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.cuenta.MisDatosRoute
 import com.appresso.app.ui.cuenta.MisDatosViewModel
+import com.appresso.app.ui.inicio.SeccionProvisionalScreen
 import com.appresso.app.ui.menu.MenuRoute
 import com.appresso.app.ui.menu.MenuViewModel
 import com.appresso.app.ui.mispuntos.MisPuntosViewModel
@@ -28,7 +30,7 @@ internal fun ClienteApp(
     onCerrarSesion: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(TabCliente.Inicio) }
-    var misDatosAbiertos by rememberSaveable { mutableStateOf(false) }
+    var seccionPerfil by rememberSaveable { mutableStateOf<Opcion?>(null) }
     val estadoPuntos by puntos.estado.collectAsStateWithLifecycle()
 
     if (tab == TabCliente.Inicio || tab == TabCliente.Puntos) {
@@ -37,13 +39,15 @@ internal fun ClienteApp(
             onStopOrDispose { }
         }
     }
-    BackHandler(enabled = tab != TabCliente.Inicio && !misDatosAbiertos) { tab = TabCliente.Inicio }
+    BackHandler(enabled = tab != TabCliente.Inicio && seccionPerfil != Opcion.MIS_DATOS) {
+        if (seccionPerfil != null) seccionPerfil = null else tab = TabCliente.Inicio
+    }
 
     Scaffold(
         containerColor = Cream,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (!misDatosAbiertos) {
+            if (seccionPerfil == null) {
                 BarraInferior(seleccion = tab) { destino ->
                     if (destino == TabCliente.Menu && tab != TabCliente.Menu) menu.filtrarPorCategoria(null)
                     tab = destino
@@ -73,6 +77,7 @@ internal fun ClienteApp(
                 viewModel = menu,
                 onVolver = { tab = TabCliente.Inicio },
                 modifier = contenido,
+                mostrarExistencias = false,
             )
 
             TabCliente.Puntos -> ClientePuntosScreen(
@@ -81,17 +86,24 @@ internal fun ClienteApp(
                 modifier = contenido,
             )
 
-            TabCliente.Perfil -> if (misDatosAbiertos) {
-                MisDatosRoute(
+            TabCliente.Perfil -> when (seccionPerfil) {
+                Opcion.MIS_DATOS -> MisDatosRoute(
                     viewModel = misDatos,
-                    onVolver = { misDatosAbiertos = false },
+                    onVolver = { seccionPerfil = null },
                     onCerrarSesion = onCerrarSesion,
                     modifier = contenido,
                 )
-            } else {
-                ClientePerfilScreen(
+
+                Opcion.RECOMPENSAS_Y_PROMOCIONES -> SeccionProvisionalScreen(
+                    opcion = Opcion.RECOMPENSAS_Y_PROMOCIONES,
+                    onVolver = { seccionPerfil = null },
+                    modifier = contenido,
+                )
+
+                else -> ClientePerfilScreen(
                     nombre = nombre,
-                    onMisDatos = { misDatosAbiertos = true },
+                    onMisDatos = { seccionPerfil = Opcion.MIS_DATOS },
+                    onRecompensas = { seccionPerfil = Opcion.RECOMPENSAS_Y_PROMOCIONES },
                     onCerrarSesion = onCerrarSesion,
                     modifier = contenido,
                 )

@@ -126,7 +126,8 @@ Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones
 | Estado de la comanda | Agregar productos | Quitar un producto | Cancelar |
 |---|:-:|:-:|:-:|
 | `PENDIENTE` | ❌ 409 | ❌ 409 | ✅ (el stock aún no se descontó) |
-| `ENVIADA`, `EN_PREPARACION`, `LISTA` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `ENVIADA`, `EN_PREPARACION` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `LISTA` | ❌ 409 | ✅ devuelve el stock | ✅ devuelve el stock |
 | `CERRADA` (pagada o cancelada) | ❌ 409 | ❌ 409 | ❌ 409 |
 
 ### `POST /comandas/{id}/productos` — agregar
@@ -136,13 +137,13 @@ Cuerpo: `{"items": [{"productoId": 7, "cantidad": 1, "observaciones": "tibio"}]}
 - Las líneas que ya estaban **no cambian**.
 - Cada línea nueva llega con `agregadoDespuesDeEnvio: true` (Cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
 - Publica `COMANDA_MODIFICADA` con los productos agregados.
-- Devuelve **400** ante datos inválidos, **409** si el estado de la comanda impide modificarla o el producto no está disponible, y **404** si la comanda no existe.
+- Devuelve **400** ante datos inválidos, **409** si la comanda está pendiente, lista o cerrada o si el producto no está disponible, y **404** si la comanda no existe.
 
 ### `DELETE /comandas/{id}/lineas/{lineaId}` — quitar un producto
 
 `lineaId` es el `id` de la línea en `ComandaRespuesta.lineas`.
 
-- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero y la comanda sigue abierta para agregar productos o cancelarla.
+- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero. Se puede cancelar, o agregar productos mientras siga enviada o en preparación.
 - Publica `COMANDA_MODIFICADA` con `itemsEliminados`. El detalle de Cocina conserva la línea retirada con `eliminado: true`.
 - Devuelve **409** para una comanda pendiente o cerrada y **404** si la comanda o la línea no existe o la línea pertenece a otra comanda.
 

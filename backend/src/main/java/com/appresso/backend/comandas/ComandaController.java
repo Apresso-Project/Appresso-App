@@ -76,7 +76,7 @@ public class ComandaController {
 	}
 
 	/**
-	 * Agrega productos a una comanda enviada y abierta. Las líneas nuevas se marcan para Cocina
+	 * Agrega productos a una comanda enviada o en preparación. Las líneas nuevas se marcan para Cocina
 	 * y se descuentan del stock. Datos inválidos, 400. Estado o existencias incompatibles, 409.
 	 */
 	@PostMapping("/{id}/productos")

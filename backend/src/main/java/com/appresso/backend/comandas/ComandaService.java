@@ -244,7 +244,7 @@ public class ComandaService {
 	}
 
 	/**
-	 * Agrega productos a una comanda enviada y aún abierta (RF-20). Todo o nada: si un producto no
+	 * Agrega productos a una comanda enviada o en preparación (RF-20). Todo o nada: si un producto no
 	 * se puede agregar, no se agrega ninguno.
 	 * <ul>
 	 * <li>Las líneas que ya estaban no se tocan (los ítems en preparación no se alteran).</li>
@@ -258,6 +258,9 @@ public class ComandaService {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		validarModificable(comanda.getEstado());
+		if (comanda.getEstado() == EstadoComanda.LISTA) {
+			throw new ConflictoComandaException("La comanda ya está lista y no se pueden agregar productos");
+		}
 		if (items == null || items.isEmpty()) {
 			throw new SolicitudComandaInvalidaException("items", "Indica al menos un producto para agregar");
 		}

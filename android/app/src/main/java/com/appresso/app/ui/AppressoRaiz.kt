@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -116,6 +117,7 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
     // La sección abierta se conserva al girar la pantalla, pero una sesión nueva (otro usuario u
     // otro rol) siempre empieza en su inicio: por eso depende del token.
     var abierta by rememberSaveable(sesion?.token) { mutableStateOf<Opcion?>(null) }
+    val listaInicio = key(sesion?.token) { rememberLazyListState() }
 
     val snackbar = remember { SnackbarHostState() }
     val textoSinConexion = stringResource(R.string.login_error_no_connection)
@@ -178,6 +180,7 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
                         opciones = destino.opciones,
                         onAbrir = { abierta = it },
                         onCerrarSesion = { contenedor.almacenSesion.borrar() },
+                        estadoLista = listaInicio,
                         productosConStockBajo = if (puede(destino.rol, Accion.GESTIONAR_INVENTARIO)) {
                             observarStockBajo(contenedor, sesion?.token)
                         } else emptyList(),
@@ -353,7 +356,7 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
         }
 
-        Opcion.MENU -> MenuSeccion(contenedor, token, onVolver)
+        Opcion.MENU -> MenuSeccion(contenedor, token, onVolver, mostrarExistencias = destino.rol != Rol.CLIENTE)
 
         Opcion.COCINA -> CocinaSeccion(destino.rol, contenedor, token, onVolver)
 
@@ -503,9 +506,14 @@ private fun Catalogo(contenedor: ContenedorApp, token: String?, onVolver: () -> 
  * otro dispositivo (o una reconexión, que pudo perder eventos) vuelve a pedir el menú en silencio.
  */
 @Composable
-private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+private fun MenuSeccion(
+    contenedor: ContenedorApp,
+    token: String?,
+    onVolver: () -> Unit,
+    mostrarExistencias: Boolean,
+) {
     ConMenuActualizado(contenedor, token) { menu ->
-        MenuRoute(viewModel = menu, onVolver = onVolver)
+        MenuRoute(viewModel = menu, onVolver = onVolver, mostrarExistencias = mostrarExistencias)
     }
 }
 

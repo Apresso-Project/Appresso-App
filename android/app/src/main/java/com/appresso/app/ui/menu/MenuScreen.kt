@@ -83,6 +83,7 @@ fun MenuScreen(
     onReintentar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    mostrarExistencias: Boolean = true,
 ) {
     var busqueda by rememberSaveable { mutableStateOf("") }
     val visibles = remember(estado.visibles, busqueda) { filtrarPorBusqueda(estado.visibles, busqueda) }
@@ -165,6 +166,7 @@ fun MenuScreen(
                 categorias = visibles,
                 // Con una sola categoría filtrada, la pestaña ya dice cuál es.
                 conTitulos = estado.filtroCategoriaId == null,
+                mostrarExistencias = mostrarExistencias,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -172,7 +174,12 @@ fun MenuScreen(
 }
 
 @Composable
-private fun ListaProductos(categorias: List<MenuCategoria>, conTitulos: Boolean, modifier: Modifier = Modifier) {
+private fun ListaProductos(
+    categorias: List<MenuCategoria>,
+    conTitulos: Boolean,
+    mostrarExistencias: Boolean,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
@@ -193,7 +200,9 @@ private fun ListaProductos(categorias: List<MenuCategoria>, conTitulos: Boolean,
                     )
                 }
             }
-            items(categoria.productos, key = { "producto-${it.id}" }) { TarjetaMenuProducto(it) }
+            items(categoria.productos, key = { "producto-${it.id}" }) {
+                TarjetaMenuProducto(it, mostrarExistencias = mostrarExistencias)
+            }
         }
     }
 }
@@ -266,7 +275,11 @@ internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun TarjetaMenuProducto(producto: MenuProducto, modifier: Modifier = Modifier) {
+internal fun TarjetaMenuProducto(
+    producto: MenuProducto,
+    modifier: Modifier = Modifier,
+    mostrarExistencias: Boolean = true,
+) {
     val forma = RoundedCornerShape(16.dp)
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -294,7 +307,7 @@ internal fun TarjetaMenuProducto(producto: MenuProducto, modifier: Modifier = Mo
             }
             Spacer(Modifier.padding(top = 2.dp))
             Text(formatoPesos(producto.precio), style = MaterialTheme.typography.titleLarge, color = Espresso)
-            IndicadorExistencias(producto)
+            if (mostrarExistencias) IndicadorExistencias(producto)
         }
     }
 }

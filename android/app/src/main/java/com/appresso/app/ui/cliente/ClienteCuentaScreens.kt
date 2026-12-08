@@ -1,14 +1,12 @@
 package com.appresso.app.ui.cliente
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -16,22 +14,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
+import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.EncabezadoOnda
 import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.componentes.TituloEnCabecera
+import com.appresso.app.ui.inicio.TarjetaOpcion
 import com.appresso.app.ui.menu.MensajeConBorde
 import com.appresso.app.ui.mispuntos.ErrorMisPuntos
 import com.appresso.app.ui.mispuntos.MisPuntosUiState
 import com.appresso.app.ui.theme.Caramel
 import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Muted
 
 @Composable
 internal fun ClientePuntosScreen(
@@ -89,6 +86,7 @@ internal fun ClientePuntosScreen(
 internal fun ClientePerfilScreen(
     nombre: String,
     onMisDatos: () -> Unit,
+    onRecompensas: () -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -105,18 +103,8 @@ internal fun ClientePerfilScreen(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TarjetaSeccion(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onMisDatos)) {
-                Text(
-                    stringResource(R.string.opcion_mis_datos),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Espresso,
-                )
-                Text(
-                    stringResource(R.string.opcion_mis_datos_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
-                )
-            }
+            TarjetaOpcion(Opcion.RECOMPENSAS_Y_PROMOCIONES, onClick = onRecompensas)
+            TarjetaOpcion(Opcion.MIS_DATOS, onClick = onMisDatos)
             TextButton(onClick = onCerrarSesion) {
                 Text(stringResource(R.string.inicio_cerrar_sesion), color = Espresso)
             }

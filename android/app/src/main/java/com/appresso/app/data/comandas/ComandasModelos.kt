@@ -75,9 +75,9 @@ data class Comanda(
     val clienteId: Long? = null,
 ) {
     val sePuedeAgregar: Boolean
-        get() = estado == EstadoComanda.ENVIADA || estado == EstadoComanda.EN_PREPARACION || estado == EstadoComanda.LISTA
+        get() = estado == EstadoComanda.ENVIADA || estado == EstadoComanda.EN_PREPARACION
 
-    val sePuedeQuitar: Boolean get() = sePuedeAgregar && lineas.isNotEmpty()
+    val sePuedeQuitar: Boolean get() = (sePuedeAgregar || estado == EstadoComanda.LISTA) && lineas.isNotEmpty()
 
     /** También se puede cancelar una comanda que aún no se envió (RF-63). */
     val sePuedeCancelar: Boolean get() = estado != EstadoComanda.CERRADA
