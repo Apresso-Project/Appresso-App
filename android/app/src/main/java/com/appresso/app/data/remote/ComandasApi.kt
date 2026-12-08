@@ -42,6 +42,9 @@ interface ComandasApi {
         @Query("mesaId") mesaId: Long?,
     ): Response<List<ComandaResumenDto>>
 
+    @GET("api/comandas/listas")
+    suspend fun listarListasParaEntrega(): Response<List<ComandaResumenDto>>
+
     @POST("api/comandas/{id}/confirmar")
     suspend fun confirmar(@Path("id") id: Long): Response<ComandaDto>
 

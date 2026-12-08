@@ -491,7 +491,7 @@ class CocinaViewModelTest {
         repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.EN_PREPARACION), comanda(2)))
         val antes = repo.consultas
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertEquals(listOf(1L to EstadoCocina.EN_PREPARACION), repo.avances)
         assertEquals(antes + 1, repo.consultas)
@@ -505,9 +505,20 @@ class CocinaViewModelTest {
         repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.EN_PREPARACION)))
         val otro = vmConPermiso()
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.LISTA)
 
         assertEquals(listOf(1L to EstadoCocina.LISTA), repo.avances)
+    }
+
+    @Test
+    fun `un toque en iniciar que llega despues del cambio no marca como lista`() {
+        repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.EN_PREPARACION)))
+        val otro = vmConPermiso()
+
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
+
+        assertTrue(repo.avances.isEmpty())
+        assertEquals(ErrorAvance.YaCambio, otro.estado.value.errorAvance)
     }
 
     @Test
@@ -515,8 +526,8 @@ class CocinaViewModelTest {
         repo.resultado = ResultadoCatalogo.Exito(listOf(comanda(1, EstadoCocina.LISTA)))
         val otro = vmConPermiso()
 
-        otro.avanzar(1)
-        otro.avanzar(99)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
+        otro.avanzar(99, EstadoCocina.EN_PREPARACION)
 
         assertTrue(repo.avances.isEmpty())
     }
@@ -526,7 +537,7 @@ class CocinaViewModelTest {
         val otro = vmConPermiso(puede = false)
 
         assertFalse(otro.estado.value.puedeCambiarEstado)
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertTrue(repo.avances.isEmpty())
     }
@@ -537,9 +548,9 @@ class CocinaViewModelTest {
         val espera = CompletableDeferred<ResultadoCatalogo<Unit>>()
         repo.avanceEnEspera = espera
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         assertEquals(setOf(1L), otro.estado.value.avanzando)
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertEquals(1, repo.avances.size)
         espera.complete(ResultadoCatalogo.Exito(Unit))
@@ -552,7 +563,7 @@ class CocinaViewModelTest {
         repo.resultadoAvance = ResultadoCatalogo.DatosInvalidos("ya no", emptyMap())
         val antes = repo.consultas
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertEquals(ErrorAvance.YaCambio, otro.estado.value.errorAvance)
         assertEquals(antes + 1, repo.consultas)
@@ -563,7 +574,7 @@ class CocinaViewModelTest {
         val otro = vmConPermiso()
         repo.resultadoAvance = ResultadoCatalogo.Conflicto("x", emptyMap())
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertEquals(ErrorAvance.YaCambio, otro.estado.value.errorAvance)
     }
@@ -574,7 +585,7 @@ class CocinaViewModelTest {
         repo.resultadoAvance = ResultadoCatalogo.SinConexion
         val antes = repo.consultas
 
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
 
         assertEquals(ErrorAvance.SinConexion, otro.estado.value.errorAvance)
         assertEquals(antes, repo.consultas)
@@ -586,11 +597,11 @@ class CocinaViewModelTest {
     fun `permiso denegado muestra el mensaje del servidor y 404 relee la lista`() {
         val otro = vmConPermiso()
         repo.resultadoAvance = ResultadoCatalogo.SinPermiso("Sin permiso")
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         assertEquals(ErrorAvance.SinPermiso("Sin permiso"), otro.estado.value.errorAvance)
 
         repo.resultadoAvance = ResultadoCatalogo.NoEncontrado
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         assertEquals(ErrorAvance.NoExiste, otro.estado.value.errorAvance)
     }
 
@@ -598,16 +609,16 @@ class CocinaViewModelTest {
     fun `lograr un avance quita el aviso de error anterior y descartarlo lo oculta`() {
         val otro = vmConPermiso()
         repo.resultadoAvance = ResultadoCatalogo.ErrorDelServidor
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         assertEquals(ErrorAvance.ErrorDelServidor, otro.estado.value.errorAvance)
 
         otro.descartarErrorAvance()
         assertNull(otro.estado.value.errorAvance)
 
         repo.resultadoAvance = ResultadoCatalogo.ErrorDelServidor
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         repo.resultadoAvance = ResultadoCatalogo.Exito(Unit)
-        otro.avanzar(1)
+        otro.avanzar(1, EstadoCocina.EN_PREPARACION)
         assertNull(otro.estado.value.errorAvance)
     }
 

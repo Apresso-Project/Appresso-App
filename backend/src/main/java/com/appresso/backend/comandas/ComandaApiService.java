@@ -81,6 +81,11 @@ public class ComandaApiService {
 		return repositorio.listarDelDia(desde, hasta, estado, mesaId);
 	}
 
+	@Transactional(readOnly = true)
+	public List<ComandaResumenRespuesta> listarListasParaEntrega() {
+		return repositorio.listarPorEstado(EstadoComanda.LISTA);
+	}
+
 	@Transactional
 	public VinculoClienteRespuesta vincularCliente(Long comandaId, String documento, Long usuarioId) {
 		Cliente cliente = comandas.vincularCliente(comandaId, documento, usuarioId);

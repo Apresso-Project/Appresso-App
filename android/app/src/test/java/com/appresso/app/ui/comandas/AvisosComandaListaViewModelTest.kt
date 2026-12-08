@@ -45,7 +45,7 @@ class AvisosComandaListaViewModelTest {
         AvisosComandaListaViewModel(repo, atendidas, medidor)
 
     private fun respuesta(vararg comandas: ComandaResumen) {
-        repo.alListar = { _, _ -> ResultadoCatalogo.Exito(comandas.toList()) }
+        repo.alListarListas = { ResultadoCatalogo.Exito(comandas.toList()) }
     }
 
     @Test
@@ -55,7 +55,8 @@ class AvisosComandaListaViewModelTest {
 
         vm.reanudar()
 
-        assertEquals(listOf(EstadoComanda.LISTA to null), repo.filtrosConsultados)
+        assertEquals(1, repo.consultasListas)
+        assertTrue(repo.filtrosConsultados.isEmpty())
         assertEquals(listOf(1L, 2L), vm.estado.value.avisos.map { it.id })
     }
 
@@ -155,7 +156,7 @@ class AvisosComandaListaViewModelTest {
         val vm = nuevo()
         vm.reanudar()
 
-        repo.alListar = { _, _ -> ResultadoCatalogo.SinConexion }
+        repo.alListarListas = { ResultadoCatalogo.SinConexion }
         vm.alCambiar(cambio)
         assertEquals(listOf(5L), vm.estado.value.avisos.map { it.id })
         assertTrue(vm.estado.value.desactualizado)
@@ -173,7 +174,7 @@ class AvisosComandaListaViewModelTest {
         var activas = 0
         var maximo = 0
         var llamadas = 0
-        repo.alListar = { _, _ ->
+        repo.alListarListas = {
             llamadas++
             activas++
             maximo = maxOf(maximo, activas)
@@ -200,11 +201,11 @@ class AvisosComandaListaViewModelTest {
         val vm = nuevo()
         vm.reanudar()
         vm.pausar()
-        repo.filtrosConsultados.clear()
+        val consultas = repo.consultasListas
 
         vm.alCambiar(cambio)
 
-        assertTrue(repo.filtrosConsultados.isEmpty())
+        assertEquals(consultas, repo.consultasListas)
     }
 
     @Test

@@ -8,12 +8,14 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +27,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -65,6 +68,7 @@ class PreparacionCocinaTest {
 	@Autowired UsuarioRepository usuarios;
 	@Autowired MesaRepository mesas;
 	@Autowired ComandaRepository comandas;
+	@Autowired JdbcTemplate jdbc;
 	@Autowired HistorialComandaRepository historial;
 	@Autowired CategoriaRepository categorias;
 	@Autowired ProductoRepository productos;
@@ -235,6 +239,36 @@ class PreparacionCocinaTest {
 	}
 
 	// ------------------------------------------------------------------ permisos
+
+	@Test
+	void elAvisoIncluyeComandasDeUnaJornadaAnteriorQueSiguenListas() throws Exception {
+		long id = comandaEn(EstadoComanda.LISTA);
+		long enPreparacion = comandaEn(EstadoComanda.EN_PREPARACION);
+		jdbc.update("update comandas set fecha_creacion = ? where id = ?",
+				Timestamp.from(Instant.now().minus(Duration.ofDays(2))), id);
+
+		mvc.perform(como(get("/api/comandas").param("estado", "LISTA"), mesero))
+				.andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+		mvc.perform(como(get("/api/comandas/listas"), mesero))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.id == " + id + " && @.estado == 'LISTA')]").isNotEmpty())
+				.andExpect(jsonPath("$[?(@.id == " + enPreparacion + ")]").isEmpty());
+
+		mvc.perform(como(post("/api/comandas/{id}/cancelar", id), mesero)).andExpect(status().isOk());
+		mvc.perform(como(get("/api/comandas/listas"), mesero))
+				.andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == " + id + ")]").isEmpty());
+	}
+
+	@Test
+	void soloMeseroYAdministradorPuedenConsultarLasComandasListasParaEntrega() throws Exception {
+		for (Usuario autorizado : List.of(mesero, admin)) {
+			mvc.perform(como(get("/api/comandas/listas"), autorizado)).andExpect(status().isOk());
+		}
+		for (Usuario otro : List.of(cocinero, cajero, clienteApp)) {
+			mvc.perform(como(get("/api/comandas/listas"), otro)).andExpect(status().isForbidden());
+		}
+		mvc.perform(get("/api/comandas/listas")).andExpect(status().isUnauthorized());
+	}
 
 	@Test
 	void soloCocineroYAdministradorPuedenUsarElEndpoint() throws Exception {

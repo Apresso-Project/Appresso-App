@@ -70,7 +70,7 @@ import jakarta.persistence.PersistenceContext;
  * <p>Levanta el servidor y conecta un cliente STOMP real con el rol de mesero. El cocinero cambia el estado
  * por la API real ({@code PATCH /api/comandas/{id}/preparacion}, con commit real). Se mide desde que se pide el
  * cambio hasta que llegó el evento al mesero <b>y</b> la lista REST que usa su aviso
- * ({@code GET /api/comandas?estado=LISTA}) ya la muestra, que es lo que hace la app. Se repite con varias
+ * ({@code GET /api/comandas/listas}) ya la muestra, que es lo que hace la app. Se repite con varias
  * comandas y se exige que **todas** queden bajo el plazo (más estricto que el 95 % de RNF-02).</p>
  *
  * <p>Corre en una sola máquina: mide el servidor, no la red del local ni el teléfono. Esos dos tramos se
@@ -226,9 +226,9 @@ class AvisoMeseroTiempoRealTest {
 				.andExpect(jsonPath("$.estado").value(estado));
 	}
 
-	/** Lo que consulta el aviso del mesero: las comandas de hoy en LISTA. */
+	/** Lo que consulta el aviso del mesero: las comandas en LISTA de cualquier jornada. */
 	private List<Map<String, Object>> listas(Usuario quien) throws Exception {
-		String json = mvc.perform(get("/api/comandas").param("estado", "LISTA")
+		String json = mvc.perform(get("/api/comandas/listas")
 				.header("Authorization", "Bearer " + jwt.generar(quien)))
 				.andExpect(status().isOk())
 				.andReturn().getResponse().getContentAsString();

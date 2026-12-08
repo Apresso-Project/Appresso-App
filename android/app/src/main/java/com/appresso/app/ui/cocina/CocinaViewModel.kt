@@ -158,14 +158,19 @@ class CocinaViewModel(
      * persona no puede cambiar estados, si la comanda ya está lista o si ya hay un cambio suyo en camino.
      * La lista no se modifica a mano: se vuelve a pedir al servidor, que es quien confirma el estado.
      */
-    fun avanzar(comandaId: Long) {
+    fun avanzar(comandaId: Long, destino: EstadoCocina) {
         val actual = _estado.value
         if (!actual.puedeCambiarEstado || comandaId in actual.avanzando) return
         val comanda = actual.comandas.firstOrNull { it.id == comandaId } ?: return
-        val destino = when (comanda.estado) {
+        val siguiente = when (comanda.estado) {
             EstadoCocina.PENDIENTE -> EstadoCocina.EN_PREPARACION
             EstadoCocina.EN_PREPARACION -> EstadoCocina.LISTA
-            EstadoCocina.LISTA -> return
+            EstadoCocina.LISTA -> null
+        }
+        // El evento de otro cocinero puede llegar entre el dibujo del botón y el toque.
+        if (siguiente != destino) {
+            _estado.update { it.copy(errorAvance = ErrorAvance.YaCambio) }
+            return
         }
         _estado.update { it.copy(avanzando = it.avanzando + comandaId, errorAvance = null) }
         viewModelScope.launch {

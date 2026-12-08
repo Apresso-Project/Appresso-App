@@ -30,6 +30,9 @@ interface ComandasRepository {
 
     suspend fun listarDelDia(estado: EstadoComanda?, mesaId: Long?): ResultadoCatalogo<List<ComandaResumen>>
 
+    /** Comandas en estado LISTA de cualquier fecha para el aviso al mesero. */
+    suspend fun listarListasParaEntrega(): ResultadoCatalogo<List<ComandaResumen>>
+
     /** Un documento no registrado devuelve una ficha nula; una comanda inexistente devuelve NoEncontrado. */
     suspend fun vincularCliente(id: Long, documento: String): ResultadoCatalogo<ClienteVinculado?>
 

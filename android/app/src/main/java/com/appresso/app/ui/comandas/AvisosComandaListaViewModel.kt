@@ -34,7 +34,7 @@ internal const val ESPERA_REINTENTO_AVISOS_MS = 5_000L
  * Aviso «comanda lista» del mesero (5.2.1, SCRUM-150, RF-25 y RF-26).
  *
  * **El aviso no se inventa en el dispositivo: sale de las comandas que el servidor tiene en `LISTA`**
- * (`GET /api/comandas?estado=LISTA`). Por eso persiste: sigue en pantalla mientras la comanda siga lista y
+ * (`GET /api/comandas/listas`). Sigue en pantalla mientras la comanda siga lista y
  * el mesero no la marque como atendida, aunque cambie de pantalla, gire el teléfono, pierda la conexión o
  * cierre y vuelva a abrir la app. Desaparece cuando el mesero toca «Atendida» ([atender], se recuerda en
  * el [AlmacenAtendidas]) o cuando la comanda deja de estar lista (se cobra o se cancela).
@@ -108,7 +108,7 @@ class AvisosComandaListaViewModel(
                     // tanto esperan a la siguiente vuelta.
                     val cubiertos = porMedir.toList()
                     porMedir.clear()
-                    when (val r = repositorio.listarDelDia(EstadoComanda.LISTA, null)) {
+                    when (val r = repositorio.listarListasParaEntrega()) {
                         is ResultadoCatalogo.Exito -> {
                             listas = r.valor.filter { it.estado == EstadoComanda.LISTA }
                             limpiarAtendidas()

@@ -179,6 +179,12 @@ Endpoint de la pantalla de cocina. Solo **cocinero** y **administrador**; mesero
 - **Tiempo real (RF-26):** tras confirmar la transacción se publica `COMANDA_ESTADO_CAMBIADO` en `/topic/comandas`, que recibe el dispositivo del mesero sin recargar.
 - Pruebas: `PreparacionCocinaTest`.
 
+### `GET /api/comandas/listas` (aviso al mesero, RF-26)
+
+**Mesero y administrador**. Devuelve **200** con los resúmenes `[{id, mesaId, mesaNombre, estado, total, fechaCreacion}]` de todas las comandas en `LISTA`, de la más reciente a la más antigua por fecha de creación, con el identificador como desempate. Incluye comandas de jornadas anteriores que sigan listas. Devuelve `[]` si no hay coincidencias, **401** sin sesión y **403** para los demás roles.
+
+El aviso usa esta consulta al abrir la app, al reconectar y cuando llega un cambio relevante de `/topic/comandas`. Las comandas pagadas o canceladas salen del resultado. La acción «Atendida» se guarda en el dispositivo.
+
 ## Mesas (RF-64)
 
 | Método y ruta | Quién | Descripción | Respuesta |

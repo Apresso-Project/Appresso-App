@@ -58,6 +58,12 @@ public class ComandaController {
 		return servicio.listarDelDia(estado, mesaId);
 	}
 
+	/** Comandas listas para entregar, incluidas las de jornadas anteriores que siguen abiertas. */
+	@GetMapping("/listas")
+	public List<ComandaResumenRespuesta> listarListasParaEntrega() {
+		return servicio.listarListasParaEntrega();
+	}
+
 	@PostMapping("/{id}/confirmar")
 	public ComandaRespuesta confirmar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
 		return servicio.cambiarEstado(id, EstadoComanda.ENVIADA, yo.id());

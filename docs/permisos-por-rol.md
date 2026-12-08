@@ -65,6 +65,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | PUT | `/api/comandas/*/cliente` | ✅ | | ✅ | | | RF-22 |
 | POST | `/api/comandas/*/recompensa` | ✅ | | ✅ | | | RF-58 |
 | GET | `/api/comandas` (listado del día) | ✅ | | ✅ | | | RF-19 |
+| GET | `/api/comandas/listas` (aviso de comandas listas) | ✅ | | ✅ | | | RF-26, 5.2.1 |
 | GET | `/api/comandas/**` | ✅ | ✅ | ✅ | ✅ | | RF-19, RF-23 |
 | Otros | `/api/comandas/**` | | | | | | — |
 

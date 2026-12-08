@@ -102,12 +102,14 @@ fun CocinaScreen(
     modifier: Modifier = Modifier,
     ahora: Instant = Instant.now(),
     onDescartarAviso: (Long) -> Unit = {},
-    onAvanzar: (Long) -> Unit = {},
+    onAvanzar: (Long, EstadoCocina) -> Unit = { _, _ -> },
     onDescartarErrorAvance: () -> Unit = {},
 ) {
     // Terminar una comanda avisa al mesero y no se deshace: se pide confirmar. Sobrevive a girar la pantalla.
     var porTerminar by rememberSaveable { mutableStateOf<Long?>(null) }
-    val comandaPorTerminar = estado.comandas.firstOrNull { it.id == porTerminar }
+    val comandaPorTerminar = estado.comandas.firstOrNull {
+        it.id == porTerminar && it.estado == EstadoCocina.EN_PREPARACION
+    }
     if (comandaPorTerminar != null) {
         AlertDialog(
             onDismissRequest = { porTerminar = null },
@@ -116,7 +118,7 @@ fun CocinaScreen(
             confirmButton = {
                 TextButton(onClick = {
                     porTerminar = null
-                    onAvanzar(comandaPorTerminar.id)
+                    onAvanzar(comandaPorTerminar.id, EstadoCocina.LISTA)
                 }) { Text(stringResource(R.string.cocina_confirmar_lista_si)) }
             },
             dismissButton = {
@@ -222,7 +224,7 @@ fun CocinaScreen(
                             onAvanzar = {
                                 // «Lista» pide confirmar; iniciar la preparación es inmediato y se corrige a tiempo.
                                 if (comanda.estado == EstadoCocina.EN_PREPARACION) porTerminar = comanda.id
-                                else onAvanzar(comanda.id)
+                                else onAvanzar(comanda.id, EstadoCocina.EN_PREPARACION)
                             },
                         )
                     }
