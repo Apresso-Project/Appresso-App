@@ -34,6 +34,7 @@ import com.appresso.app.data.remote.BusEventosRed
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.PagosRepositoryRemoto
 import com.appresso.app.data.pagos.QrPagoRepository
+import com.appresso.app.data.pagos.QrPagoRepositoryConImagenFija
 import com.appresso.app.data.pagos.QrPagoRepositoryRemoto
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ClientesApi
@@ -48,6 +49,7 @@ import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
 import com.appresso.app.tiemporeal.ConexionTiempoReal
 import com.appresso.app.tiemporeal.Topicos
 import com.appresso.app.tiemporeal.urlTiempoReal
+import java.io.InputStream
 import retrofit2.Retrofit
 
 /**
@@ -59,6 +61,7 @@ class ContenedorApp(
     /** En la app, `AlmacenSesionKeystore` (sesión cifrada, 8.4.1). */
     val almacenSesion: AlmacenSesion,
     val movimientosCaja: AlmacenMovimientosCaja,
+    private val abrirQrFijo: () -> InputStream,
 ) {
 
     /** Canal por el que el cliente HTTP avisa de los 403 y de la pérdida de conexión. */
@@ -164,12 +167,12 @@ class ContenedorApp(
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
     }
 
-    /**
-     * QR de pago por transferencia (6.2.1). La dirección se pide al backend con el token; la imagen
-     * se descarga con un cliente aparte, sin token, porque puede estar en otro servidor.
-     */
+    /** QR incluido en el APK, con la configuración del servidor como respaldo si falta el archivo. */
     val qrPagoRepository: QrPagoRepository by lazy {
-        QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente())
+        QrPagoRepositoryConImagenFija(
+            abrirImagen = abrirQrFijo,
+            remoto = QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente()),
+        )
     }
 
     /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */

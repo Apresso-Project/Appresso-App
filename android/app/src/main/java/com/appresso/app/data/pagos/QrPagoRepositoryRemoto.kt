@@ -3,9 +3,7 @@ package com.appresso.app.data.pagos
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ErrorRespuesta
 import com.appresso.app.data.remote.QrPagoApi
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -25,7 +23,7 @@ class QrPagoRepositoryRemoto(
     private val api: QrPagoApi,
     clienteImagenes: OkHttpClient,
     private val exigirHttps: Boolean = true,
-    private val tamanoMaximoBytes: Long = TAMANO_MAXIMO_BYTES,
+    private val tamanoMaximoBytes: Long = TAMANO_MAXIMO_QR_BYTES,
 ) : QrPagoRepository {
 
     private val clienteImagenes = clienteImagenes.newBuilder()
@@ -66,27 +64,13 @@ class QrPagoRepositoryRemoto(
                 val cuerpo = r.body
                 if (!r.isSuccessful || cuerpo == null) return@use null
                 if (cuerpo.contentLength() > tamanoMaximoBytes) return@use null
-                leerConLimite(cuerpo.byteStream())
+                cuerpo.byteStream().leerImagenQr(tamanoMaximoBytes)
             }
         } catch (e: IOException) {
             null
         } catch (e: IllegalArgumentException) {
             null
         }
-    }
-
-    private fun leerConLimite(entrada: InputStream): ByteArray? {
-        val salida = ByteArrayOutputStream()
-        val bufer = ByteArray(8 * 1024)
-        var total = 0L
-        while (true) {
-            val leidos = entrada.read(bufer)
-            if (leidos < 0) break
-            total += leidos
-            if (total > tamanoMaximoBytes) return null
-            salida.write(bufer, 0, leidos)
-        }
-        return salida.toByteArray().takeIf { it.isNotEmpty() }
     }
 
     /** El mensaje del servidor, o null si el cuerpo falta o no es JSON válido. */
@@ -97,10 +81,5 @@ class QrPagoRepositoryRemoto(
             null
         } catch (e: IOException) {
             null
-        }
-
-    companion object {
-        /** Una imagen de QR pesa unos pocos KB; 2 MB deja margen sin arriesgar la memoria del teléfono. */
-        const val TAMANO_MAXIMO_BYTES = 2L * 1024 * 1024
     }
 }
