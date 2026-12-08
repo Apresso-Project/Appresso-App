@@ -122,6 +122,7 @@ public final class PoliticaPermisos {
 			regla(GET, "/api/pagos/**", "/api/pagos", solo(ADMINISTRADOR, CAJERO), "RF-38, RF-39"),
 			regla(CUALQUIERA, "/api/pagos/**", "/api/pagos/1", NADIE, "—"),
 			regla(GET, "/api/caja/qr", "/api/caja/qr", solo(ADMINISTRADOR, MESERO, CAJERO), "RF-40"),
+			regla(PUT, "/api/caja/qr", "/api/caja/qr", solo(ADMINISTRADOR), "RF-40, 6.2.1"),
 			regla(GET, "/api/caja/saldos", "/api/caja/saldos", solo(ADMINISTRADOR), "RF-39"),
 			regla(GET, "/api/caja/movimientos", "/api/caja/movimientos", solo(ADMINISTRADOR, CAJERO), "RF-38, RF-39"),
 			regla(POST, "/api/caja/ingresos", "/api/caja/ingresos", solo(ADMINISTRADOR), "RF-32"),

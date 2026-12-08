@@ -65,6 +65,8 @@ class LoginViewModel(
         if (it.cargando) it else it.copy(contrasena = valor, error = null)
     }
 
+    fun limpiarFormulario() = _estado.update { if (it.cargando) it else LoginUiState() }
+
     fun enviar() {
         val actual = _estado.value
         if (actual.cargando) return // un segundo toque no debe enviar otra solicitud (cuenta como otro intento)

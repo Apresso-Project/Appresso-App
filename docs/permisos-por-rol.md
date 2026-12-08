@@ -77,6 +77,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | GET | `/api/pagos/**` | ✅ | ✅ | | | | RF-38, RF-39 |
 | Otros | `/api/pagos/**` | | | | | | — |
 | GET | `/api/caja/qr` | ✅ | ✅ | ✅ | | | RF-40 |
+| PUT | `/api/caja/qr` (configurar el QR) | ✅ | | | | | RF-40, 6.2.1 |
 | GET | `/api/caja/saldos` | ✅ | | | | | RF-39 |
 | GET | `/api/caja/movimientos` | ✅ | ✅ | | | | RF-38, RF-39 |
 | POST | `/api/caja/ingresos` | ✅ | | | | | RF-32 |

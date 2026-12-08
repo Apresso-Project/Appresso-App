@@ -14,6 +14,8 @@ import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.data.pagos.MedioPago
 import com.appresso.app.data.pagos.PagoConfirmado
 import com.appresso.app.data.pagos.PagosRepository
+import com.appresso.app.data.pagos.QrPagoRepository
+import com.appresso.app.data.pagos.ResultadoQr
 import com.appresso.app.data.pagos.ResultadoPago
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.puede
@@ -43,6 +45,24 @@ sealed interface ErrorPago {
     data class DatosInvalidos(val mensajeServidor: String?) : ErrorPago
 }
 
+/** Por qué no se pudo mostrar el QR de transferencia. La pantalla pone los textos. */
+enum class ErrorQr { SIN_CONEXION, IMAGEN_NO_DISPONIBLE, SIN_PERMISO, ERROR_DEL_SERVIDOR }
+
+/** QR del establecimiento para pagar por transferencia (6.2.1). Verlo no registra ningún pago. */
+sealed interface EstadoQr {
+    data object NoSolicitado : EstadoQr
+
+    data object Cargando : EstadoQr
+
+    /** [imagen] son los bytes de la imagen; la pantalla la decodifica. */
+    class Listo(val nombreEstablecimiento: String?, val imagen: ByteArray) : EstadoQr
+
+    /** El administrador aún no registró el QR: la pantalla lo avisa. */
+    data object NoConfigurado : EstadoQr
+
+    data class Error(val motivo: ErrorQr) : EstadoQr
+}
+
 data class PagoUiState(
     val comandaId: Long,
     val comanda: Comanda? = null,
@@ -59,6 +79,7 @@ data class PagoUiState(
     val pagado: PagoConfirmado? = null,
     /** true si el servidor respondió que ese pago ya estaba registrado (un reintento). */
     val yaEstabaRegistrado: Boolean = false,
+    val qr: EstadoQr = EstadoQr.NoSolicitado,
 ) {
     val mesa: String? get() = comanda?.mesaNombre
     val total: BigDecimal? get() = totalPendiente ?: comanda?.total
@@ -68,6 +89,13 @@ data class PagoUiState(
     val puedeConfirmar: Boolean
         get() = medio != null && !procesando && !cargandoComanda && pagado == null &&
             (totalPendiente != null || disponibleParaCobrar)
+
+    /**
+     * El QR se muestra al elegir transferencia mientras la comanda está por cobrar (o queda un
+     * intento por verificar). Tras registrar el pago ya no se muestra.
+     */
+    val mostrarQr: Boolean get() =
+        pagado == null && medio == MedioPago.TRANSFERENCIA && (disponibleParaCobrar || totalPendiente != null)
 }
 
 /**
@@ -75,6 +103,10 @@ data class PagoUiState(
  * depende del rol; el backend vuelve a validarlo (403).
  *
  * Conserva el medio, el importe revisado y el identificador mientras el resultado sea incierto.
+ *
+ * Con transferencia carga el QR del establecimiento ([qrRepositorio], 6.2.1) para que el cliente lo
+ * escanee. La confirmación manual tras revisar el comprobante es la misma de 6.1.1: el QR no crea
+ * ningún pago ni cambia el saldo.
  */
 class PagoViewModel(
     comandaId: Long,
@@ -83,6 +115,7 @@ class PagoViewModel(
     private val consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
     private val guardado: SavedStateHandle = SavedStateHandle(),
     private val nuevoIdentificador: () -> String = { UUID.randomUUID().toString() },
+    private val qrRepositorio: QrPagoRepository? = null,
 ) : ViewModel() {
 
     private data class Intento(val id: String, val medio: MedioPago, val total: BigDecimal)
@@ -109,6 +142,7 @@ class PagoViewModel(
     val estado: StateFlow<PagoUiState> = _estado.asStateFlow()
 
     fun cargarComanda() {
+        cargarQrSiHaceFalta()
         if (_estado.value.cargandoComanda || _estado.value.procesando || _estado.value.pagado != null) return
         _estado.update { it.copy(cargandoComanda = true, error = null) }
         viewModelScope.launch { recargarComanda() }
@@ -135,8 +169,42 @@ class PagoViewModel(
         }
     }
 
-    fun seleccionarMedio(medio: MedioPago) = _estado.update {
-        if (medio !in it.medios || !it.puedeElegirMedio || it.pagado != null) it else it.copy(medio = medio)
+    fun seleccionarMedio(medio: MedioPago) {
+        _estado.update {
+            if (medio !in it.medios || !it.puedeElegirMedio || it.pagado != null) it else it.copy(medio = medio)
+        }
+        cargarQrSiHaceFalta()
+    }
+
+    /** Vuelve a pedir el QR (p. ej. tras «Sin conexión» o después de que el administrador lo configure). */
+    fun reintentarQr() {
+        if (_estado.value.qr != EstadoQr.Cargando) cargarQr()
+    }
+
+    /** Pide el QR la primera vez que la transferencia queda elegida. */
+    private fun cargarQrSiHaceFalta() {
+        val actual = _estado.value
+        if (actual.medio == MedioPago.TRANSFERENCIA && actual.pagado == null && actual.qr == EstadoQr.NoSolicitado) {
+            cargarQr()
+        }
+    }
+
+    private fun cargarQr() {
+        val repositorio = qrRepositorio ?: return
+        _estado.update { it.copy(qr = EstadoQr.Cargando) }
+        viewModelScope.launch {
+            val qr = when (val r = repositorio.consultar()) {
+                is ResultadoQr.Disponible -> EstadoQr.Listo(r.nombreEstablecimiento, r.imagen)
+                ResultadoQr.NoConfigurado -> EstadoQr.NoConfigurado
+                ResultadoQr.ImagenNoDisponible -> EstadoQr.Error(ErrorQr.IMAGEN_NO_DISPONIBLE)
+                ResultadoQr.SinConexion -> EstadoQr.Error(ErrorQr.SIN_CONEXION)
+                is ResultadoQr.SinPermiso -> EstadoQr.Error(ErrorQr.SIN_PERMISO)
+                ResultadoQr.ErrorDelServidor -> EstadoQr.Error(ErrorQr.ERROR_DEL_SERVIDOR)
+                // El cliente HTTP ya cerró la sesión y la app vuelve al login.
+                ResultadoQr.SesionInvalida -> EstadoQr.NoSolicitado
+            }
+            _estado.update { it.copy(qr = qr) }
+        }
     }
 
     /** Abre la pregunta de confirmación. Sin medio elegido no hace nada. */
@@ -199,8 +267,14 @@ class PagoViewModel(
             rol: Rol,
             repositorio: PagosRepository,
             consultarComanda: suspend (Long) -> ResultadoCatalogo<Comanda>,
+            qrRepositorio: QrPagoRepository? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { PagoViewModel(comandaId, rol, repositorio, consultarComanda, createSavedStateHandle()) }
+            initializer {
+                PagoViewModel(
+                    comandaId, rol, repositorio, consultarComanda, createSavedStateHandle(),
+                    qrRepositorio = qrRepositorio,
+                )
+            }
         }
     }
 }
