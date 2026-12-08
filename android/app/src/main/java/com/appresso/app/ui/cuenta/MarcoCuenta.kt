@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +38,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
+import com.appresso.app.ui.componentes.BotonAtras
+import com.appresso.app.ui.componentes.EncabezadoOnda
 import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Espresso
 
@@ -50,14 +55,32 @@ internal fun MarcoCuenta(
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
     volverHabilitado: Boolean = true,
+    conOnda: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Espresso),
+            .background(if (conOnda) Cream else Espresso),
     ) {
-        Column(
+        if (conOnda) EncabezadoOnda {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BotonAtras(stringResource(R.string.cuenta_volver), onVolver, habilitado = volverHabilitado)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = titulo,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Cream,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
+            Text(
+                text = subtitulo,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Cream,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        } else Column(
             Modifier
                 .statusBarsPadding()
                 .padding(start = 12.dp, end = 24.dp, top = 8.dp, bottom = 28.dp),

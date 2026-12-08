@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.caja.MovimientoCaja
 import com.appresso.app.data.caja.TipoMovimiento
-import com.appresso.app.ui.PantallaProvisional
+import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.AppressoTheme
@@ -68,7 +68,7 @@ fun MovimientoScreen(
     modifier: Modifier = Modifier,
 ) {
     val esIngreso = estado.tipo == TipoMovimiento.INGRESO
-    PantallaProvisional(
+    MarcoSeccion(
         titulo = stringResource(if (esIngreso) R.string.caja_ingreso else R.string.caja_retiro),
         modifier = modifier,
     ) {

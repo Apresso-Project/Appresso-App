@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
@@ -252,7 +251,7 @@ private fun TextoCentrado(texto: String) {
 }
 
 @Composable
-private fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
+internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
     Text(
         text = texto,
         color = Ink,
@@ -267,12 +266,12 @@ private fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TarjetaMenuProducto(producto: MenuProducto) {
+internal fun TarjetaMenuProducto(producto: MenuProducto, modifier: Modifier = Modifier) {
     val forma = RoundedCornerShape(16.dp)
     Row(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(forma)
             .background(White)
@@ -285,16 +284,12 @@ private fun TarjetaMenuProducto(producto: MenuProducto) {
                 producto.nombre,
                 style = MaterialTheme.typography.titleMedium,
                 color = Ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
             producto.descripcion?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
                     color = Muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.padding(top = 2.dp))
@@ -334,7 +329,7 @@ private fun IndicadorExistencias(producto: MenuProducto) {
 }
 
 @Composable
-private fun textoDe(error: ErrorMenu): String = when (error) {
+internal fun textoDe(error: ErrorMenu): String = when (error) {
     ErrorMenu.SinConexion -> stringResource(R.string.error_sin_conexion)
     ErrorMenu.ErrorDelServidor -> stringResource(R.string.cat_error_servidor)
     is ErrorMenu.SinPermiso -> error.mensajeServidor ?: stringResource(R.string.error_prohibido)

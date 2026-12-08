@@ -38,8 +38,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +51,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.appresso.app.R
 import com.appresso.app.ui.theme.Caramel
+import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 import com.appresso.app.ui.theme.Muted
@@ -114,16 +118,31 @@ fun EncabezadoOnda(
     )
 }
 
+@Composable
+internal fun TituloEnCabecera(titulo: String, etiqueta: String = stringResource(R.string.app_name)) {
+    Text(
+        text = etiqueta,
+        style = MaterialTheme.typography.labelLarge,
+        color = Cream.copy(alpha = 0.85f),
+    )
+    Text(
+        text = titulo,
+        style = MaterialTheme.typography.headlineMedium,
+        color = Cream,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
 /** Botón circular «atrás» para poner sobre el encabezado (48 dp de área táctil). */
 @Composable
-fun BotonAtras(descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BotonAtras(descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(White.copy(alpha = 0.92f))
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(White.copy(alpha = if (habilitado) 0.92f else 0.5f))
+            .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = descripcion },
     ) {
         Canvas(Modifier.size(20.dp)) {

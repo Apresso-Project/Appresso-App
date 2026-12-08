@@ -1,7 +1,12 @@
 package com.appresso.app.ui.pagos
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.appresso.app.data.auth.Rol
 import com.appresso.app.data.catalogo.ResultadoCatalogo
@@ -24,7 +30,7 @@ import com.appresso.app.data.comandas.Comanda
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.QrPagoRepository
 import com.appresso.app.R
-import com.appresso.app.ui.PantallaProvisional
+import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 import kotlinx.coroutines.flow.Flow
@@ -76,30 +82,35 @@ fun CobrosRoute(
     }
 
     val numero = numeroDeComanda(texto)
-    PantallaProvisional(titulo = stringResource(R.string.cobros_titulo), modifier = modifier) {
-        Text(
-            text = stringResource(R.string.cobros_instruccion),
-            style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
-        )
-        OutlinedTextField(
-            value = texto,
-            onValueChange = { texto = it.filter(Char::isDigit).take(12) },
-            label = { Text(stringResource(R.string.cobros_numero_comanda)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Button(
-            onClick = { comandaId = numero },
-            enabled = numero != null,
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+    MarcoSeccion(titulo = stringResource(R.string.cobros_titulo), modifier = modifier) {
+        Column(
+            modifier = Modifier.imePadding().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.cobros_continuar))
-        }
-        OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.pago_volver))
+            Text(
+                text = stringResource(R.string.cobros_instruccion),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink,
+            )
+            OutlinedTextField(
+                value = texto,
+                onValueChange = { texto = it.filter(Char::isDigit).take(12) },
+                label = { Text(stringResource(R.string.cobros_numero_comanda)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = { comandaId = numero },
+                enabled = numero != null,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+            ) {
+                Text(stringResource(R.string.cobros_continuar))
+            }
+            OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pago_volver))
+            }
         }
     }
 }

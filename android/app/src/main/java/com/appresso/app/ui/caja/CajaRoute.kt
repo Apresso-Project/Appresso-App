@@ -1,7 +1,11 @@
 package com.appresso.app.ui.caja
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -15,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,7 +27,9 @@ import com.appresso.app.R
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.MovimientoPendiente
 import com.appresso.app.data.caja.TipoMovimiento
-import com.appresso.app.ui.PantallaProvisional
+import com.appresso.app.ui.componentes.CaramelSuave
+import com.appresso.app.ui.componentes.MarcoSeccion
+import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
@@ -81,35 +88,42 @@ fun CajaRoute(
         onStopOrDispose { }
     }
 
-    PantallaProvisional(titulo = stringResource(R.string.opcion_caja), modifier = modifier) {
-        SaldoEfectivo(estadoSaldo, onReintentar = saldo::cargar)
-        Text(
-            text = stringResource(R.string.caja_instruccion),
-            style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
-        )
-        Button(
-            onClick = {
-                ingreso.abrir()
-                abierto = TipoMovimiento.INGRESO
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+    MarcoSeccion(titulo = stringResource(R.string.opcion_caja), modifier = modifier) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.caja_ingreso))
-        }
-        Button(
-            onClick = {
-                retiro.abrir()
-                abierto = TipoMovimiento.RETIRO
-            },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso),
-        ) {
-            Text(stringResource(R.string.caja_retiro))
-        }
-        OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.caja_volver))
+            TarjetaSeccion(color = CaramelSuave) {
+                SaldoEfectivo(estadoSaldo, onReintentar = saldo::cargar)
+            }
+            Text(
+                text = stringResource(R.string.caja_instruccion),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink,
+            )
+            Button(
+                onClick = {
+                    ingreso.abrir()
+                    abierto = TipoMovimiento.INGRESO
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+            ) {
+                Text(stringResource(R.string.caja_ingreso))
+            }
+            Button(
+                onClick = {
+                    retiro.abrir()
+                    abierto = TipoMovimiento.RETIRO
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+            ) {
+                Text(stringResource(R.string.caja_retiro))
+            }
+            OutlinedButton(onClick = onVolver, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.caja_volver))
+            }
         }
     }
 }
