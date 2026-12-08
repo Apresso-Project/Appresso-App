@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +34,7 @@ import com.appresso.app.data.catalogo.ResultadoCatalogo
 import com.appresso.app.data.remote.EventoRed
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
+import com.appresso.app.ui.cliente.ClienteApp
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.comandas.ComandaRoute
 import com.appresso.app.ui.comandas.ComandaViewModel
@@ -67,6 +69,7 @@ import com.appresso.app.ui.login.LoginRoute
 import com.appresso.app.ui.login.LoginViewModel
 import com.appresso.app.ui.menu.MenuRoute
 import com.appresso.app.ui.menu.MenuViewModel
+import com.appresso.app.ui.mispuntos.MisPuntosViewModel
 import com.appresso.app.ui.pagos.CobrosRoute
 import com.appresso.app.ui.usuarios.UsuariosRoute
 import com.appresso.app.ui.usuarios.UsuariosViewModel
@@ -133,7 +136,28 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
             when (val destino = destinoPara(sesion, abierta)) {
                 Destino.Login -> PantallasPublicas(contenedor)
 
-                is Destino.Inicio -> InicioScreen(
+                is Destino.Inicio -> if (destino.rol == Rol.CLIENTE) {
+                    val token = checkNotNull(sesion).token
+                    key(token) {
+                        val puntos: MisPuntosViewModel = viewModel(
+                            key = "mis-puntos-$token",
+                            factory = MisPuntosViewModel.factory(contenedor.clientesRepository),
+                        )
+                        val misDatos: MisDatosViewModel = viewModel(
+                            key = "mis-datos-$token",
+                            factory = MisDatosViewModel.factory(contenedor.misDatosRepository),
+                        )
+                        ConMenuActualizado(contenedor, token) { menu ->
+                            ClienteApp(
+                                nombre = destino.nombre,
+                                menu = menu,
+                                puntos = puntos,
+                                misDatos = misDatos,
+                                onCerrarSesion = { contenedor.almacenSesion.borrar() },
+                            )
+                        }
+                    }
+                } else InicioScreen(
                     nombre = destino.nombre,
                     rol = destino.rol,
                     opciones = destino.opciones,
@@ -397,6 +421,17 @@ private fun Catalogo(contenedor: ContenedorApp, token: String?, onVolver: () -> 
  */
 @Composable
 private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+    ConMenuActualizado(contenedor, token) { menu ->
+        MenuRoute(viewModel = menu, onVolver = onVolver)
+    }
+}
+
+@Composable
+private fun ConMenuActualizado(
+    contenedor: ContenedorApp,
+    token: String?,
+    contenido: @Composable (MenuViewModel) -> Unit,
+) {
     val contexto = LocalContext.current
     val ciclo = LocalLifecycleOwner.current.lifecycle
     val tiempoReal = remember(contenedor) { contenedor.tiempoReal(contexto) }
@@ -426,7 +461,7 @@ private fun MenuSeccion(contenedor: ContenedorApp, token: String?, onVolver: () 
         onStopOrDispose { viewModel.pausarActualizaciones() }
     }
     LaunchedEffect(viewModel, cambios) { cambios.collect { viewModel.recargarEnSilencio() } }
-    MenuRoute(viewModel = viewModel, onVolver = onVolver)
+    contenido(viewModel)
 }
 
 /**

@@ -2,24 +2,25 @@
     <string name="app_name">Appresso</string>
 
     <!-- Login -->
-    <string name="login_subtitle">El personal ingresa con su correo; los clientes, con su número de documento.</string>
+    <string name="login_subtitle">Gestión de clientes y empleados</string>
     <string name="login_title">Inicia sesión</string>
-    <string name="login_identifier_label">Correo o número de documento</string>
-    <string name="login_identifier_placeholder">tu@correo.co o 1234567890</string>
+    <string name="login_identifier_label">Número de documento</string>
+    <string name="login_staff_title">Acceso del personal</string>
+    <string name="login_email_label">Correo electrónico</string>
+    <string name="login_client_access">Volver al acceso de clientes</string>
     <string name="login_password_label">Contraseña</string>
-    <string name="login_password_placeholder">Tu contraseña</string>
     <string name="login_show_password">Mostrar</string>
     <string name="login_hide_password">Ocultar</string>
     <string name="login_submit">Entrar</string>
     <string name="login_loading">Iniciando sesión</string>
     <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
-    <string name="login_client_question">¿Eres cliente y aún no tienes cuenta?</string>
     <string name="login_create_account">Crear cuenta</string>
 
     <!-- Login: errores. Sin datos técnicos y sin decir qué dato falló en las credenciales. -->
-    <string name="login_error_identifier_invalid">Escribe tu correo (personal) o tu número de documento (clientes).</string>
+    <string name="login_error_identifier_invalid">Revisa el número de documento.</string>
+    <string name="login_error_email_invalid">Revisa el correo electrónico.</string>
     <string name="login_error_password_too_long">La contraseña no puede superar 72 caracteres.</string>
-    <string name="login_error_credentials">Credenciales inválidas. Usa tu correo si eres del personal o tu número de documento si eres cliente. Revisa tu contraseña.</string>
+    <string name="login_error_credentials">Los datos de acceso son incorrectos. Revisa lo que escribiste e inténtalo de nuevo.</string>
     <string name="login_error_locked">Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intenta de nuevo más tarde.</string>
     <string name="login_error_invalid_data">Revisa los datos ingresados.</string>
     <string name="login_error_no_connection">No se pudo conectar con el servidor de Appresso. Revisa tu conexión e inténtalo de nuevo.</string>
@@ -129,6 +130,19 @@
     <string name="opcion_mis_puntos_desc">Tus puntos de fidelidad acumulados.</string>
     <string name="opcion_mis_datos">Mis datos</string>
     <string name="opcion_mis_datos_desc">Tu autorización y la eliminación de tus datos personales.</string>
+    <string name="cliente_tab_inicio">Inicio</string>
+    <string name="cliente_tab_puntos">Puntos</string>
+    <string name="cliente_tab_perfil">Perfil</string>
+    <string name="cliente_saludo">Hola, %1$s</string>
+    <string name="cliente_menu_de_hoy">Menú de hoy</string>
+    <string name="cliente_ver_menu">Ver menú</string>
+    <string name="cliente_ver_puntos">Ver saldo</string>
+    <string name="cliente_saldo_disponible">Saldo disponible</string>
+    <string name="cliente_saldo_puntos">%1$d pts</string>
+    <string name="cliente_actualizar_puntos">Actualizar saldo</string>
+    <string name="cliente_puntos_desactualizados">No se pudo actualizar el saldo. Se muestra el último saldo consultado.</string>
+    <string name="cliente_puntos_sin_registro">No encontramos el registro de cliente para esta cuenta.</string>
+    <string name="cliente_puntos_primer_pedido">Acumularás puntos con tu primer pedido pagado.</string>
 
     <!-- Cuenta del cliente: registro (RF-50) y recuperación de contraseña (RF-65) -->
     <string name="cuenta_volver">Volver</string>
@@ -317,6 +331,9 @@
     <string name="menu_stock_disponible">Disponible: %1$d</string>
     <string name="menu_desactualizado">No se pudo actualizar el menú. Se muestra el último recibido; reintentando.</string>
     <string name="menu_stock_pocas">Pocas unidades: %1$d</string>
+    <string name="menu_buscar">Busca un café, postre o bebida</string>
+    <string name="menu_buscar_borrar">Borrar la búsqueda</string>
+    <string name="menu_buscar_sin_resultados">No encontramos productos con «%1$s».</string>
 
     <!-- Pantalla de cocina (3.3.1, SCRUM-92) -->
     <string name="cocina_titulo">Cocina</string>

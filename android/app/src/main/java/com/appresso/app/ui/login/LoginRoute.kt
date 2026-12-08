@@ -1,7 +1,11 @@
 package com.appresso.app.ui.login
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -19,6 +23,14 @@ fun LoginRoute(
     modifier: Modifier = Modifier,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var accesoPersonal by rememberSaveable { mutableStateOf(false) }
+    val cambiarAcceso: () -> Unit = {
+        if (!estado.cargando) {
+            viewModel.limpiarFormulario()
+            accesoPersonal = !accesoPersonal
+        }
+    }
+    BackHandler(enabled = accesoPersonal, onBack = cambiarAcceso)
 
     LoginScreen(
         identificador = estado.identificador,
@@ -26,10 +38,12 @@ fun LoginRoute(
         onIdentificadorChange = viewModel::onIdentificadorChange,
         onContrasenaChange = viewModel::onContrasenaChange,
         onEnviar = viewModel::enviar,
+        onCambiarAcceso = cambiarAcceso,
         onCrearCuenta = onCrearCuenta,
         onOlvideContrasena = onOlvideContrasena,
+        accesoPersonal = accesoPersonal,
         modifier = modifier,
-        errorMessage = estado.error?.let { textoDe(it) },
+        errorMessage = estado.error?.let { textoDe(it, accesoPersonal) },
         isLoading = estado.cargando,
     )
 }
@@ -39,8 +53,10 @@ fun LoginRoute(
  * en docs/api-auth.md lo pide); si faltan, se usa uno propio. El 401 nunca dice qué dato falló.
  */
 @Composable
-private fun textoDe(error: ErrorLogin): String = when (error) {
-    ErrorLogin.IdentificadorInvalido -> stringResource(R.string.login_error_identifier_invalid)
+private fun textoDe(error: ErrorLogin, accesoPersonal: Boolean): String = when (error) {
+    ErrorLogin.IdentificadorInvalido -> stringResource(
+        if (accesoPersonal) R.string.login_error_email_invalid else R.string.login_error_identifier_invalid,
+    )
     ErrorLogin.ContrasenaDemasiadoLarga -> stringResource(R.string.login_error_password_too_long)
     ErrorLogin.CredencialesInvalidas -> stringResource(R.string.login_error_credentials)
     is ErrorLogin.CuentaBloqueada -> error.mensajeServidor ?: stringResource(R.string.login_error_locked)

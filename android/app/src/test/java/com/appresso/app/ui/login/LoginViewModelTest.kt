@@ -67,6 +67,18 @@ class LoginViewModelTest {
         assertNull(viewModel.estado.value.error)
     }
 
+    @Test
+    fun `al cambiar de acceso no se trasladan las credenciales ni el error`() {
+        escribir("ana@appresso.test", "mala")
+        repositorio.resultado = ResultadoLogin.CredencialesInvalidas
+        viewModel.enviar()
+        assertEquals(ErrorLogin.CredencialesInvalidas, viewModel.estado.value.error)
+
+        viewModel.limpiarFormulario()
+
+        assertEquals(LoginUiState(), viewModel.estado.value)
+    }
+
     // ---------------------------------------------------------------- inicio de sesion correcto
 
     @Test
