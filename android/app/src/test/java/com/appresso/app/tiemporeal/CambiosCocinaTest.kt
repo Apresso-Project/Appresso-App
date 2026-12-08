@@ -25,6 +25,22 @@ class CambiosCocinaTest {
         EventoTiempoReal("id-$tipo", 1, tipo, fecha, JsonObject())
 
     @Test
+    fun `el aviso de comanda lista solo escucha cambios de estado y cancelaciones`() = runBlocking {
+        val eventos = flowOf(
+            evento("COMANDA_CREADA"),
+            evento("COMANDA_ESTADO_CAMBIADO"),
+            evento("COMANDA_MODIFICADA"),
+            evento("PRODUCTO_ACTUALIZADO"),
+            evento("COMANDA_CANCELADA"),
+        )
+
+        assertEquals(
+            listOf("COMANDA_ESTADO_CAMBIADO", "COMANDA_CANCELADA"),
+            eventos.cambiosDeAvisoLista(reloj).toList().map { it.tipo },
+        )
+    }
+
+    @Test
     fun `solo pasan los cambios de estado, las modificaciones y las cancelaciones`() = runBlocking {
         val eventos = flowOf(
             evento("COMANDA_CREADA"),

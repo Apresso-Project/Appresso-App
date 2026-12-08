@@ -118,6 +118,8 @@ El resumen previo muestra los subtotales y el total. Para guardar, el servidor r
 
 **Existencias, menú y cocina.** El administrador ajusta stock, consulta el historial y ve alertas de stock bajo. El menú se actualiza con eventos de catálogo. Cocina muestra las comandas activas por orden de envío y refresca con eventos de comandas. Las pantallas releen por REST tras recibir la confirmación de suscripción y suspenden sus reintentos automáticos al salir o pasar a segundo plano. [Contrato de inventario](../docs/api-inventario.md) · [Contrato de menú y cocina](../docs/api-menu-cocina.md)
 
+**Estados de preparación y aviso al mesero (5.2.1).** Cocina permite al cocinero y al administrador iniciar la preparación y confirmar que terminó. El mesero y el administrador ven «Comanda lista» desde cualquier pantalla, incluso para comandas de jornadas anteriores. «Atendida» oculta ese aviso en el dispositivo. La medición formal en teléfono queda aplazada para después de la entrega del 9 de diciembre. [Contrato de comandas](../docs/api-comandas.md) · [Guía de medición](../docs/medicion-cocina.md#medición-del-aviso-al-mesero-hu-521-scrum-151)
+
 ### Pruebas en teléfono y evidencia
 
 Registra fecha, commit del backend y del APK, modelo, versión Android, red, resultado y evidencia. Usa cuentas y datos de prueba. Para repetir una prueba de conectividad entre teléfonos, usa el mismo backend y anota cuántos dispositivos estaban conectados.

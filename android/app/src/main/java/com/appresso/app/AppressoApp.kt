@@ -17,6 +17,7 @@ class AppressoApp : Application() {
                 CifradorSesion(CifradorSesion::claveDelKeystore),
                 BuildConfig.API_BASE_URL,
             ),
+            abrirQrFijo = { assets.open("qr_pago.png") },
         )
     }
 }

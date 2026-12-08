@@ -126,7 +126,8 @@ Administrador y mesero (los demás, 403; sin sesión, 401). Las tres operaciones
 | Estado de la comanda | Agregar productos | Quitar un producto | Cancelar |
 |---|:-:|:-:|:-:|
 | `PENDIENTE` | ❌ 409 | ❌ 409 | ✅ (el stock aún no se descontó) |
-| `ENVIADA`, `EN_PREPARACION`, `LISTA` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `ENVIADA`, `EN_PREPARACION` | ✅ marcados para Cocina | ✅ devuelve el stock | ✅ devuelve el stock |
+| `LISTA` | ❌ 409 | ✅ devuelve el stock | ✅ devuelve el stock |
 | `CERRADA` (pagada o cancelada) | ❌ 409 | ❌ 409 | ❌ 409 |
 
 ### `POST /comandas/{id}/productos` — agregar
@@ -136,13 +137,13 @@ Cuerpo: `{"items": [{"productoId": 7, "cantidad": 1, "observaciones": "tibio"}]}
 - Las líneas que ya estaban **no cambian**.
 - Cada línea nueva llega con `agregadoDespuesDeEnvio: true` (Cocina la resalta, RF-21) y se **descuenta del stock** de inmediato.
 - Publica `COMANDA_MODIFICADA` con los productos agregados.
-- Devuelve **400** ante datos inválidos, **409** si el estado de la comanda impide modificarla o el producto no está disponible, y **404** si la comanda no existe.
+- Devuelve **400** ante datos inválidos, **409** si la comanda está pendiente, lista o cerrada o si el producto no está disponible, y **404** si la comanda no existe.
 
 ### `DELETE /comandas/{id}/lineas/{lineaId}` — quitar un producto
 
 `lineaId` es el `id` de la línea en `ComandaRespuesta.lineas`.
 
-- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero y la comanda sigue abierta para agregar productos o cancelarla.
+- En una comanda enviada y abierta, las unidades **vuelven al inventario**. Si se retira la última línea, el total queda en cero. Se puede cancelar, o agregar productos mientras siga enviada o en preparación.
 - Publica `COMANDA_MODIFICADA` con `itemsEliminados`. El detalle de Cocina conserva la línea retirada con `eliminado: true`.
 - Devuelve **409** para una comanda pendiente o cerrada y **404** si la comanda o la línea no existe o la línea pertenece a otra comanda.
 
@@ -156,6 +157,34 @@ Cuerpo opcional: `{"motivo": "El cliente se fue"}` (hasta 200 caracteres; queda 
 - Errores: ya cerrada (pagada o cancelada) → **409**; motivo de más de 200 caracteres → **400**; inexistente → **404**.
 
 El historial registra el estado anterior, la fecha, el usuario y el motivo, si se indicó. Una comanda cancelada queda cerrada sin pago y el servidor rechaza cualquier cobro posterior.
+
+## Cocina: iniciar y terminar la preparación (RF-25)
+
+### `PATCH /api/comandas/{id}/preparacion` (SCRUM-148, HU 5.2.1)
+
+Endpoint de la pantalla de cocina. Solo **cocinero** y **administrador**; mesero, cajero y cliente reciben `403`, y sin sesión `401`.
+
+```json
+{ "estado": "EN_PREPARACION" }   // o "LISTA"
+```
+
+| Estado actual | Destino pedido | Resultado |
+|---|---|---|
+| ENVIADA | EN_PREPARACION | 200, devuelve la comanda |
+| EN_PREPARACION | LISTA | 200, devuelve la comanda |
+| cualquier otro par (saltar pasos, repetir, retroceder, PENDIENTE, ENVIADA, CERRADA) | | 400 `{mensaje}`, no cambia nada y no se publica evento |
+
+- Estado ausente o inventado: 400. Comanda inexistente: 404.
+- El genérico `PATCH /comandas/{id}/estado` sigue existiendo (lo usa el mesero para enviar), pero la pantalla de cocina usa solo este endpoint.
+- **Registro (RF-27):** cada cambio guarda en `HistorialComanda` el estado anterior y el nuevo, la descripción ("Preparación iniciada" / "Comanda lista"), el **usuario** y la **fecha y hora**.
+- **Tiempo real (RF-26):** tras confirmar la transacción se publica `COMANDA_ESTADO_CAMBIADO` en `/topic/comandas`, que recibe el dispositivo del mesero sin recargar.
+- Pruebas: `PreparacionCocinaTest`.
+
+### `GET /api/comandas/listas` (aviso al mesero, RF-26)
+
+**Mesero y administrador**. Devuelve **200** con los resúmenes `[{id, mesaId, mesaNombre, estado, total, fechaCreacion}]` de todas las comandas en `LISTA`, de la más reciente a la más antigua por fecha de creación, con el identificador como desempate. Incluye comandas de jornadas anteriores que sigan listas. Devuelve `[]` si no hay coincidencias, **401** sin sesión y **403** para los demás roles.
+
+El aviso usa esta consulta al abrir la app, al reconectar y cuando llega un cambio relevante de `/topic/comandas`. Las comandas pagadas o canceladas salen del resultado. La acción «Atendida» se guarda en el dispositivo.
 
 ## Mesas (RF-64)
 

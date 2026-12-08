@@ -140,10 +140,30 @@ public class ComandaService {
 	 */
 	@Transactional
 	public Comanda cambiarEstado(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return aplicarCambio(comandaId, nuevo, usuarioId, false);
+	}
+
+	/**
+	 * Cambio de estado desde la pantalla de cocina (RF-25): solo {@code ENVIADA → EN_PREPARACION} (inicia
+	 * la preparación) y {@code EN_PREPARACION → LISTA} (la termina), por un cocinero o el administrador.
+	 * Cualquier otra transición lanza {@link TransicionInvalidaException} (400). Cada cambio queda en el
+	 * historial con la fecha y hora y el usuario, y se publica {@code COMANDA_ESTADO_CAMBIADO} para que el
+	 * mesero lo vea sin recargar (RF-26).
+	 */
+	@Transactional
+	public Comanda cambiarPreparacion(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return aplicarCambio(comandaId, nuevo, usuarioId, true);
+	}
+
+	private Comanda aplicarCambio(Long comandaId, EstadoComanda nuevo, Long usuarioId, boolean desdeCocina) {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		EstadoComanda anterior = comanda.getEstado();
-		PoliticaTransiciones.validar(anterior, nuevo, usuario.getRol());
+		if (desdeCocina) {
+			PoliticaTransiciones.validarPreparacion(anterior, nuevo, usuario.getRol());
+		} else {
+			PoliticaTransiciones.validar(anterior, nuevo, usuario.getRol());
+		}
 
 		if (nuevo == EstadoComanda.ENVIADA && comanda.getDetalles().isEmpty()) {
 			throw new TransicionInvalidaException("No se puede enviar una comanda vacía");
@@ -160,10 +180,17 @@ public class ComandaService {
 				productoService.descontarPorVenta(d.getProducto().getId(), d.getCantidad(), comanda, usuario);
 			}
 		}
-		registrar(comanda, anterior, nuevo, "Cambio de estado", usuario);
+		registrar(comanda, anterior, nuevo, descripcionDelCambio(nuevo, desdeCocina), usuario);
 
 		publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, datos(comanda, anterior, List.of()));
 		return comanda;
+	}
+
+	private static String descripcionDelCambio(EstadoComanda nuevo, boolean desdeCocina) {
+		if (!desdeCocina) {
+			return "Cambio de estado";
+		}
+		return nuevo == EstadoComanda.EN_PREPARACION ? "Preparación iniciada" : "Comanda lista";
 	}
 
 	/** Vincula una comanda activa a un cliente por documento (RF-22). */
@@ -217,7 +244,7 @@ public class ComandaService {
 	}
 
 	/**
-	 * Agrega productos a una comanda enviada y aún abierta (RF-20). Todo o nada: si un producto no
+	 * Agrega productos a una comanda enviada o en preparación (RF-20). Todo o nada: si un producto no
 	 * se puede agregar, no se agrega ninguno.
 	 * <ul>
 	 * <li>Las líneas que ya estaban no se tocan (los ítems en preparación no se alteran).</li>
@@ -231,6 +258,9 @@ public class ComandaService {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		validarModificable(comanda.getEstado());
+		if (comanda.getEstado() == EstadoComanda.LISTA) {
+			throw new ConflictoComandaException("La comanda ya está lista y no se pueden agregar productos");
+		}
 		if (items == null || items.isEmpty()) {
 			throw new SolicitudComandaInvalidaException("items", "Indica al menos un producto para agregar");
 		}

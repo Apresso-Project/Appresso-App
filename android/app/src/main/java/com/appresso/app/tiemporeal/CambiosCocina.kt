@@ -68,6 +68,15 @@ fun Flow<InfoConexion>.respaldoSinConexion(
 fun Flow<EventoTiempoReal>.cambiosDeCocina(reloj: () -> Instant = Instant::now): Flow<CambioCocina> =
     filter { it.afectaACocina() }.map { CambioCocina(it.tipo, leerFecha(it.fecha), reloj()) }
 
+/**
+ * Los eventos que cambian el aviso «comanda lista» del mesero (5.2.1): `COMANDA_ESTADO_CAMBIADO` (cocina la
+ * marcó lista, o se cobró y salió de lista) y `COMANDA_CANCELADA`. Es el mismo evento que ve cocina, así
+ * que se mide con el mismo [MedidorCocina].
+ */
+fun Flow<EventoTiempoReal>.cambiosDeAvisoLista(reloj: () -> Instant = Instant::now): Flow<CambioCocina> =
+    filter { it.tipo == "COMANDA_ESTADO_CAMBIADO" || it.tipo == "COMANDA_CANCELADA" }
+        .map { CambioCocina(it.tipo, leerFecha(it.fecha), reloj()) }
+
 /** Cada aviso de reconexión o de secuencia saltada, como un cambio sin fecha. */
 fun Flow<*>.comoResincronizacion(reloj: () -> Instant = Instant::now): Flow<CambioCocina> =
     map { CambioCocina(CambioCocina.RESINCRONIZACION, null, reloj()) }

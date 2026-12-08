@@ -173,7 +173,7 @@ internal fun ClienteInicioScreen(
 
             else -> visibles.forEach { categoria ->
                 items(categoria.productos, key = { "producto-${it.id}" }) { producto ->
-                    TarjetaMenuProducto(producto, margen)
+                    TarjetaMenuProducto(producto, margen, mostrarExistencias = false)
                 }
             }
         }

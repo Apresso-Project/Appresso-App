@@ -23,6 +23,8 @@ internal class ComandasFalso : ComandasRepository {
     var alConfirmar: suspend () -> ResultadoCatalogo<Comanda> = { ResultadoCatalogo.ErrorDelServidor }
     var alListar: suspend (EstadoComanda?, Long?) -> ResultadoCatalogo<List<ComandaResumen>> =
         { _, _ -> ResultadoCatalogo.Exito(emptyList()) }
+    var alListarListas: suspend () -> ResultadoCatalogo<List<ComandaResumen>> =
+        { ResultadoCatalogo.Exito(emptyList()) }
     var clienteVinculado: ResultadoCatalogo<ClienteVinculado?> = ResultadoCatalogo.Exito(null)
 
     val nombresCreados = mutableListOf<String>()
@@ -33,6 +35,7 @@ internal class ComandasFalso : ComandasRepository {
     val vinculaciones = mutableListOf<Pair<Long, String>>()
     val cambios = mutableListOf<Pair<Long, EstadoComanda>>()
     var consultasMesas = 0
+    var consultasListas = 0
 
     override suspend fun listarMesas(): ResultadoCatalogo<List<Mesa>> {
         consultasMesas++
@@ -62,6 +65,11 @@ internal class ComandasFalso : ComandasRepository {
     override suspend fun listarDelDia(estado: EstadoComanda?, mesaId: Long?): ResultadoCatalogo<List<ComandaResumen>> {
         filtrosConsultados += estado to mesaId
         return alListar(estado, mesaId)
+    }
+
+    override suspend fun listarListasParaEntrega(): ResultadoCatalogo<List<ComandaResumen>> {
+        consultasListas++
+        return alListarListas()
     }
 
     override suspend fun vincularCliente(id: Long, documento: String): ResultadoCatalogo<ClienteVinculado?> {
