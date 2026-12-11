@@ -16,6 +16,7 @@ import com.appresso.backend.comandas.Comanda;
 import com.appresso.backend.comandas.ComandaRepository;
 import com.appresso.backend.comandas.ComandaService;
 import com.appresso.backend.comandas.EstadoComanda;
+import com.appresso.backend.fidelizacion.PuntosService;
 import com.appresso.backend.usuarios.Rol;
 import com.appresso.backend.usuarios.Usuario;
 import com.appresso.backend.usuarios.UsuarioRepository;
@@ -36,6 +37,8 @@ import jakarta.persistence.EntityNotFoundException;
  * <li>Al registrar el pago la comanda pasa a {@code CERRADA} y la mesa queda disponible.</li>
  * <li>Un solo pago por comanda: lo garantizan la validación y la restricción única de la base
  * (cubre dos solicitudes simultáneas).</li>
+ * <li>Si la comanda tiene un cliente vinculado, el pago le suma 1 punto de fidelidad en la misma
+ * transacción (RF-52, 7.2.1). Un reintento no vuelve a sumar.</li>
  * </ul>
  */
 @Service
@@ -54,10 +57,11 @@ public class PagoService {
 	private final MovimientoCajaRepository movimientos;
 	private final ComandaService comandaService;
 	private final RegistroAuditoriaRepository auditoria;
+	private final PuntosService puntos;
 
 	public PagoService(PagoRepository pagos, ComandaRepository comandas, UsuarioRepository usuarios,
 			JornadaActualService jornadaActual, MovimientoCajaRepository movimientos, ComandaService comandaService,
-			RegistroAuditoriaRepository auditoria) {
+			RegistroAuditoriaRepository auditoria, PuntosService puntos) {
 		this.pagos = pagos;
 		this.comandas = comandas;
 		this.usuarios = usuarios;
@@ -65,6 +69,7 @@ public class PagoService {
 		this.movimientos = movimientos;
 		this.comandaService = comandaService;
 		this.auditoria = auditoria;
+		this.puntos = puntos;
 	}
 
 	@Transactional
@@ -137,6 +142,7 @@ public class PagoService {
 		movimientos.save(movimiento);
 
 		comandaService.cerrarPorPago(comanda, actor);
+		puntos.sumarPorPago(comanda, actor);
 		registrarAuditoria(actor, pago);
 		return new Resultado(PagoRespuesta.de(pago), false);
 	}

@@ -2,7 +2,6 @@ package com.appresso.backend.comandas;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.Collection;
 
 import com.appresso.backend.fidelizacion.Recompensa;
@@ -55,31 +54,6 @@ public final class CalculadoraComanda {
 			case PRODUCTO_GRATIS -> cero;
 		};
 		return bruto.min(subtotal).max(cero);
-	}
-
-	/**
-	 * Un descuento es autorizado si la recompensa es de tipo descuento, está activa, está vigente hoy
-	 * y el cliente tiene los puntos mínimos (RF-54, RF-58). Si no, se rechaza (400, campo
-	 * {@code recompensaId}) y la comanda no se crea ni cambia su total.
-	 */
-	public static void validarAutorizado(Recompensa r, int puntosDelCliente, LocalDate hoy) {
-		if (r.getTipo() == null || r.getTipo() == com.appresso.backend.fidelizacion.TipoRecompensa.PRODUCTO_GRATIS) {
-			throw rechazo("La recompensa no es un descuento");
-		}
-		if (!r.isActiva()) {
-			throw rechazo("La recompensa no está activa");
-		}
-		if ((r.getVigenteDesde() != null && hoy.isBefore(r.getVigenteDesde()))
-				|| (r.getVigenteHasta() != null && hoy.isAfter(r.getVigenteHasta()))) {
-			throw rechazo("La recompensa está vencida o aún no está vigente");
-		}
-		if (puntosDelCliente < r.getPuntosMinimos()) {
-			throw rechazo("El cliente no tiene los puntos mínimos para esta recompensa");
-		}
-	}
-
-	private static SolicitudComandaInvalidaException rechazo(String mensaje) {
-		return new SolicitudComandaInvalidaException("recompensaId", mensaje);
 	}
 
 }

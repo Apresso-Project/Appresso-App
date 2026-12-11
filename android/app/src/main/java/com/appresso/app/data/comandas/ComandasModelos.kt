@@ -38,7 +38,7 @@ data class ItemPedido(
     val observaciones: String? = null,
 )
 
-/** Lo necesario para crear una comanda. [recompensaId] (descuento autorizado) exige [clienteId]. */
+/** Lo necesario para crear una comanda. [recompensaId] queda reservado para el canje de 7.3.1. */
 data class NuevaComanda(
     val mesaId: Long,
     val items: List<ItemPedido>,

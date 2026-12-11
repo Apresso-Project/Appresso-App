@@ -88,6 +88,21 @@ fun PagoScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                 )
+                // 7.2.1: el personal le dice al cliente cuántos puntos lleva.
+                pagado.cliente?.let { cliente ->
+                    Text(
+                        text = textoPuntosCliente(cliente.nombre, cliente.puntos),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Success,
+                    )
+                    if (!estado.yaEstabaRegistrado) {
+                        Text(
+                            text = stringResource(R.string.pago_punto_sumado),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Muted,
+                        )
+                    }
+                }
                 Text(
                     text = stringResource(R.string.pago_resumen_usuario, pagado.confirmadoPorNombre),
                     style = MaterialTheme.typography.bodyMedium,

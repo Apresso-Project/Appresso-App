@@ -571,6 +571,69 @@
     <string name="pago_error_conflicto">La comanda no se puede pagar en este momento.</string>
     <string name="pago_error_datos">Revisa los datos del pago.</string>
 
+    <!-- 7.2.1 Puntos de fidelidad al cobrar (SCRUM-160) -->
+    <plurals name="pago_puntos_cliente">
+        <item quantity="one">%1$s ahora tiene %2$d punto de fidelidad.</item>
+        <item quantity="other">%1$s ahora tiene %2$d puntos de fidelidad.</item>
+    </plurals>
+    <string name="pago_el_cliente">El cliente</string>
+    <string name="pago_punto_sumado">Sumó 1 punto con este pago.</string>
+
+    <!-- 7.2.1 Niveles de recompensa del administrador (SCRUM-159) -->
+    <string name="niv_titulo">Niveles de recompensa</string>
+    <string name="niv_nuevo">Nuevo nivel</string>
+    <string name="niv_volver">Volver</string>
+    <string name="niv_explicacion">Cada pago confirmado suma 1 punto al cliente. Un nivel define desde cuántos puntos se accede a una recompensa y cuántos cuesta canjearla.</string>
+    <string name="niv_cargando">Cargando niveles</string>
+    <string name="niv_vacio">Aún no hay niveles. Crea el primero con «Nuevo nivel».</string>
+    <string name="niv_desde_puntos">Desde %1$d puntos</string>
+    <string name="niv_cuesta_puntos">Cuesta %1$d puntos</string>
+    <string name="niv_estado_activo">Activo</string>
+    <string name="niv_estado_inactivo">Desactivado</string>
+    <string name="niv_uso_unico">Un solo uso por cliente</string>
+    <string name="niv_vigencia_rango">Vigente del %1$s al %2$s</string>
+    <string name="niv_vigencia_desde">Vigente desde el %1$s</string>
+    <string name="niv_vigencia_hasta">Vigente hasta el %1$s</string>
+    <string name="niv_editar">Editar</string>
+    <string name="niv_desactivar">Desactivar</string>
+    <string name="niv_activar">Activar</string>
+    <string name="niv_tipo_porcentaje">Descuento en porcentaje</string>
+    <string name="niv_tipo_valor">Descuento en pesos</string>
+    <string name="niv_tipo_producto">Producto gratis</string>
+    <string name="niv_recompensa_porcentaje">%1$s %% de descuento</string>
+    <string name="niv_recompensa_valor">%1$s de descuento</string>
+    <string name="niv_recompensa_producto">Gratis: %1$s</string>
+    <string name="niv_form_titulo_nuevo">Nuevo nivel</string>
+    <string name="niv_form_titulo_editar">Editar nivel</string>
+    <string name="niv_form_nombre">Nombre de la recompensa</string>
+    <string name="niv_form_descripcion">Descripción (opcional)</string>
+    <string name="niv_form_tipo">Tipo de recompensa</string>
+    <string name="niv_form_porcentaje">Porcentaje de descuento (1 a 100)</string>
+    <string name="niv_form_valor_pesos">Descuento en pesos</string>
+    <string name="niv_form_producto_elegir">Elige el producto que se regala</string>
+    <string name="niv_form_productos_cargando">Cargando productos…</string>
+    <string name="niv_form_productos_error">No se pudieron cargar los productos. Toca para reintentar.</string>
+    <string name="niv_form_sin_productos">No hay productos activos para regalar.</string>
+    <string name="niv_form_puntos_minimos">Puntos mínimos requeridos</string>
+    <string name="niv_form_costo">Costo en puntos</string>
+    <string name="niv_form_costo_ayuda">Lo que se descuenta al canjearla.</string>
+    <string name="niv_form_uso_unico">Cada cliente puede canjearla una sola vez</string>
+    <string name="niv_form_vigencia">Vigencia (opcional, AAAA-MM-DD)</string>
+    <string name="niv_form_desde">Desde</string>
+    <string name="niv_form_hasta">Hasta</string>
+    <string name="niv_form_guardar">Guardar nivel</string>
+    <string name="niv_form_guardando">Guardando…</string>
+    <string name="niv_error_obligatorio">Este dato es obligatorio.</string>
+    <string name="niv_error_largo">Máximo %1$d caracteres.</string>
+    <string name="niv_error_numero">Escribe un número válido.</string>
+    <string name="niv_error_porcentaje">El porcentaje debe estar entre 1 y 100.</string>
+    <string name="niv_error_mayor_cero">El descuento debe ser mayor que cero.</string>
+    <string name="niv_error_rango">Escribe un número entero entre %1$d y %2$d.</string>
+    <string name="niv_error_umbral_repetido">Ya existe un nivel para este umbral de puntos.</string>
+    <string name="niv_error_fecha">Escribe la fecha como AAAA-MM-DD, por ejemplo 2026-12-31.</string>
+    <string name="niv_error_fechas_al_reves">La fecha de fin debe ser posterior a la de inicio.</string>
+    <string name="niv_error_no_encontrado">Ese nivel ya no existe. Se actualizó la lista.</string>
+
     <!-- 6.2.1: QR de pago por transferencia -->
     <string name="qr_cargando">Cargando el código QR de pago…</string>
     <string name="qr_instruccion_escanear">Pide al cliente que escanee este código con la app de su banco.</string>

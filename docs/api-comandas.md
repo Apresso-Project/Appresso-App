@@ -49,12 +49,11 @@ Administrador y mesero. El mesero queda registrado como autor. Cuerpo:
   "mesaId": 3,
   "items": [ {"productoId": 7, "cantidad": 2, "observaciones": "sin azúcar"} ],
   "clienteId": 12,
-  "recompensaId": 4,
   "totalEsperado": "6500.00"
 }
 ```
 
-`clienteId` y `recompensaId` son opcionales (el descuento exige cliente). Android envía `totalEsperado` con el importe que vio el mesero. Si difiere del cálculo vigente, el servidor devuelve **409** con `campos.totalEsperado`. La app actualiza el resumen para que el mesero decida si quiere guardar con el precio nuevo. Los consumidores que omiten el campo reciben el cálculo vigente del servidor.
+`clienteId` es opcional. `recompensaId` queda reservado para el canje de 7.3.1. Android envía `totalEsperado` con el importe que vio el mesero. Si difiere del cálculo vigente, el servidor devuelve **409** con `campos.totalEsperado`. La app actualiza el resumen para que el mesero decida si quiere guardar con el precio nuevo. Los consumidores que omiten el campo reciben el cálculo vigente del servidor.
 
 Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta (`201` + `Location`) trae los subtotales, el descuento y el total oficiales. La creación bloquea la fila de la mesa mientras comprueba si tiene una comanda activa. El envío a cocina usa la confirmación descrita abajo.
 
@@ -62,15 +61,15 @@ Al guardar, la comanda nace `PENDIENTE`, la mesa pasa a `OCUPADA` y la respuesta
 
 - Subtotal de la línea = cantidad × precio unitario. El precio queda guardado en la línea: cambiar el precio del producto después no altera la comanda.
 - Subtotal = suma de los subtotales de las líneas. Total = subtotal − descuento. Todo en pesos con 2 decimales, redondeo HALF_UP.
-- Descuento autorizado = el de una **recompensa** de fidelización (RF-54, RF-58): `DESCUENTO_PORCENTAJE` → subtotal × valor / 100; `DESCUENTO_VALOR` → el valor, sin pasar del subtotal (el total nunca es negativo). La recompensa se guarda en la comanda (`recompensa_id`, migración V4), así que subtotal, descuento y total se **recalculan** cada vez que se agrega un producto.
-- Una recompensa **no autorizada** (no existe, no es de tipo descuento, está inactiva, fuera de su vigencia, o el cliente no tiene los puntos mínimos) o un descuento sin cliente se rechaza con **400** (`campos.recompensaId`) y no se crea la comanda: el total nunca se modifica.
+- El descuento de una recompensa ya asociada se recalcula al modificar la comanda. `DESCUENTO_PORCENTAJE` aplica subtotal × valor / 100 y `DESCUENTO_VALOR` descuenta el valor hasta el subtotal.
+- La creación rechaza cualquier `recompensaId` con **400** en `campos.recompensaId` hasta que 7.3.1 pueda aplicar el descuento, registrar el canje y descontar puntos juntos.
 - El canje de puntos y la aplicación de una recompensa a una comanda ya creada corresponden al módulo de fidelización (7.x, RF-58/RF-59).
 
 ### Errores
 
 | Código | Cuándo |
 |---|---|
-| **400** | Sin productos o `items` vacío (`campos.items`), cantidad < 1, observaciones > 100, `mesaId` / `clienteId` / producto / recompensa inexistente, descuento no autorizado |
+| **400** | Sin productos o `items` vacío (`campos.items`), cantidad < 1, observaciones > 100, `mesaId` / `clienteId` / producto inexistente, `recompensaId` informado antes de habilitar el canje |
 | **409** | La mesa ya tiene una comanda abierta (RF-15), producto desactivado o con stock insuficiente (RF-16), o el total vigente difiere del revisado |
 | **401 / 403** | Sin sesión / rol sin permiso (cajero, cocinero, cliente) |
 
@@ -205,9 +204,9 @@ Todas corren con `cd backend && ./gradlew test` (H2, mismas migraciones de Flywa
 
 | Clase | Qué prueba |
 |---|---|
-| `CalculadoraComandaTest` | Subtotal por línea, suma, descuento por porcentaje y valor fijo, redondeo, total nunca negativo, total = subtotal − descuento y la validación del descuento autorizado (activo, vigente, puntos mínimos), contra cálculos hechos a mano |
+| `CalculadoraComandaTest` | Subtotal por línea, suma, descuento por porcentaje y valor fijo, redondeo, total nunca negativo y total = subtotal − descuento, contra cálculos hechos a mano |
 | `PoliticaTransicionesTest` | Los cinco estados; cada transición con cada uno de los cinco roles; ningún salto, retroceso ni repetición |
-| `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, descuentos válidos y rechazados sin crear nada, mesa ocupada, stock), ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía, y el **contrato** (campos exactos del JSON y formato de error) |
+| `ComandasControllerTest` | De punta a punta con la seguridad real: mesas (crear, nombre repetido/vacío/largo, 401/403, mapa), crear comanda (totales, bloqueo del canje, mesa ocupada, stock), recálculo de descuentos ya asociados, ciclo completo con cada rol, transiciones inválidas con 400 sin cambiar el estado, comanda vacía y contrato |
 | `ComandasConcurrenciaTest` | Dos solicitudes simultáneas dejan una sola comanda activa por mesa y una sola mesa por nombre normalizado. |
 | `ServiciosTiempoRealTest` (existente) | Cada operación publica su evento de tiempo real |
 | `ModificacionCancelacionTest` (4.2.2, SCRUM-121) | Modificaciones durante los estados enviados, retiro hasta la última línea, reposición, marca en Cocina, cancelación, permisos, cierre genérico rechazado y cobro rechazado tras cancelar. |
