@@ -13,6 +13,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -196,6 +200,41 @@ class RecompensaControllerTest {
 	}
 
 	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	void crearYReactivarElMismoUmbralALaVezDevuelveUnSoloConflicto() throws Exception {
+		base = 100_000;
+		long desactivado = crearId(descuento(base, 1));
+		enviar(post("/api/recompensas/" + desactivado + "/desactivar"), admin, null).andExpect(status().isOk());
+
+		var comienzo = new CyclicBarrier(2);
+		try (var hilos = Executors.newFixedThreadPool(2)) {
+			var creacion = hilos.submit(() -> {
+				comienzo.await(10, TimeUnit.SECONDS);
+				return crear(descuento(base, 1)).andReturn().getResponse();
+			});
+			var activacion = hilos.submit(() -> {
+				comienzo.await(10, TimeUnit.SECONDS);
+				return enviar(post("/api/recompensas/" + desactivado + "/activar"), admin, null)
+						.andReturn().getResponse();
+			});
+			var respuestaCreacion = creacion.get(20, TimeUnit.SECONDS);
+			var respuestaActivacion = activacion.get(20, TimeUnit.SECONDS);
+			if (respuestaCreacion.getStatus() == 201) {
+				assertThat(respuestaActivacion.getStatus()).isEqualTo(409);
+				assertThat(JsonPath.<String>read(respuestaActivacion.getContentAsString(), "$.campos.puntosMinimos"))
+						.isEqualTo(RecompensaService.UMBRAL_REPETIDO);
+			} else {
+				assertThat(respuestaCreacion.getStatus()).isEqualTo(409);
+				assertThat(respuestaActivacion.getStatus()).isEqualTo(200);
+				assertThat(JsonPath.<String>read(respuestaCreacion.getContentAsString(), "$.campos.puntosMinimos"))
+						.isEqualTo(RecompensaService.UMBRAL_REPETIDO);
+			}
+		}
+		assertThat(recompensas.listarNiveles()).filteredOn(r -> r.isActiva() && r.getPuntosMinimos() == base)
+				.hasSize(1);
+	}
+
+	@Test
 	void unNivelDesactivadoNoBloqueaSuUmbralPeroNoSePuedeReactivarSiChoca() throws Exception {
 		long viejo = crearId(descuento(base, 1));
 		enviar(post("/api/recompensas/" + viejo + "/desactivar"), admin, null).andExpect(status().isOk());
@@ -241,10 +280,14 @@ class RecompensaControllerTest {
 	}
 
 	@Test
-	void elCostoNoPuedeSuperarElUmbral() throws Exception {
+	void elCostoSeConfiguraIndependientementeDelUmbral() throws Exception {
 		crear(descuento(base, base + 1))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.puntosMinimos").value(base))
+				.andExpect(jsonPath("$.costoPuntos").value(base + 1));
+		crear(descuento(base + 1, 100_001))
 				.andExpect(status().isBadRequest())
-				.andExpect(jsonPath("$.campos.costoPuntos").value("El costo en puntos no puede superar los puntos mínimos del nivel"));
+				.andExpect(jsonPath("$.campos.costoPuntos").exists());
 	}
 
 	@Test

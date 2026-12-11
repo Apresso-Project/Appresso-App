@@ -55,6 +55,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | GET | `/api/mesas/**` | ✅ | | ✅ | | | RF-15, RF-64 |
 | POST | `/api/mesas` (crear mesa) | ✅ | | | | | RF-64 |
 | Otros | `/api/mesas/**` | | | | | | — |
+| PATCH | `/api/comandas/*/preparacion` (cocina: iniciar y terminar, [5.2.1](api-comandas.md#cocina-iniciar-y-terminar-la-preparación-rf-25)) | ✅ | | | ✅ | | RF-25 |
 | PATCH | `/api/comandas/*/estado` ([qué estado pone cada rol](api-comandas.md#ciclo-de-vida)) | ✅ | ✅ | ✅ | ✅ | | RF-25, RF-COMANDA-ESTADO |
 | POST | `/api/comandas` | ✅ | | ✅ | | | RF-15 |
 | POST | `/api/comandas/*/productos` (agregar productos) | ✅ | | ✅ | | | RF-16, RF-20 |
@@ -64,6 +65,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | PUT | `/api/comandas/*/cliente` | ✅ | | ✅ | | | RF-22 |
 | POST | `/api/comandas/*/recompensa` | ✅ | | ✅ | | | RF-58 |
 | GET | `/api/comandas` (listado del día) | ✅ | | ✅ | | | RF-19 |
+| GET | `/api/comandas/listas` (aviso de comandas listas) | ✅ | | ✅ | | | RF-26, 5.2.1 |
 | GET | `/api/comandas/**` | ✅ | ✅ | ✅ | ✅ | | RF-19, RF-23 |
 | Otros | `/api/comandas/**` | | | | | | — |
 
@@ -76,6 +78,7 @@ Política de control de acceso del backend (entregable 2.3.1, SCRUM-47). Dice qu
 | GET | `/api/pagos/**` | ✅ | ✅ | | | | RF-38, RF-39 |
 | Otros | `/api/pagos/**` | | | | | | — |
 | GET | `/api/caja/qr` | ✅ | ✅ | ✅ | | | RF-40 |
+| PUT | `/api/caja/qr` (configurar el QR) | ✅ | | | | | RF-40, 6.2.1 |
 | GET | `/api/caja/saldos` | ✅ | | | | | RF-39 |
 | GET | `/api/caja/movimientos` | ✅ | ✅ | | | | RF-38, RF-39 |
 | POST | `/api/caja/ingresos` | ✅ | | | | | RF-32 |

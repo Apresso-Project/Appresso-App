@@ -83,12 +83,30 @@ class PermisosTest {
             Accion.CERRAR_CAJA to Rol.CAJERO, // RF-44
             Accion.DECIDIR_RETIRO to Rol.ADMINISTRADOR, // RF-36
             Accion.CREAR_MESA to Rol.ADMINISTRADOR, // RF-64
+            Accion.VER_SALDOS to Rol.ADMINISTRADOR, // RF-39
+            Accion.REGISTRAR_INGRESO to Rol.ADMINISTRADOR, // RF-32
+            Accion.REGISTRAR_RETIRO to Rol.ADMINISTRADOR, // RF-33
         )
         // El administrador puede además hacer lo de los demás roles (decisión del equipo).
         exclusivas.forEach { (accion, unico) ->
             Rol.entries.forEach { rol ->
                 assertEquals("$accion / $rol", rol == unico || rol == Rol.ADMINISTRADOR, puede(rol, accion))
             }
+        }
+    }
+
+    @Test
+    fun `el aviso de comanda lista es del mesero y del administrador`() {
+        Rol.entries.forEach { rol ->
+            assertEquals(rol.name, rol == Rol.MESERO || rol == Rol.ADMINISTRADOR, puede(rol, Accion.RECIBIR_AVISO_COMANDA_LISTA))
+        }
+    }
+
+    @Test
+    fun `el cambio de estado de preparacion es de cocinero y administrador`() {
+        Rol.entries.forEach { rol ->
+            val esperado = rol == Rol.COCINERO || rol == Rol.ADMINISTRADOR
+            assertEquals(rol.name, esperado, puede(rol, Accion.CAMBIAR_ESTADO_PREPARACION))
         }
     }
 

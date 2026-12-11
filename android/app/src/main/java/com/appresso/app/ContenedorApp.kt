@@ -1,9 +1,14 @@
 package com.appresso.app
 
 import android.content.Context
+import com.appresso.app.data.comandas.AlmacenAtendidas
+import com.appresso.app.data.comandas.AlmacenAtendidasPreferencias
 import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AuthRepository
 import com.appresso.app.data.auth.AuthRepositoryRemoto
+import com.appresso.app.data.caja.AlmacenMovimientosCaja
+import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.CajaRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
 import com.appresso.app.data.clientes.ClientesRepositoryRemoto
 import com.appresso.app.data.cuenta.CuentaClienteRepository
@@ -23,16 +28,22 @@ import com.appresso.app.data.remote.CocinaApi
 import com.appresso.app.data.remote.MenuApi
 import com.appresso.app.data.catalogo.InventarioRepository
 import com.appresso.app.data.remote.AuthApi
+import com.appresso.app.data.remote.CajaApi
 import com.appresso.app.data.remote.CatalogoApi
 import com.appresso.app.data.remote.BusEventosRed
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.PagosRepositoryRemoto
+import com.appresso.app.data.pagos.QrPagoRepository
+import com.appresso.app.data.pagos.QrPagoRepositoryConImagenFija
+import com.appresso.app.data.pagos.QrPagoRepositoryRemoto
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
+import com.appresso.app.data.remote.QrPagoApi
 import com.appresso.app.data.remote.RecompensasApi
+import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.recompensas.RecompensasRepository
 import com.appresso.app.data.recompensas.RecompensasRepositoryRemoto
 import com.appresso.app.data.remote.UsuariosApi
@@ -41,6 +52,7 @@ import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
 import com.appresso.app.tiemporeal.ConexionTiempoReal
 import com.appresso.app.tiemporeal.Topicos
 import com.appresso.app.tiemporeal.urlTiempoReal
+import java.io.InputStream
 import retrofit2.Retrofit
 
 /**
@@ -51,6 +63,8 @@ class ContenedorApp(
     private val urlBase: String,
     /** En la app, `AlmacenSesionKeystore` (sesión cifrada, 8.4.1). */
     val almacenSesion: AlmacenSesion,
+    val movimientosCaja: AlmacenMovimientosCaja,
+    private val abrirQrFijo: () -> InputStream,
 ) {
 
     /** Canal por el que el cliente HTTP avisa de los 403 y de la pérdida de conexión. */
@@ -109,6 +123,10 @@ class ContenedorApp(
 
     private val conexionesTiempoReal = mutableMapOf<String, ConexionTiempoReal>()
 
+    private companion object {
+        const val CLAVE_AVISOS = "avisos-comanda-lista"
+    }
+
     /**
      * Reutiliza la conexión del tópico que necesita cada pantalla. Cada CONNECT toma el token de
      * la sesión actual. El menú y el inventario solo requieren eventos del catálogo.
@@ -124,6 +142,30 @@ class ContenedorApp(
             )
         }
 
+    /**
+     * Conexión propia del aviso «comanda lista» del mesero (5.2.1). Es distinta de la que usan las pantallas
+     * ([tiempoReal]) porque estas la detienen al cerrarse y el aviso debe seguir escuchando en toda la app.
+     */
+    @Synchronized
+    fun tiempoRealDeAvisos(context: Context): ConexionTiempoReal =
+        conexionesTiempoReal.getOrPut(CLAVE_AVISOS) {
+            ConexionTiempoReal(
+                context.applicationContext,
+                urlTiempoReal(urlBase),
+                topicos = setOf(Topicos.COMANDAS),
+                token = { almacenSesion.sesion.value?.token },
+            )
+        }
+
+    /** Qué avisos «comanda lista» ya atendió el mesero en este dispositivo. */
+    @Synchronized
+    fun almacenAtendidas(context: Context): AlmacenAtendidas =
+        atendidas ?: AlmacenAtendidasPreferencias(
+            context.applicationContext.getSharedPreferences("avisos_comanda_lista", Context.MODE_PRIVATE),
+        ).also { atendidas = it }
+
+    private var atendidas: AlmacenAtendidas? = null
+
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
     }
@@ -132,4 +174,16 @@ class ContenedorApp(
     val recompensasRepository: RecompensasRepository by lazy {
         RecompensasRepositoryRemoto(retrofit.create(RecompensasApi::class.java))
     }
+
+    /** QR incluido en el APK, con la configuración del servidor como respaldo si falta el archivo. */
+    val qrPagoRepository: QrPagoRepository by lazy {
+        QrPagoRepositoryConImagenFija(
+            abrirImagen = abrirQrFijo,
+            remoto = QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente()),
+        )
+    }
+
+    /** Ingresos y retiros directos de efectivo del administrador (6.3.1). */
+    fun cajaRepository(token: String): CajaRepository =
+        CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
 }

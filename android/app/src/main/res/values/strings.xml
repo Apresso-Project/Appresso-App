@@ -2,27 +2,28 @@
     <string name="app_name">Appresso</string>
 
     <!-- Login -->
-    <string name="login_subtitle">El personal ingresa con su correo; los clientes, con su número de documento.</string>
+    <string name="login_subtitle">Gestión de clientes y empleados</string>
     <string name="login_title">Inicia sesión</string>
-    <string name="login_identifier_label">Correo o número de documento</string>
-    <string name="login_identifier_placeholder">tu@correo.co o 1234567890</string>
+    <string name="login_identifier_label">Número de documento</string>
+    <string name="login_staff_title">Acceso del personal</string>
+    <string name="login_email_label">Correo electrónico</string>
+    <string name="login_client_access">Volver al acceso de clientes</string>
     <string name="login_password_label">Contraseña</string>
-    <string name="login_password_placeholder">Tu contraseña</string>
     <string name="login_show_password">Mostrar</string>
     <string name="login_hide_password">Ocultar</string>
     <string name="login_submit">Entrar</string>
     <string name="login_loading">Iniciando sesión</string>
     <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
-    <string name="login_client_question">¿Eres cliente y aún no tienes cuenta?</string>
     <string name="login_create_account">Crear cuenta</string>
 
     <!-- Login: errores. Sin datos técnicos y sin decir qué dato falló en las credenciales. -->
-    <string name="login_error_identifier_invalid">Escribe tu correo (personal) o tu número de documento (clientes).</string>
+    <string name="login_error_identifier_invalid">Revisa el número de documento.</string>
+    <string name="login_error_email_invalid">Revisa el correo electrónico.</string>
     <string name="login_error_password_too_long">La contraseña no puede superar 72 caracteres.</string>
-    <string name="login_error_credentials">Credenciales inválidas</string>
+    <string name="login_error_credentials">Los datos de acceso son incorrectos. Revisa lo que escribiste e inténtalo de nuevo.</string>
     <string name="login_error_locked">Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intenta de nuevo más tarde.</string>
     <string name="login_error_invalid_data">Revisa los datos ingresados.</string>
-    <string name="login_error_no_connection">Sin conexión a Internet. Por favor, verifica tu red.</string>
+    <string name="login_error_no_connection">No se pudo conectar con el servidor de Appresso. Revisa tu conexión e inténtalo de nuevo.</string>
     <string name="login_error_server">Algo salió mal. Intenta de nuevo en unos minutos.</string>
     <string name="error_prohibido">No tienes permiso para realizar esta acción.</string>
     <string name="error_sin_conexion">Sin conexión a Internet. Por favor, verifica tu red.</string>
@@ -129,6 +130,19 @@
     <string name="opcion_mis_puntos_desc">Tus puntos de fidelidad acumulados.</string>
     <string name="opcion_mis_datos">Mis datos</string>
     <string name="opcion_mis_datos_desc">Tu autorización y la eliminación de tus datos personales.</string>
+    <string name="cliente_tab_inicio">Inicio</string>
+    <string name="cliente_tab_puntos">Puntos</string>
+    <string name="cliente_tab_perfil">Perfil</string>
+    <string name="cliente_saludo">Hola, %1$s</string>
+    <string name="cliente_menu_de_hoy">Menú de hoy</string>
+    <string name="cliente_ver_menu">Ver menú</string>
+    <string name="cliente_ver_puntos">Ver saldo</string>
+    <string name="cliente_saldo_disponible">Saldo disponible</string>
+    <string name="cliente_saldo_puntos">%1$d pts</string>
+    <string name="cliente_actualizar_puntos">Actualizar saldo</string>
+    <string name="cliente_puntos_desactualizados">No se pudo actualizar el saldo. Se muestra el último saldo consultado.</string>
+    <string name="cliente_puntos_sin_registro">No encontramos el registro de cliente para esta cuenta.</string>
+    <string name="cliente_puntos_primer_pedido">Acumularás puntos con tu primer pedido pagado.</string>
 
     <!-- Cuenta del cliente: registro (RF-50) y recuperación de contraseña (RF-65) -->
     <string name="cuenta_volver">Volver</string>
@@ -317,6 +331,9 @@
     <string name="menu_stock_disponible">Disponible: %1$d</string>
     <string name="menu_desactualizado">No se pudo actualizar el menú. Se muestra el último recibido; reintentando.</string>
     <string name="menu_stock_pocas">Pocas unidades: %1$d</string>
+    <string name="menu_buscar">Busca un café, postre o bebida</string>
+    <string name="menu_buscar_borrar">Borrar la búsqueda</string>
+    <string name="menu_buscar_sin_resultados">No encontramos productos con «%1$s».</string>
 
     <!-- Pantalla de cocina (3.3.1, SCRUM-92) -->
     <string name="cocina_titulo">Cocina</string>
@@ -353,6 +370,20 @@
     <string name="cocina_aviso_agregado">%1$s · Agregado: %2$d × %3$s</string>
     <string name="cocina_aviso_eliminado">%1$s · Eliminado: %2$d × %3$s</string>
     <string name="cocina_aviso_ocultar">Ocultar aviso</string>
+    <string name="aviso_lista_texto">Comanda lista · %1$s</string>
+    <string name="aviso_lista_atendida">Atendida</string>
+    <string name="aviso_lista_atender_desc">Marcar como atendida la comanda lista de %1$s</string>
+    <string name="aviso_lista_desactualizado">No se pudo actualizar. Los avisos pueden estar atrasados; reintentando.</string>
+    <string name="cocina_iniciar_preparacion">Iniciar preparación</string>
+    <string name="cocina_marcar_lista">Marcar como lista</string>
+    <string name="cocina_avanzando">Enviando…</string>
+    <string name="cocina_confirmar_lista_titulo">¿Marcar como lista?</string>
+    <string name="cocina_confirmar_lista_texto">Se avisará al mesero que la comanda de %1$s está lista. Esto no se puede deshacer.</string>
+    <string name="cocina_confirmar_lista_si">Marcar como lista</string>
+    <string name="cocina_confirmar_lista_no">Cancelar</string>
+    <string name="cocina_avance_sin_conexion">Sin conexión: no se pudo cambiar el estado de la comanda. Toca para ocultar este aviso e intenta de nuevo.</string>
+    <string name="cocina_avance_ya_cambio">Esa comanda ya había cambiado de estado (otra persona la avanzó o fue cancelada). Se actualizó la lista. Toca para ocultar este aviso.</string>
+    <string name="cocina_avance_no_existe">Esa comanda ya no existe. Se actualizó la lista. Toca para ocultar este aviso.</string>
 
     <string name="inv_ajustar">Ajustar existencias</string>
     <string name="inv_ajuste_titulo">Ajustar existencias de %1$s</string>
@@ -585,7 +616,7 @@
     <string name="niv_form_sin_productos">No hay productos activos para regalar.</string>
     <string name="niv_form_puntos_minimos">Puntos mínimos requeridos</string>
     <string name="niv_form_costo">Costo en puntos</string>
-    <string name="niv_form_costo_ayuda">Lo que se descuenta al canjearla. No puede superar los puntos mínimos.</string>
+    <string name="niv_form_costo_ayuda">Lo que se descuenta al canjearla.</string>
     <string name="niv_form_uso_unico">Cada cliente puede canjearla una sola vez</string>
     <string name="niv_form_vigencia">Vigencia (opcional, AAAA-MM-DD)</string>
     <string name="niv_form_desde">Desde</string>
@@ -598,9 +629,60 @@
     <string name="niv_error_porcentaje">El porcentaje debe estar entre 1 y 100.</string>
     <string name="niv_error_mayor_cero">El descuento debe ser mayor que cero.</string>
     <string name="niv_error_rango">Escribe un número entero entre %1$d y %2$d.</string>
-    <string name="niv_error_costo_umbral">El costo en puntos no puede superar los puntos mínimos del nivel.</string>
     <string name="niv_error_umbral_repetido">Ya existe un nivel para este umbral de puntos.</string>
     <string name="niv_error_fecha">Escribe la fecha como AAAA-MM-DD, por ejemplo 2026-12-31.</string>
     <string name="niv_error_fechas_al_reves">La fecha de fin debe ser posterior a la de inicio.</string>
     <string name="niv_error_no_encontrado">Ese nivel ya no existe. Se actualizó la lista.</string>
+
+    <!-- 6.2.1: QR de pago por transferencia -->
+    <string name="qr_cargando">Cargando el código QR de pago…</string>
+    <string name="qr_instruccion_escanear">Pide al cliente que escanee este código con la app de su banco.</string>
+    <string name="qr_descripcion">Código QR para pagar por transferencia</string>
+    <string name="qr_descripcion_con_nombre">Código QR para pagar por transferencia a %1$s</string>
+    <string name="qr_cuenta_de">Cuenta de destino: %1$s</string>
+    <string name="qr_instruccion_comprobante">Cuando el cliente te muestre el comprobante, revisa el valor y la cuenta de destino. Después pulsa «Confirmar pago».</string>
+    <string name="qr_no_configurado">Falta configurar el QR de pago. Pide al administrador que lo registre.</string>
+    <string name="qr_error_sin_conexion">Sin conexión. No se pudo cargar el código QR.</string>
+    <string name="qr_error_imagen">No se pudo mostrar la imagen del QR. Revisa la conexión o pide al administrador que revise el QR configurado.</string>
+    <string name="qr_error_sin_permiso">Tu rol no puede ver el código QR de pago.</string>
+    <string name="qr_error_servidor">Algo salió mal al cargar el código QR.</string>
+    <string name="qr_reintentar">Volver a cargar el QR</string>
+
+    <!-- Caja: ingresos y retiros directos del administrador (6.3.1) -->
+    <string name="caja_instruccion">Registra el efectivo que entra o sale de la caja sin pasar por una comanda.</string>
+    <string name="caja_saldo">Saldo en efectivo</string>
+    <string name="caja_saldo_cargando">Consultando…</string>
+    <string name="caja_saldo_error">No se pudo consultar el saldo.</string>
+    <string name="caja_ingreso">Registrar ingreso</string>
+    <string name="caja_retiro">Registrar retiro</string>
+    <string name="caja_volver">Volver</string>
+    <string name="caja_valor">Valor</string>
+    <string name="caja_valor_ejemplo">Ejemplo: 50000</string>
+    <string name="caja_fecha">Fecha</string>
+    <string name="caja_fecha_cambiar">Cambiar</string>
+    <string name="caja_fecha_elegir">Elegir</string>
+    <string name="caja_concepto">Concepto</string>
+    <string name="caja_concepto_ejemplo_ingreso">Ejemplo: base para cambio</string>
+    <string name="caja_concepto_ejemplo_retiro">Ejemplo: pago al proveedor</string>
+    <string name="caja_registrando">Registrando</string>
+    <string name="caja_reintentar">Reintentar</string>
+    <string name="caja_pendiente">Queda un registro por verificar. Reintenta con los mismos datos: no se registrará dos veces.</string>
+    <string name="caja_error_almacen">No se pudo guardar o recuperar la operación en este dispositivo. Reintenta para continuar.</string>
+    <string name="caja_confirmar_ingreso">¿Registrar un ingreso de %1$s?</string>
+    <string name="caja_confirmar_retiro">¿Registrar un retiro de %1$s?</string>
+    <string name="caja_confirmar_aviso">Cambia el saldo en efectivo de inmediato y no se puede editar después.</string>
+    <string name="caja_confirmar_si">Sí, registrar</string>
+    <string name="caja_cancelar">Cancelar</string>
+    <string name="caja_ingreso_registrado">Ingreso registrado</string>
+    <string name="caja_retiro_registrado">Retiro registrado</string>
+    <string name="caja_registrado_por">Registrado por %1$s</string>
+    <string name="caja_listo">Listo</string>
+    <string name="caja_error_obligatorio">Este campo es obligatorio.</string>
+    <string name="caja_error_valor">Escribe el valor solo con números, sin puntos de miles y con hasta 2 decimales. Ejemplo: 50000 o 50000,50.</string>
+    <string name="caja_error_valor_positivo">El valor debe ser mayor que cero.</string>
+    <string name="caja_error_fecha_futura">La fecha no puede ser futura.</string>
+    <string name="caja_error_concepto_largo">El concepto no puede superar %1$d caracteres.</string>
+    <string name="caja_error_sin_conexion">Sin conexión. No sabemos si se registró: reintenta, no se registrará dos veces.</string>
+    <string name="caja_error_servidor">Algo salió mal. Reintenta: si ya se registró, no se registrará otra vez.</string>
+    <string name="caja_error_rechazado">No se pudo registrar el movimiento.</string>
 </resources>

@@ -67,7 +67,7 @@ Cajero y cocinero: 403. Sin sesión: 401. Las reglas están en `PoliticaPermisos
 | `valor` | Porcentaje de 1 a 100; descuento en pesos mayor que 0; en producto gratis se ignora y se guarda 0 |
 | `productoGratisId` | Obligatorio en `PRODUCTO_GRATIS`: un producto que exista y esté activo |
 | `puntosMinimos` | De 1 a 100000. **Único entre los niveles activos** |
-| `costoPuntos` | De 0 a `puntosMinimos`: quien alcanza el nivel siempre puede pagarlo |
+| `costoPuntos` | De 0 a 100000, configurable independientemente del umbral |
 | `usoUnico` | Opcional, por defecto `false` |
 | `activa` | Opcional, por defecto `true`: el nivel se aplica en cuanto se guarda |
 | `vigenteDesde`, `vigenteHasta` | Opcionales (`AAAA-MM-DD`). Fin antes del inicio: 400 |
@@ -79,7 +79,7 @@ La respuesta trae los mismos datos más `id` y `productoGratisNombre`.
 | Código | Mensaje | Cuándo |
 |---|---|---|
 | **400** | `Revisa los datos del nivel.` con `campos` | Falta un dato o tiene mal formato |
-| **400** | El de la regla, con su campo | Porcentaje fuera de 1–100, descuento en 0, producto gratis sin producto o desactivado, costo mayor que el umbral |
+| **400** | El de la regla, con su campo | Porcentaje fuera de 1–100, descuento en 0, producto gratis sin producto o desactivado, costo fuera de rango |
 | **400** | `La fecha de fin debe ser posterior a la de inicio.` (`campos.vigenteHasta`) | RF-60, criterio 3 |
 | **400** | `La solicitud no tiene un formato válido.` | JSON roto o `tipo` desconocido |
 | **404** | `La recompensa N no existe` | |
@@ -87,10 +87,9 @@ La respuesta trae los mismos datos más `id` y `productoGratisNombre`.
 
 ### Decisiones
 
-- **Sin migración.** Las tablas `recompensas` y `clientes.puntos` ya estaban en V1.
-- **El umbral es único solo entre los activos** (así lo dejó el esquema: H2 no admite índices parciales). Un nivel desactivado no estorba, pero no se puede reactivar si choca. Dos administradores guardando el mismo umbral en el mismo instante podrían colarse; con un solo administrador no pasa.
+- **El umbral es único entre los niveles activos.** La migración V9.1 agrega una fila de control que el servicio bloquea antes de crear, editar, activar o desactivar un nivel. Así, un guardado simultáneo con el mismo umbral recibe **409**. Desactivar un nivel libera su umbral.
 - **Nunca se borran:** las comandas y los canjes apuntan a ellos. Se desactivan.
-- **Se aplican de inmediato:** las recompensas disponibles de un cliente (`listarDisponibles`, usado al vincularlo a una comanda) se leen de la base en cada consulta.
+- **Se publican de inmediato:** las recompensas disponibles de un cliente (`listarDisponibles`, usado al vincularlo a una comanda) se leen de la base en cada consulta y requieren saldo para el umbral y el costo. Aplicar una recompensa a la comanda y descontar sus puntos corresponde a 7.3.1. Hasta entonces, crear una comanda con `recompensaId` devuelve **400**.
 - Cada cambio queda en la auditoría: `RECOMPENSA_CREADA`, `RECOMPENSA_EDITADA`, `RECOMPENSA_DESACTIVADA`, `RECOMPENSA_ACTIVADA`.
 
 ## Pruebas
@@ -101,7 +100,8 @@ La respuesta trae los mismos datos más `id` y `productoGratisNombre`.
 |---|---|
 | `AcumulacionPuntosTest` (SCRUM-161) | +1 por pago en efectivo y transferencia; varias comandas suman cada una; saldo en la respuesta y al buscar al cliente en menos de 2 s; sin cliente; pagos rechazados (no lista, cancelada, total cambiado, rol sin permiso) no suman; reintento no suma; cliente anonimizado no acumula; auditoría |
 | `PuntosConcurrenciaTest` (SCRUM-161) | Pagos simultáneos reales: dos comandas del mismo cliente suman 2; la misma comanda dos veces suma 1; reintentos simultáneos suman 1 |
-| `RecompensaControllerTest` (SCRUM-158, 162) | Crear con todos los datos y producto gratis; el nivel se aplica en cuanto se guarda y deja de aplicarse al desactivarlo; umbral repetido (crear, editar, reactivar); datos inválidos; fechas al revés; qué ve cada rol; solo el administrador escribe |
+| `RecompensaControllerTest` (SCRUM-158, 162) | Creación, publicación y desactivación de niveles, costo independiente del umbral, duplicados secuenciales y simultáneos, validación y permisos |
+| `ComandasControllerTest` | Rechaza aplicar un descuento a una comanda nueva mientras el canje esté pendiente, incluso si la recompensa está vigente y el cliente tiene puntos suficientes |
 
 ## En la app Android
 

@@ -53,11 +53,11 @@ No hay que configurar nada: levanta el backend (ver `backend/README.md`) y ejecu
 4. Levanta el backend. La primera vez, Windows pregunta si permite que Java reciba conexiones: acepta para **redes privadas**. Si no preguntó o dijiste que no, habilita el puerto 8080 de entrada en el Firewall de Windows.
 5. Comprueba desde el **navegador del teléfono** que `http://<tu IP>:8080/api/health` responde `{"status":"ok"}`. Si no responde, el problema es la red o el firewall, no la app.
 
-6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer "Panel del administrador" con tu nombre. Con una contraseña equivocada debe decir "Credenciales inválidas", y con el backend apagado, "Sin conexión a Internet. Por favor, verifica tu red.".
+6. Prueba de punta a punta: con el backend en marcha y el administrador de prueba creado (`backend/README.md`, paso 1), ejecuta la app e inicia sesión con ese correo y contraseña. El cliente de prueba entra con el documento `1000000001`. Debe aparecer «Panel del administrador» con tu nombre. Con una contraseña equivocada debe aparecer «Credenciales inválidas» con una indicación del identificador por rol. Con el backend apagado debe aparecer «No se pudo conectar con el servidor de Appresso».
 
 Si la red Wi-Fi aísla los dispositivos entre sí (pasa en redes de universidades o públicas), el paso 5 no funcionará. Alternativas: crear un punto de acceso desde otro teléfono, o usar el cable USB con `adb reverse tcp:8080 tcp:8080` y la URL `http://localhost:8080`.
 
-Si `/api/health` responde en el navegador y la app sigue mostrando «Sin conexión», comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
+Si `/api/health` responde en el navegador y la app sigue sin conectar, comprueba la IP Wi-Fi actual, la variante instalada y la URL del APK. La URL queda fijada al compilar. Usa backend y APK de la misma revisión para comprobar también los recibos de suscripción de 3.3.1.
 
 ### Entorno interno de Render
 
@@ -104,7 +104,7 @@ El contrato del inicio de sesión que consume la app está en [`docs/api-auth.md
 - `LoginRoute` traduce cada error a un texto de `strings.xml`. Los mensajes del servidor en 400 y 423 se muestran tal cual.
 - **Sesión:** `AlmacenSesion` es una interfaz; la app usa `AlmacenSesionKeystore`, que guarda la sesión cifrada (AES-256/GCM) con una clave de Android Keystore, así que **sigue abierta al cerrar la app** hasta que se cierre o venza el token. El cifrado está en `CifradorSesion`. Si el cifrado falla, la sesión queda solo en memoria. El manifest excluye los datos de la app de las copias de seguridad. Pruebas: `CifradorSesionTest` y `AlmacenSesionKeystoreTest` (en la JVM, con una clave por software) y `AlmacenSesionKeystoreInstrumentedTest` (con el Keystore real; necesita un teléfono o emulador: `./gradlew connectedDebugAndroidTest`). Más en [`docs/seguridad-y-ley-1581.md`](../docs/seguridad-y-ley-1581.md).
 
-**Cuenta del cliente (7.1.1).** El personal entra con su correo y el cliente con su número de documento, en el mismo campo. Desde el login, el cliente abre «Crear cuenta» (`RegistroClienteRoute`: nombre, apellido, documento, celular, correo, contraseña y la autorización de la Ley 1581) y «¿Olvidaste tu contraseña?» (`RecuperarContrasenaRoute`: pide un código de 6 dígitos al correo y cambia la contraseña). Al terminar, vuelve al login con el documento ya escrito. `AppressoRaiz` elige entre las tres pantallas cuando no hay sesión. Contratos en [`docs/api-clientes.md`](../docs/api-clientes.md) y [`docs/api-auth.md`](../docs/api-auth.md).
+**Cuenta del cliente (7.1.1).** El inicio de sesión abre en el acceso por número de documento. El enlace «Acceso del personal» abre el formulario por correo electrónico. Desde el acceso de clientes se abre «Crear cuenta» (`RegistroClienteRoute`: nombre, apellido, documento, celular, correo, contraseña y la autorización de la Ley 1581) o «¿Olvidaste tu contraseña?» (`RecuperarContrasenaRoute`: pide un código de 6 dígitos al correo y cambia la contraseña). Al terminar, vuelve al login con el documento ya escrito. `AppressoRaiz` elige entre las tres pantallas cuando no hay sesión. Contratos en [`docs/api-clientes.md`](../docs/api-clientes.md) y [`docs/api-auth.md`](../docs/api-auth.md).
 
 **Clientes (mesero y administrador).** La sección «Clientes» solo busca por documento (`GET /api/clientes/{documento}`) y muestra nombre y puntos, o «Cliente no encontrado» con la indicación de registrarse desde la app. El personal no registra clientes.
 
@@ -118,6 +118,8 @@ El resumen previo muestra los subtotales y el total. Para guardar, el servidor r
 
 **Existencias, menú y cocina.** El administrador ajusta stock, consulta el historial y ve alertas de stock bajo. El menú se actualiza con eventos de catálogo. Cocina muestra las comandas activas por orden de envío y refresca con eventos de comandas. Las pantallas releen por REST tras recibir la confirmación de suscripción y suspenden sus reintentos automáticos al salir o pasar a segundo plano. [Contrato de inventario](../docs/api-inventario.md) · [Contrato de menú y cocina](../docs/api-menu-cocina.md)
 
+**Estados de preparación y aviso al mesero (5.2.1).** Cocina permite al cocinero y al administrador iniciar la preparación y confirmar que terminó. El mesero y el administrador ven «Comanda lista» desde cualquier pantalla, incluso para comandas de jornadas anteriores. «Atendida» oculta ese aviso en el dispositivo. La medición formal en teléfono queda aplazada para después de la entrega del 9 de diciembre. [Contrato de comandas](../docs/api-comandas.md) · [Guía de medición](../docs/medicion-cocina.md#medición-del-aviso-al-mesero-hu-521-scrum-151)
+
 ### Pruebas en teléfono y evidencia
 
 Registra fecha, commit del backend y del APK, modelo, versión Android, red, resultado y evidencia. Usa cuentas y datos de prueba. Para repetir una prueba de conectividad entre teléfonos, usa el mismo backend y anota cuántos dispositivos estaban conectados.
@@ -125,10 +127,11 @@ Registra fecha, commit del backend y del APK, modelo, versión Android, red, res
 | Entregable | Evidencia pendiente en dispositivo |
 |---|---|
 | **2.3.1 · Permisos** | Completar las partes B y C con los cinco roles, navegación, cierre de sesión, error de conexión y recuperación. [Verificación por rol](../docs/verificacion-roles.md#parte-b--app-cada-rol-ve-solo-lo-suyo) |
-| **8.2.1 · Tiempo real** | Completar latencia de eventos (p95 y porcentaje bajo 3 s), caída, reconexión y segundo plano. Usar «Appresso Diagnóstico» con un administrador o mesero de prueba, autorizado para ambos tópicos. [Mediciones de tiempo real](../docs/tiempo-real.md#mediciones-en-dispositivo-real-scrum-31-y-scrum-32) |
+| **8.2.1 · Tiempo real** | Usar la vista Cocina y sus métricas de Logcat para comprobar latencia de las comandas, caída, reconexión y segundo plano. Verificar los cambios de catálogo desde el Menú. [Mediciones de tiempo real](../docs/tiempo-real.md#mediciones-en-dispositivo-real-scrum-31-y-scrum-32) |
 | **3.3.1 · Menú y cocina** | Prueba funcional con el backend y el APK actuales. Con dos cuentas, ajusta existencias como administrador y verifica que el mesero vea desaparecer y reaparecer un producto al pasar por cero. Revisa conexión, reconexión y recarga en Cocina. La tabla de tiempos de Cocina se llena cuando se retome la medición del SCRUM-93. [Medición de cocina](../docs/medicion-cocina.md#resultados) |
 | **8.4.1 · Keystore** | Completar los seis casos de sesión cifrada, incluida la prueba instrumentada, reapertura, cierre, cuenta desactivada y revisión de logs. [Pruebas de seguridad, parte D](../docs/pruebas-seguridad.md#parte-d--token-en-el-teléfono-android-keystore) |
 | **8.4.1 · Supresión** | Completar los nueve casos de «Mis datos» y supresión con cuentas de prueba desechables. [Eliminación de datos, sección 6](../docs/eliminacion-de-datos.md#6-verificación) |
+| **6.2.1 · Transferencia QR** | Escanear el QR desde otro teléfono con la app del banco, verificar la cuenta de destino y confirmar que solo la confirmación suma a transferencias (SCRUM-155). [Prueba en teléfono](../docs/api-qr-transferencia.md#prueba-en-teléfono-scrum-155) |
 | **8.5.1 · Producción** | Completar la verificación de TLS y del APK firmado con el dominio real. [Pruebas en el servidor](../docs/pruebas-seguridad.md#por-repetir-en-el-servidor-851) |
 
 Las pruebas unitarias (`app/src/test`) corren en la JVM, sin emulador ni backend: el repositorio se prueba contra un servidor HTTP simulado (MockWebServer) que responde lo que respondería el real.

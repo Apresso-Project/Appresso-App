@@ -35,7 +35,7 @@ public class Recompensa {
 	@JoinColumn(name = "producto_gratis_id")
 	private Producto productoGratis;
 
-	/** Puntos mínimos que el cliente debe tener para acceder (RF-54). Único solo entre recompensas activas: se valida en el servicio. */
+	/** Puntos mínimos para acceder (RF-54). El servicio garantiza su unicidad entre los niveles activos. */
 	@Column(nullable = false)
 	@Min(0)
 	private int puntosMinimos;

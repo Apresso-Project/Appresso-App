@@ -1,7 +1,8 @@
 package com.appresso.app.ui.login
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,62 +11,54 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
+import com.appresso.app.ui.componentes.EncabezadoOnda
+import com.appresso.app.ui.componentes.Linea
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Caramel
 import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Muted
+import com.appresso.app.ui.theme.White
 
-/**
- * Pantalla de inicio de sesión: el personal entra con su correo y el cliente con su número de
- * documento, ambos con su contraseña (RF-01). Desde aquí el cliente abre su registro
- * ([onCrearCuenta]) o la recuperación de su contraseña ([onOlvideContrasena]).
- *
- * No guarda lo que se escribe ni decide nada: recibe el estado ([identificador], [contrasena],
- * [errorMessage], [isLoading]) y avisa de lo que hace el usuario. Quien la usa ([LoginRoute],
- * con su ViewModel) es el dueño del estado, así la contraseña no queda en el estado guardado de
- * Android y lo escrito sobrevive a rotar la pantalla o a un fallo de conexión.
- */
 @Composable
 fun LoginScreen(
     identificador: String,
@@ -73,238 +66,199 @@ fun LoginScreen(
     onIdentificadorChange: (String) -> Unit,
     onContrasenaChange: (String) -> Unit,
     onEnviar: () -> Unit,
+    onCambiarAcceso: () -> Unit,
     modifier: Modifier = Modifier,
     onCrearCuenta: () -> Unit = {},
     onOlvideContrasena: () -> Unit = {},
+    accesoPersonal: Boolean = false,
     errorMessage: String? = null,
     isLoading: Boolean = false,
 ) {
-    var mostrar by rememberSaveable { mutableStateOf(false) }
-    val camposLlenos = identificador.isNotBlank() && contrasena.isNotBlank()
-    val enviar = { if (camposLlenos && !isLoading) onEnviar() }
+    var mostrar by remember(accesoPersonal) { mutableStateOf(false) }
+    val puedeEnviar = identificador.isNotBlank() && contrasena.isNotBlank() && !isLoading
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Espresso)
-            .clipToBounds(),
-    ) {
-        // Círculos decorativos del encabezado
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 90.dp, y = (-70).dp)
-                .size(220.dp)
-                .clip(CircleShape)
-                .background(Caramel.copy(alpha = 0.18f)),
-        )
-        Box(
-            Modifier
-                .align(Alignment.TopStart)
-                .offset(x = (-50).dp, y = 40.dp)
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(Caramel.copy(alpha = 0.10f)),
-        )
-
-        Column(Modifier.fillMaxSize()) {
-            // Encabezado
-            Column(
-                Modifier
-                    .statusBarsPadding()
-                    .padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 48.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = Cream,
-                )
-                Text(
-                    text = stringResource(R.string.login_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Cream.copy(alpha = 0.7f),
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .widthIn(max = 256.dp),
-                )
-            }
-
-            // Formulario
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(Cream),
-                contentAlignment = Alignment.TopCenter,
+    Box(modifier.fillMaxSize().background(Espresso).statusBarsPadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Cream)
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            EncabezadoLogin()
+            OutlinedCard(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 20.dp),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = White),
+                border = BorderStroke(1.dp, Linea),
             ) {
                 Column(
-                    modifier = Modifier
-                        .widthIn(max = 480.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(horizontal = 24.dp, vertical = 32.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.login_title),
-                        style = MaterialTheme.typography.headlineMedium,
+                        text = stringResource(if (accesoPersonal) R.string.login_staff_title else R.string.login_title),
+                        style = MaterialTheme.typography.headlineSmall,
                         color = Espresso,
+                        modifier = Modifier.semantics { heading() },
                     )
-
                     CampoTexto(
-                        etiqueta = stringResource(R.string.login_identifier_label),
-                        placeholder = stringResource(R.string.login_identifier_placeholder),
+                        etiqueta = stringResource(
+                            if (accesoPersonal) R.string.login_email_label else R.string.login_identifier_label,
+                        ),
+                        placeholder = null,
                         valor = identificador,
                         onValorChange = onIdentificadorChange,
-                        icono = R.drawable.ic_mail,
                         soloLectura = isLoading,
                         teclado = KeyboardOptions(
-                            // Texto y no Email: el cliente escribe su documento (números) y el
-                            // personal su correo; el teclado de correo esconde los números.
-                            keyboardType = KeyboardType.Text,
+                            keyboardType = if (accesoPersonal) KeyboardType.Email else KeyboardType.Text,
                             imeAction = ImeAction.Next,
                         ),
                     )
-
                     CampoTexto(
                         etiqueta = stringResource(R.string.login_password_label),
-                        placeholder = stringResource(R.string.login_password_placeholder),
+                        placeholder = null,
                         valor = contrasena,
                         onValorChange = onContrasenaChange,
                         icono = R.drawable.ic_lock,
                         soloLectura = isLoading,
                         transformacion = if (mostrar) VisualTransformation.None else PasswordVisualTransformation(),
-                        teclado = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done,
-                        ),
-                        acciones = KeyboardActions(onDone = { enviar() }),
+                        teclado = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        acciones = KeyboardActions(onDone = { if (puedeEnviar) onEnviar() }),
                         trailing = {
-                            Text(
-                                text = stringResource(
-                                    if (mostrar) R.string.login_hide_password else R.string.login_show_password
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Caramel,
-                                modifier = Modifier
-                                    .clickable(role = Role.Button) { mostrar = !mostrar }
-                                    .minimumInteractiveComponentSize()
-                                    .padding(horizontal = 4.dp),
-                            )
+                            TextButton(onClick = { mostrar = !mostrar }, enabled = !isLoading) {
+                                Text(
+                                    stringResource(if (mostrar) R.string.login_hide_password else R.string.login_show_password),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         },
                     )
-
                     if (errorMessage != null) {
+                        val error = MaterialTheme.colorScheme.error
                         Text(
                             text = errorMessage,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            // Los lectores de pantalla (TalkBack) anuncian el error al aparecer.
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = error,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(error.copy(alpha = 0.08f), RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     }
 
                     Button(
-                        onClick = enviar,
-                        enabled = camposLlenos,
-                        shape = RoundedCornerShape(12.dp),
+                        onClick = onEnviar,
+                        enabled = puedeEnviar,
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Espresso,
-                            contentColor = Cream,
-                            disabledContainerColor = Espresso.copy(alpha = 0.4f),
-                            disabledContentColor = Cream.copy(alpha = 0.8f),
+                            disabledContainerColor = if (isLoading) Espresso else Linea,
+                            disabledContentColor = Espresso,
                         ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 54.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
                         if (isLoading) {
-                            // Sustituye al texto sin cambiar el tamaño del botón.
                             val descripcion = stringResource(R.string.login_loading)
                             CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .semantics { contentDescription = descripcion },
+                                modifier = Modifier.size(24.dp).semantics { contentDescription = descripcion },
                                 color = Cream,
                                 strokeWidth = 2.dp,
                             )
                         } else {
-                            Text(
-                                text = stringResource(R.string.login_submit),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
+                            Text(stringResource(R.string.login_submit), style = MaterialTheme.typography.titleMedium)
                         }
                     }
 
-                    TextButton(
-                        onClick = onOlvideContrasena,
-                        enabled = !isLoading,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.login_forgot_password),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Caramel,
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.login_client_question),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Muted,
-                        )
-                        TextButton(onClick = onCrearCuenta, enabled = !isLoading) {
-                            Text(
-                                text = stringResource(R.string.login_create_account),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Caramel,
-                            )
+                    if (!accesoPersonal) {
+                        TextButton(
+                            onClick = onOlvideContrasena,
+                            enabled = !isLoading,
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                        ) {
+                            Text(stringResource(R.string.login_forgot_password), textAlign = TextAlign.Center)
                         }
                     }
+                }
+            }
+            Column(
+                modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (!accesoPersonal) {
+                    TextButton(onClick = onCrearCuenta, enabled = !isLoading) {
+                        Text(stringResource(R.string.login_create_account), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                TextButton(onClick = onCambiarAcceso, enabled = !isLoading) {
+                    Text(
+                        stringResource(if (accesoPersonal) R.string.login_client_access else R.string.login_staff_title),
+                        color = if (isLoading) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else Muted,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
-private fun LoginScreenPreview() {
+private fun EncabezadoLogin() {
+    EncabezadoOnda {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Image(
+                painter = painterResource(R.drawable.appresso_emblema),
+                contentDescription = null,
+                modifier = Modifier.size(80.dp).clip(RoundedCornerShape(20.dp)),
+            )
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.displayMedium,
+                color = Cream,
+            )
+            Text(
+                text = stringResource(R.string.login_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Cream.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
+@Composable
+private fun LoginClientePreview() {
     AppressoTheme {
         LoginScreen(
-            identificador = "", contrasena = "",
-            onIdentificadorChange = {}, onContrasenaChange = {}, onEnviar = {},
+            identificador = "",
+            contrasena = "",
+            onIdentificadorChange = {},
+            onContrasenaChange = {},
+            onEnviar = {},
+            onCambiarAcceso = {},
         )
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 800)
+@Preview(showBackground = true, widthDp = 360, heightDp = 760)
 @Composable
-private fun LoginScreenErrorPreview() {
+private fun LoginPersonalPreview() {
     AppressoTheme {
         LoginScreen(
-            identificador = "ana@appresso.test", contrasena = "secreta",
-            onIdentificadorChange = {}, onContrasenaChange = {}, onEnviar = {},
-            errorMessage = "Credenciales inválidas",
-        )
-    }
-}
-
-@Preview(showBackground = true, widthDp = 360, heightDp = 800)
-@Composable
-private fun LoginScreenLoadingPreview() {
-    AppressoTheme {
-        LoginScreen(
-            identificador = "ana@appresso.test", contrasena = "secreta",
-            onIdentificadorChange = {}, onContrasenaChange = {}, onEnviar = {},
-            isLoading = true,
+            identificador = "",
+            contrasena = "",
+            onIdentificadorChange = {},
+            onContrasenaChange = {},
+            onEnviar = {},
+            onCambiarAcceso = {},
+            accesoPersonal = true,
         )
     }
 }

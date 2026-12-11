@@ -45,6 +45,11 @@ public class ComandaApiService {
 	}
 
 	@Transactional
+	public ComandaRespuesta cambiarPreparacion(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return ComandaRespuesta.de(comandas.cambiarPreparacion(comandaId, nuevo, usuarioId));
+	}
+
+	@Transactional
 	public ComandaRespuesta agregarProductos(Long comandaId, AgregarProductosRequest solicitud, Long usuarioId) {
 		return ComandaRespuesta.de(comandas.agregarProductos(comandaId, solicitud.aItemsSolicitados(), usuarioId));
 	}
@@ -74,6 +79,11 @@ public class ComandaApiService {
 		Instant desde = hoy.atStartOfDay(reloj.getZone()).toInstant();
 		Instant hasta = hoy.plusDays(1).atStartOfDay(reloj.getZone()).toInstant();
 		return repositorio.listarDelDia(desde, hasta, estado, mesaId);
+	}
+
+	@Transactional(readOnly = true)
+	public List<ComandaResumenRespuesta> listarListasParaEntrega() {
+		return repositorio.listarPorEstado(EstadoComanda.LISTA);
 	}
 
 	@Transactional

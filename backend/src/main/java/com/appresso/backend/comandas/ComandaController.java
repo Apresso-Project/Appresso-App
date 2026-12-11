@@ -58,6 +58,12 @@ public class ComandaController {
 		return servicio.listarDelDia(estado, mesaId);
 	}
 
+	/** Comandas listas para entregar, incluidas las de jornadas anteriores que siguen abiertas. */
+	@GetMapping("/listas")
+	public List<ComandaResumenRespuesta> listarListasParaEntrega() {
+		return servicio.listarListasParaEntrega();
+	}
+
 	@PostMapping("/{id}/confirmar")
 	public ComandaRespuesta confirmar(@PathVariable Long id, @AuthenticationPrincipal UsuarioAutenticado yo) {
 		return servicio.cambiarEstado(id, EstadoComanda.ENVIADA, yo.id());
@@ -70,7 +76,7 @@ public class ComandaController {
 	}
 
 	/**
-	 * Agrega productos a una comanda enviada y abierta. Las líneas nuevas se marcan para Cocina
+	 * Agrega productos a una comanda enviada o en preparación. Las líneas nuevas se marcan para Cocina
 	 * y se descuentan del stock. Datos inválidos, 400. Estado o existencias incompatibles, 409.
 	 */
 	@PostMapping("/{id}/productos")
@@ -105,6 +111,17 @@ public class ComandaController {
 	public ComandaRespuesta cambiarEstado(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest solicitud,
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return servicio.cambiarEstado(id, solicitud.estado(), yo.id());
+	}
+
+	/**
+	 * Cocina avanza la comanda (RF-25): {@code {"estado":"EN_PREPARACION"}} al iniciar y
+	 * {@code {"estado":"LISTA"}} al terminar. Solo cocinero y administrador (403 a los demás); cualquier
+	 * otra transición (enviar, cerrar, saltar o retroceder) responde 400.
+	 */
+	@PatchMapping("/{id}/preparacion")
+	public ComandaRespuesta cambiarPreparacion(@PathVariable Long id, @Valid @RequestBody CambioEstadoRequest solicitud,
+			@AuthenticationPrincipal UsuarioAutenticado yo) {
+		return servicio.cambiarPreparacion(id, solicitud.estado(), yo.id());
 	}
 
 }

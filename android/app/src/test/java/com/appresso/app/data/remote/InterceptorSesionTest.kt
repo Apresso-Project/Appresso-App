@@ -4,6 +4,7 @@ import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AlmacenSesionEnMemoria
 import com.appresso.app.data.auth.Rol
 import com.appresso.app.data.auth.Sesion
+import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.Dispatcher
@@ -13,6 +14,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
 
@@ -131,6 +133,19 @@ class InterceptorSesionTest {
         llamar("/api/comandas")
 
         assertEquals(nueva, almacen.sesion.value)
+    }
+
+    @Test
+    fun `una solicitud vinculada a otra sesion queda sin enviar`() {
+        almacen.guardar(sesion)
+        servidor.enqueue(MockResponse().setResponseCode(200))
+        val solicitud = Request.Builder().url(servidor.url("/api/caja/retiros"))
+            .tag(TokenSesionSolicitud::class.java, TokenSesionSolicitud("token-anterior"))
+            .build()
+
+        assertThrows(IOException::class.java) { cliente.newCall(solicitud).execute().close() }
+        assertEquals(0, servidor.requestCount)
+        assertEquals(sesion, almacen.sesion.value)
     }
 
     // ---------------------------------------------------------------- ayudas

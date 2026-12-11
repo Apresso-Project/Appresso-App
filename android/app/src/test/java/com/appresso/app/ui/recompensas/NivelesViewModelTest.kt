@@ -143,13 +143,16 @@ class NivelesViewModelTest {
     }
 
     @Test
-    fun `el costo no puede superar el umbral`() {
+    fun `el costo se configura independientemente del umbral`() {
         val vm = vm()
+        repo.respuesta = ResultadoCatalogo.Exito(nivel(10, 8, costo = 9))
         vm.llenar(umbral = "8", costo = "9")
 
         vm.guardar()
 
-        assertEquals(ErrorCampoNivel.CostoMayorQueUmbral, vm.estado.value.formulario!!.errores[CampoNivel.COSTO_PUNTOS])
+        val enviado = repo.creados.single()
+        assertEquals(8, enviado.puntosMinimos)
+        assertEquals(9, enviado.costoPuntos)
     }
 
     @Test

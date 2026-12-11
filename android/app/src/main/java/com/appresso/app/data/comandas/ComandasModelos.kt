@@ -38,7 +38,7 @@ data class ItemPedido(
     val observaciones: String? = null,
 )
 
-/** Lo necesario para crear una comanda. [recompensaId] (descuento autorizado) exige [clienteId]. */
+/** Lo necesario para crear una comanda. [recompensaId] queda reservado para el canje de 7.3.1. */
 data class NuevaComanda(
     val mesaId: Long,
     val items: List<ItemPedido>,
@@ -75,9 +75,9 @@ data class Comanda(
     val clienteId: Long? = null,
 ) {
     val sePuedeAgregar: Boolean
-        get() = estado == EstadoComanda.ENVIADA || estado == EstadoComanda.EN_PREPARACION || estado == EstadoComanda.LISTA
+        get() = estado == EstadoComanda.ENVIADA || estado == EstadoComanda.EN_PREPARACION
 
-    val sePuedeQuitar: Boolean get() = sePuedeAgregar && lineas.isNotEmpty()
+    val sePuedeQuitar: Boolean get() = (sePuedeAgregar || estado == EstadoComanda.LISTA) && lineas.isNotEmpty()
 
     /** También se puede cancelar una comanda que aún no se envió (RF-63). */
     val sePuedeCancelar: Boolean get() = estado != EstadoComanda.CERRADA
