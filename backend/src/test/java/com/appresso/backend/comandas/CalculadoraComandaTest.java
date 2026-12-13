@@ -1,11 +1,8 @@
 package com.appresso.backend.comandas;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -19,8 +16,6 @@ import com.appresso.backend.fidelizacion.TipoRecompensa;
  * con el cálculo manual hecho aquí en el comentario.
  */
 class CalculadoraComandaTest {
-
-	private static final LocalDate HOY = LocalDate.of(2026, 11, 25);
 
 	private static DetalleComanda linea(String precio, int cantidad) {
 		DetalleComanda d = new DetalleComanda();
@@ -105,53 +100,6 @@ class CalculadoraComandaTest {
 			Importes i = CalculadoraComanda.calcular(List.of(linea("1999.99", cantidad), linea("750.10", 1)), r);
 			assertThat(i.total()).isEqualByComparingTo(i.subtotal().subtract(i.descuento()));
 		}
-	}
-
-	// ---------- descuento autorizado ----------
-
-	@Test
-	void unaRecompensaActivaVigenteYConPuntosSuficientesEsAutorizada() {
-		Recompensa r = recompensa(TipoRecompensa.DESCUENTO_VALOR, "1000");
-		r.setVigenteDesde(HOY.minusDays(5));
-		r.setVigenteHasta(HOY);
-		assertThatCode(() -> CalculadoraComanda.validarAutorizado(r, 100, HOY)).doesNotThrowAnyException();
-	}
-
-	@Test
-	void unaRecompensaSinFechasNuncaVence() {
-		Recompensa r = recompensa(TipoRecompensa.DESCUENTO_VALOR, "1000");
-		assertThatCode(() -> CalculadoraComanda.validarAutorizado(r, 500, HOY)).doesNotThrowAnyException();
-	}
-
-	@Test
-	void unaRecompensaVencidaOAunNoVigenteSeRechaza() {
-		Recompensa vencida = recompensa(TipoRecompensa.DESCUENTO_VALOR, "1000");
-		vencida.setVigenteHasta(HOY.minusDays(1));
-		assertThatThrownBy(() -> CalculadoraComanda.validarAutorizado(vencida, 500, HOY))
-				.isInstanceOf(SolicitudComandaInvalidaException.class)
-				.hasMessageContaining("vencida");
-
-		Recompensa futura = recompensa(TipoRecompensa.DESCUENTO_VALOR, "1000");
-		futura.setVigenteDesde(HOY.plusDays(1));
-		assertThatThrownBy(() -> CalculadoraComanda.validarAutorizado(futura, 500, HOY))
-				.isInstanceOf(SolicitudComandaInvalidaException.class);
-	}
-
-	@Test
-	void unaRecompensaInactivaOQueNoEsDescuentoOSinPuntosSeRechaza() {
-		Recompensa inactiva = recompensa(TipoRecompensa.DESCUENTO_VALOR, "1000");
-		inactiva.setActiva(false);
-		assertThatThrownBy(() -> CalculadoraComanda.validarAutorizado(inactiva, 500, HOY))
-				.isInstanceOf(SolicitudComandaInvalidaException.class);
-
-		Recompensa gratis = recompensa(TipoRecompensa.PRODUCTO_GRATIS, "0");
-		assertThatThrownBy(() -> CalculadoraComanda.validarAutorizado(gratis, 500, HOY))
-				.isInstanceOf(SolicitudComandaInvalidaException.class);
-
-		Recompensa exigente = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10");
-		assertThatThrownBy(() -> CalculadoraComanda.validarAutorizado(exigente, 99, HOY))
-				.isInstanceOf(SolicitudComandaInvalidaException.class)
-				.satisfies(e -> assertThat(((SolicitudComandaInvalidaException) e).getCampo()).isEqualTo("recompensaId"));
 	}
 
 }

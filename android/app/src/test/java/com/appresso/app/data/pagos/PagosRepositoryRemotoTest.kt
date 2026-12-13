@@ -187,4 +187,28 @@ class PagosRepositoryRemotoTest {
 
         assertEquals(ResultadoPago.SinConexion, repositorio.confirmar(17, MedioPago.EFECTIVO, operacion))
     }
+
+    // ---------------------------------------------------------------- 7.2.1: puntos del cliente
+
+    @Test
+    fun `si la comanda tiene cliente el pago trae su saldo nuevo`() = runTest {
+        servidor.enqueue(
+            json(201, pagoJson().dropLast(1) + ""","clienteId":8,"clienteNombre":"Ana Pérez","clientePuntos":3}"""),
+        )
+
+        val pago = (repositorio.confirmar(17, MedioPago.EFECTIVO, operacion) as ResultadoPago.Exito).pago
+
+        assertEquals(ClienteConPuntos(8, "Ana Pérez", 3), pago.cliente)
+    }
+
+    @Test
+    fun `sin cliente o con los campos en null el pago no trae cliente`() = runTest {
+        servidor.enqueue(json(201, pagoJson()))
+        servidor.enqueue(
+            json(201, pagoJson().dropLast(1) + ""","clienteId":null,"clienteNombre":null,"clientePuntos":null}"""),
+        )
+
+        assertNull((repositorio.confirmar(17, MedioPago.EFECTIVO, operacion) as ResultadoPago.Exito).pago.cliente)
+        assertNull((repositorio.confirmar(17, MedioPago.EFECTIVO, operacion) as ResultadoPago.Exito).pago.cliente)
+    }
 }

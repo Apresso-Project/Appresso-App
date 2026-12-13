@@ -2,6 +2,8 @@ package com.appresso.backend.caja;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -44,8 +46,8 @@ public class SolicitudRetiroService {
 	public record Resultado(SolicitudRetiroRespuesta solicitud, boolean repetida) {
 	}
 
-	/** Cuántas solicitudes devuelve como máximo una consulta (las más recientes). */
-	static final int LIMITE_CONSULTA = 100;
+	/** Cuántas solicitudes resueltas recientes devuelve una consulta. */
+	static final int LIMITE_RESUELTAS = 100;
 
 	private static final Set<Rol> PUEDEN_SOLICITAR = EnumSet.of(Rol.CAJERO, Rol.ADMINISTRADOR);
 
@@ -167,24 +169,33 @@ public class SolicitudRetiroService {
 	}
 
 	/**
-	 * Las solicitudes más recientes, opcionalmente de un estado. El administrador ve las de todos los
-	 * cajeros; el cajero, solo las suyas.
+	 * Todas las pendientes y las últimas resueltas, opcionalmente filtradas por estado.
+	 * El administrador ve las de todos los cajeros; el cajero, solo las suyas.
 	 */
 	@Transactional(readOnly = true)
 	public List<SolicitudRetiroRespuesta> listar(EstadoSolicitudRetiro estado, Long actorId) {
 		Usuario actor = exigirRol(actorId, PUEDEN_SOLICITAR);
-		Limit limite = Limit.of(LIMITE_CONSULTA);
-		List<SolicitudRetiro> encontradas;
-		if (actor.getRol() == Rol.ADMINISTRADOR) {
-			encontradas = estado == null ? solicitudes.findAllByOrderByFechaSolicitudDescIdDesc(limite)
-					: solicitudes.findByEstadoOrderByFechaSolicitudDescIdDesc(estado, limite);
-		} else {
-			encontradas = estado == null
-					? solicitudes.findByCajeroIdOrderByFechaSolicitudDescIdDesc(actor.getId(), limite)
-					: solicitudes.findByCajeroIdAndEstadoOrderByFechaSolicitudDescIdDesc(actor.getId(), estado,
-							limite);
+		if (estado != null) {
+			return porEstado(actor, estado).stream().map(SolicitudRetiroRespuesta::de).toList();
 		}
+		// Leer primero las resueltas. Así una decisión concurrente no puede duplicar una solicitud
+		// entre ambas consultas.
+		Limit limite = Limit.of(LIMITE_RESUELTAS);
+		var pendientes = EstadoSolicitudRetiro.PENDIENTE;
+		var encontradas = new ArrayList<>(actor.getRol() == Rol.ADMINISTRADOR
+				? solicitudes.findByEstadoNotOrderByFechaSolicitudDescIdDesc(pendientes, limite)
+				: solicitudes.findByCajeroIdAndEstadoNotOrderByFechaSolicitudDescIdDesc(actor.getId(), pendientes, limite));
+		encontradas.addAll(porEstado(actor, pendientes));
+		encontradas.sort(Comparator.comparing(SolicitudRetiro::getFechaSolicitud)
+				.thenComparing(SolicitudRetiro::getId).reversed());
 		return encontradas.stream().map(SolicitudRetiroRespuesta::de).toList();
+	}
+
+	private List<SolicitudRetiro> porEstado(Usuario actor, EstadoSolicitudRetiro estado) {
+		Limit limite = estado == EstadoSolicitudRetiro.PENDIENTE ? Limit.unlimited() : Limit.of(LIMITE_RESUELTAS);
+		return actor.getRol() == Rol.ADMINISTRADOR
+				? solicitudes.findByEstadoOrderByFechaSolicitudDescIdDesc(estado, limite)
+				: solicitudes.findByCajeroIdAndEstadoOrderByFechaSolicitudDescIdDesc(actor.getId(), estado, limite);
 	}
 
 	private Usuario exigirRol(Long actorId, Set<Rol> permitidos) {

@@ -101,5 +101,7 @@ class ClientesViewModelTest {
             buscados += documento
             return resultado
         }
+
+        override suspend fun misPuntos(): ResultadoBusqueda = resultado
     }
 }

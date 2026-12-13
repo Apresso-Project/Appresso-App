@@ -19,6 +19,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import com.appresso.backend.push.EnvioPush;
 import com.appresso.backend.push.MensajePush;
 import com.appresso.backend.push.ResultadoPush;
+import com.appresso.backend.usuarios.DispositivoPush;
 import com.appresso.backend.usuarios.DispositivoPushRepository;
 import com.appresso.backend.usuarios.Rol;
 
@@ -36,9 +37,6 @@ public class AvisoSolicitudRetiro {
 
 	private static final Logger log = LoggerFactory.getLogger(AvisoSolicitudRetiro.class);
 
-	/** Canal de notificaciones de Android (lo crea la app; mismo nombre en AvisosPush.kt). */
-	public static final String CANAL = "solicitudes_retiro";
-
 	/** Valor de {@code datos.tipo}: la app decide con él qué hacer con la notificación. */
 	public static final String TIPO = "SOLICITUD_RETIRO";
 
@@ -55,16 +53,16 @@ public class AvisoSolicitudRetiro {
 	@Async
 	@TransactionalEventListener
 	public void avisar(SolicitudRetiroRegistrada evento) {
-		List<String> tokens = dispositivos.tokensDeRolActivo(Rol.ADMINISTRADOR);
-		if (tokens.isEmpty()) {
+		List<DispositivoPush> destinos = dispositivos.dispositivosDeRolActivo(Rol.ADMINISTRADOR);
+		if (destinos.isEmpty()) {
 			log.info("Solicitud de retiro {}: ningún administrador tiene un teléfono registrado para avisos.",
 					evento.solicitudId());
 			return;
 		}
-		MensajePush mensaje = mensaje(evento);
 		int enviados = 0;
-		for (String token : tokens) {
-			ResultadoPush resultado = envio.enviar(token, mensaje);
+		for (DispositivoPush destino : destinos) {
+			String token = destino.getTokenFcm();
+			ResultadoPush resultado = envio.enviar(token, mensaje(evento, destino.getUsuario().getId()));
 			if (resultado == ResultadoPush.ENVIADO) {
 				enviados++;
 			} else if (resultado == ResultadoPush.TOKEN_INVALIDO) {
@@ -73,23 +71,22 @@ public class AvisoSolicitudRetiro {
 		}
 		// La demora del lado del servidor, para la medición de SCRUM-171 (docs/medicion-push.md).
 		log.info("Solicitud de retiro {}: aviso aceptado por FCM para {} de {} teléfono(s) de administrador, {} ms "
-				+ "después de registrarla.", evento.solicitudId(), enviados, tokens.size(),
+				+ "después de registrarla.", evento.solicitudId(), enviados, destinos.size(),
 				Duration.between(evento.fechaSolicitud(), reloj.instant()).toMillis());
 	}
 
-	/** Título y cuerpo los muestra Android; los datos los usa la app al abrir la notificación. */
-	MensajePush mensaje(SolicitudRetiroRegistrada e) {
+	/** El destinatario permite validar la cuenta local antes de mostrar el aviso. */
+	MensajePush mensaje(SolicitudRetiroRegistrada e, Long destinatarioId) {
 		Map<String, String> datos = new LinkedHashMap<>();
 		datos.put("tipo", TIPO);
 		datos.put("solicitudId", String.valueOf(e.solicitudId()));
+		datos.put("destinatarioId", String.valueOf(destinatarioId));
 		datos.put("cajero", e.cajeroNombre());
 		datos.put("valor", e.valor().toPlainString());
 		datos.put("motivo", e.motivo());
 		datos.put("fechaSolicitud", e.fechaSolicitud().toString());
-		// Para medir cuánto tarda en llegar (SCRUM-171).
-		datos.put("enviadoEn", String.valueOf(reloj.millis()));
 		String cuerpo = e.cajeroNombre() + " pide " + pesos(e.valor()) + ". Motivo: " + e.motivo();
-		return new MensajePush("Solicitud de retiro", cuerpo, datos, CANAL, "solicitud-retiro-" + e.solicitudId());
+		return new MensajePush("Solicitud de retiro", cuerpo, datos);
 	}
 
 	/** Formato colombiano: $20.000 o $20.000,50. */

@@ -42,6 +42,9 @@ interface ComandasApi {
         @Query("mesaId") mesaId: Long?,
     ): Response<List<ComandaResumenDto>>
 
+    @GET("api/comandas/listas")
+    suspend fun listarListasParaEntrega(): Response<List<ComandaResumenDto>>
+
     @POST("api/comandas/{id}/confirmar")
     suspend fun confirmar(@Path("id") id: Long): Response<ComandaDto>
 
@@ -81,7 +84,7 @@ data class MesaDto(
 @Serializable
 data class CrearMesaDto(val nombre: String)
 
-/** `clienteId` y `recompensaId` son opcionales: si son null no se envían (el descuento exige cliente). */
+/** El cliente es opcional. `recompensaId` queda reservado para el canje de 7.3.1. */
 @Serializable
 data class CrearComandaDto(
     val mesaId: Long,

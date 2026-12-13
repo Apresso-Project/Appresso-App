@@ -2,7 +2,6 @@ package com.appresso.backend.comandas;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -13,8 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.appresso.backend.fidelizacion.Cliente;
 import com.appresso.backend.fidelizacion.ClienteRepository;
 import com.appresso.backend.fidelizacion.DocumentoIdentidad;
-import com.appresso.backend.fidelizacion.Recompensa;
-import com.appresso.backend.fidelizacion.RecompensaRepository;
 import com.appresso.backend.inventario.Producto;
 import com.appresso.backend.inventario.ProductoRepository;
 import com.appresso.backend.inventario.ProductoService;
@@ -49,7 +46,6 @@ public class ComandaService {
 	private final ProductoRepository productos;
 	private final UsuarioRepository usuarios;
 	private final ClienteRepository clientes;
-	private final RecompensaRepository recompensas;
 	private final HistorialComandaRepository historial;
 	private final ItemEliminadoComandaRepository eliminados;
 	private final ProductoService productoService;
@@ -57,7 +53,7 @@ public class ComandaService {
 	private final Clock reloj;
 
 	public ComandaService(ComandaRepository comandas, MesaRepository mesas, ProductoRepository productos,
-			UsuarioRepository usuarios, ClienteRepository clientes, RecompensaRepository recompensas,
+			UsuarioRepository usuarios, ClienteRepository clientes,
 			HistorialComandaRepository historial, ItemEliminadoComandaRepository eliminados,
 			ProductoService productoService, PublicadorTiempoReal publicador, Clock reloj) {
 		this.comandas = comandas;
@@ -65,7 +61,6 @@ public class ComandaService {
 		this.productos = productos;
 		this.usuarios = usuarios;
 		this.clientes = clientes;
-		this.recompensas = recompensas;
 		this.historial = historial;
 		this.eliminados = eliminados;
 		this.productoService = productoService;
@@ -80,14 +75,15 @@ public class ComandaService {
 	}
 
 	/**
-	 * Crea una comanda PENDIENTE, ocupa la mesa y publica COMANDA_CREADA. Calcula subtotales, subtotal,
-	 * descuento y total (RF-17). Si se pide un descuento ({@code recompensaId}) y no es autorizado
-	 * (recompensa inexistente, inactiva, vencida, que no es descuento, sin cliente o sin puntos mínimos)
-	 * se rechaza con 400 y no se crea nada.
+	 * Crea una comanda PENDIENTE, calcula sus importes, ocupa la mesa y publica COMANDA_CREADA.
+	 * Aplicar una recompensa requiere el flujo de canje de 7.3.1.
 	 */
 	@Transactional
 	public Comanda crear(Long mesaId, Long meseroId, Long clienteId, Long recompensaId, List<ItemSolicitado> items,
 			BigDecimal totalEsperado) {
+		if (recompensaId != null) {
+			throw new SolicitudComandaInvalidaException("recompensaId", "El canje de recompensas aún no está disponible");
+		}
 		Mesa mesa = mesas.bloquearPorId(mesaId).orElseThrow(() -> new SolicitudComandaInvalidaException("mesaId",
 				"La mesa " + mesaId + " no existe"));
 		Usuario mesero = usuarios.findById(meseroId).orElseThrow(() -> noExiste("Usuario", meseroId));
@@ -99,22 +95,12 @@ public class ComandaService {
 		}
 		Cliente cliente = clienteId == null ? null : clientes.findById(clienteId)
 				.orElseThrow(() -> new SolicitudComandaInvalidaException("clienteId", "El cliente " + clienteId + " no existe"));
-		Recompensa recompensa = null;
-		if (recompensaId != null) {
-			if (cliente == null) {
-				throw new SolicitudComandaInvalidaException("recompensaId", "Para aplicar un descuento indica el cliente");
-			}
-			recompensa = recompensas.findById(recompensaId).orElseThrow(() -> new SolicitudComandaInvalidaException(
-					"recompensaId", "La recompensa " + recompensaId + " no existe"));
-			CalculadoraComanda.validarAutorizado(recompensa, cliente.getPuntos(), LocalDate.now(reloj));
-		}
 
 		Comanda comanda = new Comanda();
 		comanda.setFechaCreacion(reloj.instant());
 		comanda.setMesa(mesa);
 		comanda.setMesero(mesero);
 		comanda.setCliente(cliente);
-		comanda.setRecompensa(recompensa);
 		List<ItemAgregado> agregados = new ArrayList<>();
 		for (ItemSolicitado item : items) {
 			comanda.agregarDetalle(nuevoDetalle(comanda, item, false));
@@ -140,10 +126,30 @@ public class ComandaService {
 	 */
 	@Transactional
 	public Comanda cambiarEstado(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return aplicarCambio(comandaId, nuevo, usuarioId, false);
+	}
+
+	/**
+	 * Cambio de estado desde la pantalla de cocina (RF-25): solo {@code ENVIADA → EN_PREPARACION} (inicia
+	 * la preparación) y {@code EN_PREPARACION → LISTA} (la termina), por un cocinero o el administrador.
+	 * Cualquier otra transición lanza {@link TransicionInvalidaException} (400). Cada cambio queda en el
+	 * historial con la fecha y hora y el usuario, y se publica {@code COMANDA_ESTADO_CAMBIADO} para que el
+	 * mesero lo vea sin recargar (RF-26).
+	 */
+	@Transactional
+	public Comanda cambiarPreparacion(Long comandaId, EstadoComanda nuevo, Long usuarioId) {
+		return aplicarCambio(comandaId, nuevo, usuarioId, true);
+	}
+
+	private Comanda aplicarCambio(Long comandaId, EstadoComanda nuevo, Long usuarioId, boolean desdeCocina) {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		EstadoComanda anterior = comanda.getEstado();
-		PoliticaTransiciones.validar(anterior, nuevo, usuario.getRol());
+		if (desdeCocina) {
+			PoliticaTransiciones.validarPreparacion(anterior, nuevo, usuario.getRol());
+		} else {
+			PoliticaTransiciones.validar(anterior, nuevo, usuario.getRol());
+		}
 
 		if (nuevo == EstadoComanda.ENVIADA && comanda.getDetalles().isEmpty()) {
 			throw new TransicionInvalidaException("No se puede enviar una comanda vacía");
@@ -160,10 +166,17 @@ public class ComandaService {
 				productoService.descontarPorVenta(d.getProducto().getId(), d.getCantidad(), comanda, usuario);
 			}
 		}
-		registrar(comanda, anterior, nuevo, "Cambio de estado", usuario);
+		registrar(comanda, anterior, nuevo, descripcionDelCambio(nuevo, desdeCocina), usuario);
 
 		publicador.publicarComanda(TipoEvento.COMANDA_ESTADO_CAMBIADO, datos(comanda, anterior, List.of()));
 		return comanda;
+	}
+
+	private static String descripcionDelCambio(EstadoComanda nuevo, boolean desdeCocina) {
+		if (!desdeCocina) {
+			return "Cambio de estado";
+		}
+		return nuevo == EstadoComanda.EN_PREPARACION ? "Preparación iniciada" : "Comanda lista";
 	}
 
 	/** Vincula una comanda activa a un cliente por documento (RF-22). */
@@ -217,7 +230,7 @@ public class ComandaService {
 	}
 
 	/**
-	 * Agrega productos a una comanda enviada y aún abierta (RF-20). Todo o nada: si un producto no
+	 * Agrega productos a una comanda enviada o en preparación (RF-20). Todo o nada: si un producto no
 	 * se puede agregar, no se agrega ninguno.
 	 * <ul>
 	 * <li>Las líneas que ya estaban no se tocan (los ítems en preparación no se alteran).</li>
@@ -231,6 +244,9 @@ public class ComandaService {
 		Comanda comanda = comandas.bloquearPorId(comandaId).orElseThrow(() -> noExiste("Comanda", comandaId));
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow(() -> noExiste("Usuario", usuarioId));
 		validarModificable(comanda.getEstado());
+		if (comanda.getEstado() == EstadoComanda.LISTA) {
+			throw new ConflictoComandaException("La comanda ya está lista y no se pueden agregar productos");
+		}
 		if (items == null || items.isEmpty()) {
 			throw new SolicitudComandaInvalidaException("items", "Indica al menos un producto para agregar");
 		}

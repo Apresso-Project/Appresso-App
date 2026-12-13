@@ -1,25 +1,27 @@
 package com.appresso.app.push
 
-import java.math.BigDecimal
+import com.appresso.app.data.auth.Rol
+import com.appresso.app.data.auth.Sesion
+import com.appresso.app.data.auth.TokenSesion
+import java.time.Instant
 
 /**
- * Lo que trae una notificación push de solicitud de retiro (6.3.2, RF-35). El backend la envía con
- * título y cuerpo (Android la muestra sola si la app está cerrada) y con estos datos, que la app usa
- * cuando está abierta. Contrato en docs/api-solicitudes-retiro.md.
+ * Datos para mostrar un aviso de retiro al administrador destinatario, también en segundo plano.
  */
 data class AvisoSolicitudRetiro(
     val solicitudId: Long,
-    val cajero: String,
-    val valor: BigDecimal,
-    val motivo: String,
-    /** Milisegundos del reloj del servidor al enviar; para medir la demora (SCRUM-171). */
-    val enviadoEn: Long?,
+    val destinatarioId: Long,
+    val titulo: String,
+    val cuerpo: String,
 ) {
+    fun correspondeA(sesion: Sesion?, ahora: Instant = Instant.now()): Boolean =
+        sesion?.rol == Rol.ADMINISTRADOR && TokenSesion.esDeUsuarioVigente(sesion.token, destinatarioId, ahora)
+
     companion object {
         /** Valor de `datos.tipo` de estas notificaciones; también viaja como extra al tocarla. */
         const val TIPO = "SOLICITUD_RETIRO"
 
-        /** Canal de Android de estas notificaciones (el mismo nombre que usa el backend). */
+        /** Canal de Android de estas notificaciones. */
         const val CANAL = "solicitudes_retiro"
 
         /** null si los datos no son de una solicitud de retiro o están incompletos. */
@@ -27,10 +29,9 @@ data class AvisoSolicitudRetiro(
             if (datos["tipo"] != TIPO) return null
             return AvisoSolicitudRetiro(
                 solicitudId = datos["solicitudId"]?.toLongOrNull() ?: return null,
-                cajero = datos["cajero"] ?: return null,
-                valor = datos["valor"]?.toBigDecimalOrNull() ?: return null,
-                motivo = datos["motivo"] ?: return null,
-                enviadoEn = datos["enviadoEn"]?.toLongOrNull(),
+                destinatarioId = datos["destinatarioId"]?.toLongOrNull() ?: return null,
+                titulo = datos["titulo"] ?: return null,
+                cuerpo = datos["cuerpo"] ?: return null,
             )
         }
     }

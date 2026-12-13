@@ -13,12 +13,13 @@ public interface SolicitudRetiroRepository extends JpaRepository<SolicitudRetiro
 	Optional<SolicitudRetiro> findByIdentificadorOperacion(UUID identificadorOperacion);
 
 	/** Las más recientes primero; el administrador ve las de todos los cajeros. */
-	List<SolicitudRetiro> findAllByOrderByFechaSolicitudDescIdDesc(Limit limite);
+	List<SolicitudRetiro> findByEstadoNotOrderByFechaSolicitudDescIdDesc(EstadoSolicitudRetiro estado, Limit limite);
 
 	List<SolicitudRetiro> findByEstadoOrderByFechaSolicitudDescIdDesc(EstadoSolicitudRetiro estado, Limit limite);
 
 	/** El cajero solo ve las suyas. */
-	List<SolicitudRetiro> findByCajeroIdOrderByFechaSolicitudDescIdDesc(Long cajeroId, Limit limite);
+	List<SolicitudRetiro> findByCajeroIdAndEstadoNotOrderByFechaSolicitudDescIdDesc(Long cajeroId,
+			EstadoSolicitudRetiro estado, Limit limite);
 
 	List<SolicitudRetiro> findByCajeroIdAndEstadoOrderByFechaSolicitudDescIdDesc(Long cajeroId,
 			EstadoSolicitudRetiro estado, Limit limite);

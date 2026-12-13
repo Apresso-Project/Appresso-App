@@ -119,9 +119,4 @@ class ConexionTiempoReal(
     override fun onStart(owner: LifecycleOwner) = iniciar()
 
     override fun onStop(owner: LifecycleOwner) = detener()
-
-    companion object {
-        /** Para pantallas que todavía no tienen conexión. */
-        val SIN_CONEXION: StateFlow<InfoConexion> = MutableStateFlow(InfoConexion())
-    }
 }

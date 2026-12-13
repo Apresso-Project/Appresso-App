@@ -59,6 +59,10 @@ data class PagoDto(
     val identificadorOperacion: String,
     val jornadaId: Long,
     val comandaEstado: String,
+    /** 7.2.1: solo si la comanda tiene cliente; `clientePuntos` ya incluye el punto de este pago. */
+    val clienteId: Long? = null,
+    val clienteNombre: String? = null,
+    val clientePuntos: Int? = null,
 )
 
 /**

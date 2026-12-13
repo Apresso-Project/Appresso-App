@@ -74,6 +74,7 @@ fun MisDatosScreen(
         subtitulo = stringResource(R.string.misdatos_subtitulo),
         onVolver = onSalir,
         volverHabilitado = !estado.cargando,
+        conOnda = true,
         modifier = modifier,
     ) {
         if (estado.eliminado) {

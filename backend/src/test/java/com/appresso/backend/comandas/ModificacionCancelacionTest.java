@@ -270,6 +270,27 @@ class ModificacionCancelacionTest {
 	}
 
 	@Test
+	void agregarAUnaComandaListaSeRechazaSinCambiarLineasStockNiTotal() throws Exception {
+		long id = comandaDe2Cafes();
+		llevarA(id, EstadoComanda.LISTA);
+		BigDecimal total = guardada(id).getTotal();
+		int existencias = stock(pan);
+		clearInvocations(publicador);
+
+		for (Usuario quien : List.of(mesero, admin)) {
+			agregar(id, quien, items(item(pan, 1, null)))
+					.andExpect(status().isConflict())
+					.andExpect(jsonPath("$.mensaje").value(containsString("ya está lista")));
+		}
+
+		assertThat(guardada(id).getEstado()).isEqualTo(EstadoComanda.LISTA);
+		assertThat(guardada(id).getDetalles()).hasSize(1);
+		assertThat(guardada(id).getTotal()).isEqualByComparingTo(total);
+		assertThat(stock(pan)).isEqualTo(existencias);
+		verify(publicador, never()).publicarComanda(eq(TipoEvento.COMANDA_MODIFICADA), any());
+	}
+
+	@Test
 	void laModificacionRequiereUnaComandaEnviada() throws Exception {
 		long id = comandaDe2Cafes();
 

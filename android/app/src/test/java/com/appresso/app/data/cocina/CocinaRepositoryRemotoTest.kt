@@ -243,4 +243,53 @@ class CocinaRepositoryRemotoTest {
 
         assertEquals(ResultadoCatalogo.SinConexion, repositorio.consultar())
     }
+
+    // ------------------------------------------------------------------ 5.2.1: PATCH preparacion
+
+    @Test
+    fun `iniciar la preparacion usa PATCH preparacion con el estado EN_PREPARACION`() = runTest {
+        servidor.enqueue(json(200, """{"id":7,"mesaId":3,"estado":"EN_PREPARACION","total":9000}"""))
+
+        val r = repositorio.cambiarPreparacion(7, EstadoCocina.EN_PREPARACION)
+
+        assertTrue(r is ResultadoCatalogo.Exito)
+        val pedido = servidor.takeRequest()
+        assertEquals("PATCH", pedido.method)
+        assertEquals("/api/comandas/7/preparacion", pedido.path)
+        assertEquals("Bearer tok.en.x", pedido.getHeader("Authorization"))
+        assertEquals("""{"estado":"EN_PREPARACION"}""", pedido.body.readUtf8())
+    }
+
+    @Test
+    fun `marcar como lista envia LISTA`() = runTest {
+        servidor.enqueue(json(200, """{"id":7,"estado":"LISTA"}"""))
+
+        repositorio.cambiarPreparacion(7, EstadoCocina.LISTA)
+
+        assertEquals("""{"estado":"LISTA"}""", servidor.takeRequest().body.readUtf8())
+    }
+
+    @Test
+    fun `pendiente no es un destino de cocina y no llama al servidor`() = runTest {
+        val r = repositorio.cambiarPreparacion(7, EstadoCocina.PENDIENTE)
+
+        assertTrue(r is ResultadoCatalogo.DatosInvalidos)
+        assertEquals(0, servidor.requestCount)
+    }
+
+    @Test
+    fun `los errores del servidor al avanzar se traducen`() = runTest {
+        servidor.enqueue(json(400, """{"mensaje":"No se puede pasar de LISTA a EN_PREPARACION"}"""))
+        servidor.enqueue(json(403, """{"mensaje":"Sin permiso"}"""))
+        servidor.enqueue(json(404, """{"mensaje":"Comanda no encontrada"}"""))
+        servidor.enqueue(json(500, "{}"))
+
+        assertTrue(repositorio.cambiarPreparacion(7, EstadoCocina.LISTA) is ResultadoCatalogo.DatosInvalidos)
+        assertEquals(
+            ResultadoCatalogo.SinPermiso("Sin permiso"),
+            repositorio.cambiarPreparacion(7, EstadoCocina.LISTA),
+        )
+        assertEquals(ResultadoCatalogo.NoEncontrado, repositorio.cambiarPreparacion(7, EstadoCocina.LISTA))
+        assertEquals(ResultadoCatalogo.ErrorDelServidor, repositorio.cambiarPreparacion(7, EstadoCocina.LISTA))
+    }
 }

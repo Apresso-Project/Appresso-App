@@ -251,17 +251,24 @@ class ServiciosTiempoRealTest {
 	}
 
 	@Test
-	void comandaListaAunSePuedeAmpliarPeroPagadaNo() {
+	void unaComandaListaOPagadaRechazaAgregarProductosSinPublicarCambios() {
 		Comanda c = nuevaComanda();
 		enviar(c);
 		comandaService.cambiarEstado(c.getId(), EstadoComanda.EN_PREPARACION, cocinero.getId());
 		comandaService.cambiarEstado(c.getId(), EstadoComanda.LISTA, cocinero.getId());
-		comandaService.agregarProducto(c.getId(), new ItemSolicitado(cafe.getId(), 1, null), mesero.getId());
+		ItemSolicitado adicional = new ItemSolicitado(cafe.getId(), 1, null);
+		BigDecimal total = c.getTotal();
 
+		assertThatThrownBy(() -> comandaService.agregarProducto(c.getId(), adicional, mesero.getId()))
+				.isInstanceOf(ConflictoComandaException.class).hasMessageContaining("lista");
 		comandaService.cerrarPorPago(c, cajero);
-		assertThatThrownBy(() -> comandaService.agregarProducto(c.getId(),
-				new ItemSolicitado(cafe.getId(), 1, null), mesero.getId()))
-				.isInstanceOf(IllegalStateException.class);
+		assertThatThrownBy(() -> comandaService.agregarProducto(c.getId(), adicional, mesero.getId()))
+				.isInstanceOf(ConflictoComandaException.class).hasMessageContaining("cerrada");
+
+		assertThat(c.getDetalles()).hasSize(1);
+		assertThat(c.getTotal()).isEqualByComparingTo(total);
+		assertThat(cafe.getStockActual()).isEqualTo(8);
+		verify(publicador, never()).publicarComanda(eq(TipoEvento.COMANDA_MODIFICADA), any());
 	}
 
 	@Test

@@ -15,13 +15,11 @@ import com.appresso.app.MainActivity
 import com.appresso.app.R
 
 /**
- * Canal y notificación de las solicitudes de retiro (6.3.2, RF-35). Con la app cerrada o en segundo
- * plano, Android muestra la notificación que envía el backend en este mismo canal; con la app abierta,
- * FCM se la entrega a la app ([AvisosFirebaseService]) y se muestra con [mostrar].
+ * Canal y notificaciones locales de retiro (6.3.2, RF-35).
  */
 object NotificacionesRetiro {
 
-    /** Extra del Intent con el tipo de aviso tocado (el mismo nombre que pone FCM con `datos.tipo`). */
+    /** Extra del Intent con el tipo de aviso tocado. */
     const val EXTRA_TIPO = "tipo"
 
     fun crearCanal(context: Context) {
@@ -39,9 +37,17 @@ object NotificacionesRetiro {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
 
-    /** Muestra el aviso. Tocarlo abre la app en «Solicitudes de retiro». */
-    fun mostrar(context: Context, aviso: AvisoSolicitudRetiro, titulo: String, cuerpo: String) {
-        if (!puedeNotificar(context)) return
+    fun limpiar(context: Context) {
+        val gestor = context.getSystemService(NotificationManager::class.java)
+        gestor.activeNotifications.filter { it.notification.channelId == AvisoSolicitudRetiro.CANAL }
+            .forEach { gestor.cancel(it.tag, it.id) }
+    }
+
+    /** Publica el aviso. Tocarlo abre la app en «Solicitudes de retiro». */
+    fun mostrar(context: Context, aviso: AvisoSolicitudRetiro): Boolean {
+        if (!puedeNotificar(context)) return false
+        val gestor = NotificationManagerCompat.from(context)
+        if (!gestor.areNotificationsEnabled()) return false
         val abrir = Intent(context, MainActivity::class.java).apply {
             putExtra(EXTRA_TIPO, AvisoSolicitudRetiro.TIPO)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -54,19 +60,20 @@ object NotificacionesRetiro {
         )
         val notificacion = NotificationCompat.Builder(context, AvisoSolicitudRetiro.CANAL)
             .setSmallIcon(R.drawable.ic_notificacion)
-            .setContentTitle(titulo)
-            .setContentText(cuerpo)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(cuerpo))
+            .setContentTitle(aviso.titulo)
+            .setContentText(aviso.cuerpo)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(aviso.cuerpo))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
             .setContentIntent(alTocar)
             .build()
-        try {
-            // La misma etiqueta que usa el backend: no se duplica si Android ya mostró la suya.
-            NotificationManagerCompat.from(context).notify("solicitud-retiro-${aviso.solicitudId}", 0, notificacion)
+        return try {
+            gestor.notify("solicitud-retiro-${aviso.solicitudId}", 0, notificacion)
+            true
         } catch (e: SecurityException) {
-            // Se quitó el permiso justo ahora: la solicitud sigue visible en la app.
+            false
         }
     }
 }

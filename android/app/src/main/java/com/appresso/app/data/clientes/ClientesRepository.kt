@@ -10,6 +10,8 @@ data class Cliente(
     val apellido: String,
     val documento: String,
     val puntos: Int = 0,
+    /** El servidor puede omitir este dato. Cero indica que todavía no hay pedidos pagados. */
+    val pedidosPagados: Long? = null,
 )
 
 /** Resultado de buscar un cliente, ya traducido de las respuestas del backend. */
@@ -31,4 +33,10 @@ interface ClientesRepository {
 
     /** Nunca lanza por errores de red o del servidor: los devuelve como [ResultadoBusqueda]. */
     suspend fun buscarPorDocumento(documento: String): ResultadoBusqueda
+
+    /**
+     * Los puntos del cliente que inició sesión (7.2.2). `NoEncontrado` si la cuenta no tiene registro
+     * de cliente; `SinPermiso` si quien consulta no es cliente.
+     */
+    suspend fun misPuntos(): ResultadoBusqueda
 }

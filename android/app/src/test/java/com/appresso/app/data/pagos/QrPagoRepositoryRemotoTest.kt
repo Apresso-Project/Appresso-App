@@ -45,7 +45,7 @@ class QrPagoRepositoryRemotoTest {
     }
 
     /** MockWebServer sirve por HTTP: salvo en la prueba de HTTPS, se desactiva esa exigencia. */
-    private fun repositorio(exigirHttps: Boolean = false, maximo: Long = QrPagoRepositoryRemoto.TAMANO_MAXIMO_BYTES) =
+    private fun repositorio(exigirHttps: Boolean = false, maximo: Long = TAMANO_MAXIMO_QR_BYTES) =
         QrPagoRepositoryRemoto(api, ClienteHttp.crearCliente(tiempoLimiteSegundos = 2), exigirHttps, maximo)
 
     private fun json(codigo: Int, cuerpo: String) =

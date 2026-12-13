@@ -177,28 +177,19 @@ Cada prueba de reconexión del cliente comprueba, entre otras cosas: esperas de 
 
 ### Prueba manual con celular o emulador (SCRUM-31 y SCRUM-32)
 
-1. Enciende el backend con el perfil `dev` (`backend/README.md`, pasos 1 a 3). Con ese perfil existe un emisor de eventos de prueba: `POST /api/dev/tiempo-real/emitir?cantidad=N&pausaMs=M`, que exige el token del **administrador** (`Authorization: Bearer <token>`). No existe en producción. Para obtener el token, inicia sesión con el administrador de prueba (`POST /api/auth/login`, ver `api-auth.md`).
-2. Instala la versión **debug** de la app. Aparece un segundo ícono, **Appresso Diagnóstico**.
-3. Usa el token de un **administrador o mesero de prueba**. «Appresso Diagnóstico» se suscribe a los dos tópicos y esos roles pueden leer ambos. Escribe `ws://10.0.2.2:8080/ws/websocket` para el emulador o `ws://<IP del PC>:8080/ws/websocket` para un teléfono en la misma red Wi-Fi. Pulsa **Conectar** y espera «🟢 Conectado», que aparece al confirmarse las suscripciones.
-4. **Latencia (SCRUM-31):** deja el reloj del celular en hora automática y emite eventos:
-   ```bash
-   curl -X POST "http://localhost:8080/api/dev/tiempo-real/emitir?cantidad=200&pausaMs=100"         -H "Authorization: Bearer <token del administrador>"
-   ```
-   La pantalla muestra cada evento con su latencia y el resumen `p95 = … ms · … % bajo 3 s`. **Criterio: al menos 95 % de los eventos en menos de 3 s.** Repite con varios dispositivos a la vez (Plan de Calidad) y anota los resultados.
-5. **Desconexión y reconexión (SCRUM-32):**
-   - *Servidor caído:* detén el backend con `Ctrl + C`. La pantalla pasa a «🔴 Sin conexión · reintento en 1 s», luego 2 s, 4 s, 8 s… hasta 30 s. Vuelve a encenderlo: reconecta solo, aparece una línea `↻ RESINCRONIZAR` y los eventos nuevos vuelven a llegar.
-   - *Red caída:* activa el modo avión unos segundos y desactívalo. Debe reconectar casi al instante (no espera el retroceso).
-   - *Segundo plano:* manda la app a segundo plano; la conexión se cierra, y al volver se reabre.
-   - *Eventos perdidos:* con la app desconectada emite eventos; al volver verás la línea `↻ RESINCRONIZAR` (la app real consultará por REST).
+1. Enciende el backend de pruebas y configura su dirección en la variante **debug** de Appresso. Abre **Cocina** con una cuenta autorizada y filtra Logcat por la etiqueta `Cocina`, como explica la [guía de medición](medicion-cocina.md).
+2. **Latencia (SCRUM-31).** Activa la hora automática en el servidor y el teléfono. Confirma comandas desde otra sesión y registra los tiempos de `llegada` del log para medir la recepción por WebSocket. Calcula el p95 y el porcentaje bajo 3 s con esos valores. Cuenta los eventos ausentes como fuera de plazo y repite en varios dispositivos. El criterio es que al menos el 95 % de los eventos llegue en menos de 3 s.
+3. **Desconexión y reconexión (SCRUM-32).** Con Cocina abierta, prueba por separado detener y reiniciar el servidor, activar y desactivar el modo avión, y mandar la app a segundo plano y volver. Registra cuánto tarda en desaparecer el aviso de conexión y comprueba que la lista se actualice sola. Confirma una comanda durante la desconexión de un teléfono y comprueba que se vea al volver a conectar.
+4. **Catálogo.** Abre **Menú** en otro dispositivo y modifica desde el catálogo del administrador un producto activo con existencias. Verifica que el cambio se vea sin recargar manualmente y se recupere tras desconectar y volver a conectar. Registra la comprobación visual por separado de la latencia de comandas.
 
-> La latencia que mide la pantalla incluye la diferencia entre el reloj del servidor y el del celular. Si ambos están en hora automática, el error es de milisegundos. Esta prueba mide la red local, no la del local de la cafetería: la medición final se repite allí (Plan de Calidad, riesgo R-11).
+El emisor `POST /api/dev/tiempo-real/emitir` sigue disponible en el perfil `dev` para pruebas con un cliente STOMP autorizado. Para la medición de aceptación, registra las operaciones reales y las condiciones de red del local (Plan de Calidad, riesgo R-11).
 
 ## Mediciones en dispositivo real (SCRUM-31 y SCRUM-32)
 
 > **COMPLETAR con lo medido.** Anota los valores tal cual; si algo no se pudo probar, escribe «no se probó» y el motivo.
 
 - **Fecha, commits, red y equipos:** … (backend y APK, Wi-Fi o punto de acceso, modelo y Android de cada teléfono, número de dispositivos conectados).
-- **Eventos emitidos:** … (cantidad y pausa usadas).
+- **Operaciones realizadas:** … (cantidad, tipo y ritmo de las confirmaciones).
 
 | Dispositivo | Eventos recibidos | p95 (ms) | % bajo 3 s |
 |---|---|---|---|
@@ -211,7 +202,7 @@ Criterio: al menos 95 % de los eventos bajo 3 s. Resultado: …
 | Servidor caído y de vuelta | … | … |
 | Modo avión | … | … |
 | App en segundo plano | … | … |
-| Eventos perdidos (aparece `↻ RESINCRONIZAR`) | … | — |
+| Comanda confirmada durante la desconexión visible al volver | … | — |
 | Wi-Fi sin Internet: tiempo hasta «Sin conexión» (RNF-21: ≤ 5 s) | … | — |
 
 **No se pudo probar:** …

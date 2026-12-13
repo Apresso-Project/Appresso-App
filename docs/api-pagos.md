@@ -40,11 +40,16 @@ Respuesta **201** (pago registrado):
   "confirmadoPorNombre": "Ana Cajera",
   "identificadorOperacion": "3f2b6c1e-8d4a-4c55-9a0b-1d2e3f4a5b6c",
   "jornadaId": 2,
-  "comandaEstado": "CERRADA"
+  "comandaEstado": "CERRADA",
+  "clienteId": 8,
+  "clienteNombre": "Ana Pérez",
+  "clientePuntos": 3
 }
 ```
 
 `medio` es `EFECTIVO` o `TRANSFERENCIA`. `fecha` está en UTC.
+
+`clienteId`, `clienteNombre` y `clientePuntos` (7.2.1) solo traen valor si la comanda tiene un cliente vinculado. `clientePuntos` es su saldo **ya con el punto de este pago**, para que el personal se lo diga al cobrar. Sin cliente, o si el cliente suprimió sus datos (Ley 1581), los tres vienen en `null`. En un reintento (200) vienen igual, con el saldo vigente.
 
 ### Errores
 
@@ -68,7 +73,8 @@ La app muestra el `mensaje` del servidor y refresca el detalle de la comanda des
 1. Se crea el `Pago` (medio, valor, fecha y hora, usuario que lo confirmó). Una comanda solo admite un pago.
 2. Se crea un movimiento `PAGO` en el libro de caja con el **mismo medio** y valor.
 3. La comanda pasa a `CERRADA`, la mesa queda `DISPONIBLE` y se publica `COMANDA_ESTADO_CAMBIADO` por `/topic/comandas` (ver [`tiempo-real.md`](tiempo-real.md)), que ya trae el estado nuevo y el estado anterior.
-4. Queda un registro de auditoría `PAGO_REGISTRADO`.
+4. Si la comanda tiene un cliente vinculado, **le suma 1 punto de fidelidad** (RF-52, 7.2.1) y deja la auditoría `PUNTOS_SUMADOS` con el saldo anterior y el nuevo. Ver [`api-recompensas.md`](api-recompensas.md#acumulación-de-puntos-rf-52).
+5. Queda un registro de auditoría `PAGO_REGISTRADO`.
 
 Todo ocurre en una sola transacción: si algo falla, no queda nada a medias.
 

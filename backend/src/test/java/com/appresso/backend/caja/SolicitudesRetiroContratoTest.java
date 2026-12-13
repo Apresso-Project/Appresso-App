@@ -6,10 +6,12 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +52,7 @@ class SolicitudesRetiroContratoTest {
 	@Autowired UsuarioRepository usuarios;
 	@Autowired JornadaRepository jornadas;
 	@Autowired SolicitudRetiroService servicio;
+	@Autowired SolicitudRetiroRepository solicitudes;
 	@Autowired SaldoCajaService saldos;
 	@Autowired JwtService jwt;
 
@@ -107,6 +110,40 @@ class SolicitudesRetiroContratoTest {
 	private void assertSaldos(String efectivo) {
 		assertThat(saldos.saldos().efectivo()).as("efectivo").isEqualByComparingTo(efectivo);
 		assertThat(saldos.saldos().transferencias()).as("transferencias").isEqualByComparingTo(transferenciasIniciales);
+	}
+
+	@Test
+	void elListadoConservaUnaPendienteAnteriorAMasDeCienResueltas() throws Exception {
+		Instant fecha = Instant.parse("2026-11-01T00:00:00Z");
+		SolicitudRetiro antigua = nuevaParaListado(fecha);
+		solicitudes.save(antigua);
+		solicitudes.saveAll(IntStream.rangeClosed(1, 101).mapToObj(i -> {
+			SolicitudRetiro resuelta = nuevaParaListado(fecha.plusSeconds(i));
+			resuelta.setEstado(EstadoSolicitudRetiro.RECHAZADA);
+			resuelta.setFechaResolucion(resuelta.getFechaSolicitud());
+			resuelta.setResueltaPor(admin);
+			return resuelta;
+		}).toList());
+
+		for (Usuario lector : List.of(admin, cajero)) {
+			var respuesta = enviar(HttpMethod.GET, "/api/solicitudes-retiro", "", lector);
+			assertThat(respuesta.getStatus()).isEqualTo(200);
+			var listado = JsonPath.parse(respuesta.getContentAsString());
+			assertThat(listado.<List<Number>>read("$[?(@.estado == 'PENDIENTE')].id"))
+					.anyMatch(id -> id.longValue() == antigua.getId());
+			assertThat(listado.<List<?>>read("$[?(@.estado != 'PENDIENTE')]")).hasSize(100);
+		}
+	}
+
+	private SolicitudRetiro nuevaParaListado(Instant fecha) {
+		SolicitudRetiro solicitud = new SolicitudRetiro();
+		solicitud.setCajero(cajero);
+		solicitud.setValor(BigDecimal.TEN);
+		solicitud.setMotivo("Compra de hielo");
+		solicitud.setEstado(EstadoSolicitudRetiro.PENDIENTE);
+		solicitud.setFechaSolicitud(fecha);
+		solicitud.setIdentificadorOperacion(UUID.randomUUID());
+		return solicitud;
 	}
 
 	// ------------------------------------------------------------------ saldos

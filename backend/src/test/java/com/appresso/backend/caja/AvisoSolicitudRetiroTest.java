@@ -119,12 +119,12 @@ class AvisoSolicitudRetiroTest {
 		MensajePush m = mensaje.getValue();
 		assertThat(m.titulo()).isEqualTo("Solicitud de retiro");
 		assertThat(m.cuerpo()).isEqualTo(cajero.getNombre() + " pide $20.000. Motivo: Compra de hielo");
-		assertThat(m.canal()).isEqualTo(AvisoSolicitudRetiro.CANAL);
 		assertThat(m.datos()).containsEntry("tipo", "SOLICITUD_RETIRO")
+				.containsEntry("destinatarioId", admin.getId().toString())
 				.containsEntry("cajero", cajero.getNombre())
 				.containsEntry("valor", "20000")
 				.containsEntry("motivo", "Compra de hielo")
-				.containsKeys("solicitudId", "fechaSolicitud", "enviadoEn");
+				.containsKeys("solicitudId", "fechaSolicitud");
 	}
 
 	@Test

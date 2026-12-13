@@ -2,17 +2,16 @@ package com.appresso.app.push
 
 import android.util.Log
 import com.appresso.app.AppressoApp
-import com.appresso.app.R
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * Recibe los mensajes de FCM (6.3.2, RF-35).
  *
- * - Con la app **cerrada o en segundo plano**, Android muestra solo la notificación del backend y este
- *   servicio no se llama.
- * - Con la app **abierta**, FCM entrega el mensaje aquí: se muestra la notificación igual y la lista
- *   de solicitudes abierta se actualiza sola ([AvisosPush]).
+ * - FCM entrega los mensajes de solo datos a este servicio también en segundo plano.
+ * - La app muestra el aviso a la cuenta destinataria y actualiza la lista abierta ([AvisosPush]).
  * - Cuando FCM cambia el token del teléfono, se vuelve a registrar con la sesión actual.
  */
 class AvisosFirebaseService : FirebaseMessagingService() {
@@ -25,14 +24,15 @@ class AvisosFirebaseService : FirebaseMessagingService() {
 
     override fun onMessageReceived(mensaje: RemoteMessage) {
         val aviso = AvisoSolicitudRetiro.desde(mensaje.data) ?: return
-        aviso.enviadoEn?.let { enviado ->
-            // Medición de SCRUM-171: depende de que los relojes del servidor y del teléfono coincidan.
-            Log.i(ETIQUETA_MEDICION, "Aviso de la solicitud ${aviso.solicitudId} recibido ${System.currentTimeMillis() - enviado} ms después de enviarlo")
+        // FCM llama en un hilo de trabajo. Comprobar la sesión y publicar en el hilo principal
+        // evita que un cierre de sesión desde la interfaz se intercale entre ambas acciones.
+        runBlocking(Dispatchers.Main.immediate) {
+            if (!aviso.correspondeA(contenedor.almacenSesion.sesion.value)) return@runBlocking
+            if (NotificacionesRetiro.mostrar(this@AvisosFirebaseService, aviso)) {
+                Log.i(ETIQUETA_MEDICION, "Aviso de la solicitud ${aviso.solicitudId} publicado en ${System.currentTimeMillis()} ms UTC")
+            }
+            contenedor.avisos.llego(aviso)
         }
-        val titulo = mensaje.notification?.title ?: getString(R.string.push_titulo_solicitud)
-        val cuerpo = mensaje.notification?.body ?: getString(R.string.push_cuerpo_solicitud, aviso.cajero, aviso.motivo)
-        NotificacionesRetiro.mostrar(this, aviso, titulo, cuerpo)
-        contenedor.avisos.llego(aviso)
     }
 
     companion object {

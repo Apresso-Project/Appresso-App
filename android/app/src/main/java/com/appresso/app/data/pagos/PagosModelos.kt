@@ -17,7 +17,12 @@ data class PagoConfirmado(
     val fecha: Instant?,
     val confirmadoPorNombre: String,
     val identificadorOperacion: String,
+    /** El cliente de la comanda con su saldo ya actualizado (7.2.1), o null si no tenía cliente. */
+    val cliente: ClienteConPuntos? = null,
 )
+
+/** Cliente vinculado a la comanda pagada y sus puntos tras sumar el de este pago (RF-52). */
+data class ClienteConPuntos(val id: Long, val nombre: String, val puntos: Int)
 
 /**
  * Resultado de confirmar un pago, ya traducido de las respuestas del backend (200/201, 400, 401,

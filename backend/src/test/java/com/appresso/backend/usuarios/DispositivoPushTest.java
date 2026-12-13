@@ -63,12 +63,14 @@ class DispositivoPushTest {
 		enviar("/api/dispositivos-push", token, admin, true).andExpect(status().isNoContent());
 		enviar("/api/dispositivos-push", token, admin, true).andExpect(status().isNoContent());
 		assertThat(dispositivos.findAll().stream().filter(d -> d.getTokenFcm().equals(token))).hasSize(1);
-		assertThat(dispositivos.tokensDeRolActivo(Rol.ADMINISTRADOR)).contains(token);
+		assertThat(dispositivos.dispositivosDeRolActivo(Rol.ADMINISTRADOR))
+				.extracting(DispositivoPush::getTokenFcm).contains(token);
 
 		// El cajero inicia sesión en el mismo teléfono: deja de recibir lo del administrador.
 		enviar("/api/dispositivos-push", token, cajero, true).andExpect(status().isNoContent());
 		assertThat(dispositivos.findByTokenFcm(token).orElseThrow().getUsuario().getId()).isEqualTo(cajero.getId());
-		assertThat(dispositivos.tokensDeRolActivo(Rol.ADMINISTRADOR)).doesNotContain(token);
+		assertThat(dispositivos.dispositivosDeRolActivo(Rol.ADMINISTRADOR))
+				.extracting(DispositivoPush::getTokenFcm).doesNotContain(token);
 	}
 
 	@Test

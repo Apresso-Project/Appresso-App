@@ -14,4 +14,8 @@ interface ClientesApi {
 
     @GET("api/clientes/{documento}")
     suspend fun buscarPorDocumento(@Path("documento") documento: String): Response<Cliente>
+
+    /** Los datos y puntos del cliente que inició sesión (RF-55, 7.2.2). Solo el rol CLIENTE. */
+    @GET("api/clientes/yo")
+    suspend fun miCuenta(): Response<Cliente>
 }

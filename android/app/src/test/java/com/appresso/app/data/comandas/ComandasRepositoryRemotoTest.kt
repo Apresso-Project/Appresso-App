@@ -99,6 +99,24 @@ class ComandasRepositoryRemotoTest {
     }
 
     @Test
+    fun `el aviso consulta listas para entrega sin filtros del dia`() = runTest {
+        servidor.enqueue(
+            json(
+                200,
+                """[{"id":12,"mesaId":3,"mesaNombre":"Mesa 3","estado":"LISTA","total":6000.00,
+                    "fechaCreacion":"2026-11-26T14:00:00Z"}]""",
+            ),
+        )
+
+        val resultado = repositorio.listarListasParaEntrega() as ResultadoCatalogo.Exito
+
+        val solicitud = servidor.takeRequest()
+        assertEquals("GET", solicitud.method)
+        assertEquals("/api/comandas/listas", solicitud.path)
+        assertEquals(listOf(ComandaResumen(12, 3, "Mesa 3", EstadoComanda.LISTA, BigDecimal("6000.00"))), resultado.valor)
+    }
+
+    @Test
     fun `vincular envia un PUT por documento y recibe puntos y recompensas`() = runTest {
         servidor.enqueue(
             json(

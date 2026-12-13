@@ -69,22 +69,23 @@ class EnvioPushFcmTest {
 
 	@Test
 	@SuppressWarnings("unchecked")
-	void elCuerpoLlevaPrioridadAltaVigenciaDe24HorasCanalYDatos() throws Exception {
+	void elEnvioSoloLlevaDatosConPrioridadAltaVigenciaDe24HorasYSinColapso() throws Exception {
 		MensajePush mensaje = new MensajePush("Solicitud de retiro", "Carlos pide $20.000. Motivo: Hielo",
-				Map.of("tipo", "SOLICITUD_RETIRO", "valor", "20000"), "solicitudes_retiro", "solicitud-retiro-7");
+				Map.of("tipo", "SOLICITUD_RETIRO", "valor", "20000", "destinatarioId", "1"));
 
 		Map<String, Object> cuerpo = JSONObjectUtils.parse(EnvioPushFcm.cuerpoEnvio("token-123", mensaje));
 		Map<String, Object> m = (Map<String, Object>) cuerpo.get("message");
 
 		assertThat(m.get("token")).isEqualTo("token-123");
-		assertThat((Map<String, Object>) m.get("notification")).containsEntry("title", "Solicitud de retiro")
-				.containsEntry("body", "Carlos pide $20.000. Motivo: Hielo");
+		assertThat(m).doesNotContainKey("notification");
 		assertThat((Map<String, Object>) m.get("data")).containsEntry("tipo", "SOLICITUD_RETIRO")
-				.containsEntry("valor", "20000");
+				.containsEntry("valor", "20000")
+				.containsEntry("destinatarioId", "1")
+				.containsEntry("titulo", "Solicitud de retiro")
+				.containsEntry("cuerpo", "Carlos pide $20.000. Motivo: Hielo");
 		Map<String, Object> android = (Map<String, Object>) m.get("android");
 		assertThat(android).containsEntry("priority", "high").containsEntry("ttl", "86400s");
-		assertThat((Map<String, Object>) android.get("notification")).containsEntry("channel_id", "solicitudes_retiro")
-				.containsEntry("tag", "solicitud-retiro-7");
+		assertThat(android).doesNotContainKeys("notification", "collapse_key");
 	}
 
 	@Test

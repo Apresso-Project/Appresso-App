@@ -2,7 +2,7 @@
 
 **Criterio (6.3.2; RF-35, RNF-23):** cuando el cajero envía una solicitud de retiro, el teléfono del administrador recibe el aviso con el cajero, el valor y el motivo **en 5 segundos o menos**, en al menos el 95 % de los casos, **aunque la app esté cerrada**. Si el teléfono estaba sin conexión, **recibe el aviso al recuperarla** y la solicitud sigue pendiente en la app.
 
-> Las pruebas automáticas (`AvisoSolicitudRetiroTest`) comprueban que el backend entrega el aviso a FCM en menos de 3 s y a quién se lo entrega. Esta guía mide el recorrido completo hasta el teléfono, que depende de FCM y de la red, y solo se puede hacer en un dispositivo real.
+> Las pruebas automáticas verifican el envío a un proveedor simulado y su destinatario. Esta guía mide el recorrido completo hasta un teléfono real.
 
 > **Estado: pendiente de ejecutar en teléfono.** Completa la tabla de resultados del final con los datos de la prueba.
 
@@ -10,9 +10,9 @@
 
 | Dato | De dónde sale | Reloj |
 |---|---|---|
-| **Registrada** | La hora en que el backend respondió 201 a la solicitud. La escribe `backend/scripts/medir-push.ps1` | PC |
-| **Llegó** | La hora en que Android muestra la notificación en el teléfono del administrador | Teléfono |
-| **Demora** | Llegó − Registrada | PC y teléfono |
+| **Registrada** | `fechaSolicitud` de la respuesta del backend, convertida a milisegundos UTC por el script | Backend |
+| **Llegó** | Marca UTC de `MedicionPush` cuando la app publica el aviso | Teléfono |
+| **Demora** | Llegó − Registrada para la misma solicitud | Backend y teléfono |
 
 El backend además escribe en su consola, para cada solicitud, cuántos milisegundos pasaron entre registrarla y que FCM aceptara el aviso:
 
@@ -22,7 +22,7 @@ Solicitud de retiro 41: aviso aceptado por FCM para 1 de 1 teléfono(s) de admin
 
 Esa es la parte del servidor. El resto de la demora es FCM y la red del teléfono.
 
-**Relojes.** Como la demora compara el reloj del PC con el del teléfono, activa la **hora automática** en los dos antes de empezar. Si una demora sale negativa, los relojes no están sincronizados: corrígelos y repite.
+**Relojes.** Sincroniza el cliente Android y el equipo que ejecuta el backend. En el teléfono, activa la hora automática. Si el backend corre en Render, usa la marca UTC del servicio. Si una demora sale negativa, revisa la sincronización y repite la medición.
 
 ## Preparación
 
@@ -34,10 +34,10 @@ Esa es la parte del servidor. El resto de la demora es FCM y la red del teléfon
 6. Para leer la hora exacta de llegada, conecta el teléfono por USB con la depuración activada y, en el PC:
 
    ```powershell
-   adb logcat -v epoch | Select-String "com.appresso.app"
+   adb logcat -v epoch -s MedicionPush:I
    ```
 
-   Haz primero una prueba de un aviso para ver qué línea aparece en tu teléfono cuando llega (según el fabricante suele ser de `NotificationService` o de `FirebaseMessaging`, con `com.appresso.app`) y usa esa misma en todas las muestras. El primer número de la línea es la hora en segundos desde 1970, con milisegundos: multiplícalo por 1000 para compararlo con los milisegundos del script. Si no tienes el cable o no aparece ninguna línea útil, graba un video que muestre al mismo tiempo la consola del script y la pantalla del teléfono, y toma las horas de la grabación.
+   Haz primero una prueba de un aviso. La línea «Aviso de la solicitud N publicado en X ms UTC» trae el ID y la marca de tiempo para compararlos con el CSV. Comprueba también que el aviso aparezca en la bandeja del teléfono.
 
 ## Prueba 1 — App cerrada: el aviso llega en 5 s o menos
 
@@ -45,15 +45,15 @@ En el PC, desde la carpeta `backend`:
 
 ```powershell
 .\scripts\medir-push.ps1 -CorreoCajero cajero@appresso.test -ClaveCajero "<clave>" `
-    -CorreoAdmin admin@appresso.test -ClaveAdmin "<clave>" -Cantidad 20 -PausaSegundos 15 -Rechazar
+    -CorreoAdmin admin@appresso.test -ClaveAdmin "<clave>" -Cantidad 100 -PausaSegundos 6 -Rechazar
 ```
 
-- Envía 20 solicitudes de $1.000, una cada 15 s, y escribe la hora de cada una. Con `-Rechazar`, al final las rechaza: el saldo de la caja no cambia.
+- Envía 100 solicitudes de $1.000, separadas por al menos 6 s, y guarda la hora de registro de cada una. Con `-Rechazar`, al final las rechaza y el saldo de la caja se conserva.
 - Para cada aviso comprueba que la notificación muestra **el cajero, el valor y el motivo** («Medición push N»).
 - Toca uno de los avisos: debe abrir la app en **Solicitudes de retiro** con esa solicitud pendiente.
-- Completa `LlegoMs`, `DemoraMs` y `Cumple` en `medicion-push.csv` y la tabla de resultados.
+- Completa `LlegoMs`, `DemoraMs` y `Cumple` en `medicion-push.csv` y la tabla de resultados. Cuenta como incumplido todo aviso que no se vea o cuya demora supere 5 s.
 
-**Aceptación:** al menos 19 de 20 avisos (95 %) llegan en 5 s o menos, todos con cajero, valor y motivo.
+**Aceptación.** Al menos 95 de 100 avisos llegan en 5 s o menos, con cajero, valor y motivo.
 
 ## Prueba 2 — Sin conexión: el aviso llega al reconectarse
 
@@ -67,7 +67,11 @@ En el PC, desde la carpeta `backend`:
 
 ## Prueba 3 — App abierta
 
-Con la app del administrador abierta en **Solicitudes de retiro**, envía una solicitud. Debe aparecer la notificación y la solicitud nueva en la lista **sin tocar la pantalla**. Con la app abierta, `adb logcat -s MedicionPush` muestra además la demora medida por la propia app (`… recibido N ms después de enviarlo`).
+Con la app del administrador abierta en **Solicitudes de retiro**, envía una solicitud. Debe aparecer el aviso y la solicitud en la lista **sin tocar la pantalla**. Usa la misma marca UTC de `MedicionPush` para medirla.
+
+## Prueba 4 — Cierre de sesión sin conexión
+
+Inicia sesión como administrador y confirma que el teléfono recibe avisos. Activa el modo avión, cierra sesión y envía dos solicitudes desde otro equipo. Al reconectar, comprueba que se retiraron los avisos anteriores y que los nuevos no aparecen en ese teléfono sin sesión.
 
 ## Resultados
 
@@ -75,8 +79,9 @@ Fecha: ____ · Teléfono y versión de Android: ____ · Red: Wi-Fi / datos móvi
 
 | Prueba | Muestras | Dentro de 5 s | Máximo | Cumple |
 |---|---|---|---|---|
-| 1. App cerrada | /20 | | ms | |
+| 1. App cerrada | /100 | | ms | |
 | 2. Reconexión | /3 llegaron al reconectar | — | — | |
 | 3. App abierta | /1 | | ms | |
+| 4. Sesión cerrada | /2 descartados | — | — | |
 
 Adjunta `medicion-push.csv`, el registro de `adb logcat` y, si los hay, el video o las capturas en `docs/evidencias/`.

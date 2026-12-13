@@ -18,9 +18,9 @@ public interface DispositivoPushRepository extends JpaRepository<DispositivoPush
 
 	Optional<DispositivoPush> findByTokenFcm(String tokenFcm);
 
-	/** Los tokens de los dispositivos de las cuentas activas con ese rol (p. ej. los administradores, RF-35). */
-	@Query("select d.tokenFcm from DispositivoPush d where d.usuario.rol = :rol and d.usuario.activo = true")
-	List<String> tokensDeRolActivo(@Param("rol") Rol rol);
+	/** Los dispositivos y sus cuentas activas, para identificar al destinatario de cada aviso. */
+	@Query("select d from DispositivoPush d join fetch d.usuario u where u.rol = :rol and u.activo = true")
+	List<DispositivoPush> dispositivosDeRolActivo(@Param("rol") Rol rol);
 
 	/** Olvida un token que FCM ya no reconoce. */
 	@Transactional

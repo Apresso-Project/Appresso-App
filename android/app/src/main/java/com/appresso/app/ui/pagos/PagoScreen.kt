@@ -1,5 +1,6 @@
 package com.appresso.app.ui.pagos
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -17,17 +19,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.pagos.MedioPago
-import com.appresso.app.ui.PantallaProvisional
+import com.appresso.app.ui.componentes.CaramelSuave
+import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
 import com.appresso.app.ui.theme.Muted
 import com.appresso.app.ui.theme.Success
+import com.appresso.app.ui.theme.White
 
 /**
  * Confirmación de pago (SCRUM-110): resumen de la comanda, elección del medio (efectivo o
@@ -46,7 +51,7 @@ fun PagoScreen(
     modifier: Modifier = Modifier,
     onReintentarQr: () -> Unit = {},
 ) {
-    PantallaProvisional(titulo = stringResource(R.string.pago_titulo), modifier = modifier) {
+    MarcoSeccion(titulo = stringResource(R.string.pago_titulo), modifier = modifier) {
         val pagado = estado.pagado
         Column(
             modifier = Modifier
@@ -83,6 +88,21 @@ fun PagoScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = Ink,
                 )
+                // 7.2.1: el personal le dice al cliente cuántos puntos lleva.
+                pagado.cliente?.let { cliente ->
+                    Text(
+                        text = textoPuntosCliente(cliente.nombre, cliente.puntos),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Success,
+                    )
+                    if (!estado.yaEstabaRegistrado) {
+                        Text(
+                            text = stringResource(R.string.pago_punto_sumado),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Muted,
+                        )
+                    }
+                }
                 Text(
                     text = stringResource(R.string.pago_resumen_usuario, pagado.confirmadoPorNombre),
                     style = MaterialTheme.typography.bodyMedium,
@@ -138,18 +158,22 @@ fun PagoScreen(
                     )
                     estado.medios.forEach { medio ->
                         val habilitado = estado.puedeElegirMedio
+                        val seleccionado = estado.medio == medio
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (seleccionado) CaramelSuave else White)
                                 .selectable(
-                                    selected = estado.medio == medio,
+                                    selected = seleccionado,
                                     enabled = habilitado,
                                     role = Role.RadioButton,
                                     onClick = { onSeleccionarMedio(medio) },
-                                ),
+                                )
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RadioButton(selected = estado.medio == medio, onClick = null, enabled = habilitado)
+                            RadioButton(selected = seleccionado, onClick = null, enabled = habilitado)
                             Text(
                                 text = etiquetaDe(medio),
                                 style = MaterialTheme.typography.bodyLarge,

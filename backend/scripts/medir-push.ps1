@@ -2,8 +2,8 @@
 Medición del aviso push de solicitudes de retiro en un teléfono real (entregable 6.3.2, SCRUM-171).
 
 Inicia sesión como cajero y envía solicitudes de retiro de prueba, una cada -PausaSegundos, contra el
-backend REAL. Por cada una escribe la hora exacta (milisegundos desde 1970, reloj de este PC) en que el
-backend la registró. Esa hora se compara con la hora en que el aviso aparece en el teléfono del
+backend REAL. Por cada una escribe la hora de registro devuelta por el servidor (milisegundos UTC).
+Esa hora se compara con la hora en que la app publica el aviso en el teléfono del
 administrador (ver docs/medicion-push.md). Al final guarda las horas en un CSV como evidencia.
 
 Con -Rechazar, al terminar el administrador rechaza las solicitudes de prueba: no queda ninguna
@@ -14,15 +14,15 @@ instalada, sesión iniciada al menos una vez (registra el teléfono) y notificac
 
 Uso (desde la carpeta backend, en PowerShell):
   .\scripts\medir-push.ps1 -CorreoCajero cajero@appresso.test -ClaveCajero "..." `
-      -CorreoAdmin admin@appresso.test -ClaveAdmin "..." -Cantidad 10 -PausaSegundos 15 -Rechazar
+      -CorreoAdmin admin@appresso.test -ClaveAdmin "..." -Cantidad 100 -PausaSegundos 6 -Rechazar
 #>
 param(
     [Parameter(Mandatory = $true)] [string] $CorreoCajero,
     [Parameter(Mandatory = $true)] [string] $ClaveCajero,
     [string] $CorreoAdmin,
     [string] $ClaveAdmin,
-    [int] $Cantidad = 10,
-    [int] $PausaSegundos = 15,
+    [ValidateRange(1, 10000)] [int] $Cantidad = 100,
+    [ValidateRange(0, 3600)] [int] $PausaSegundos = 6,
     [switch] $Rechazar,
     [string] $UrlBase = 'http://localhost:8080',
     [string] $Salida = 'medicion-push.csv'
@@ -57,18 +57,22 @@ for ($i = 1; $i -le $Cantidad; $i++) {
     } | ConvertTo-Json
     $r = Invoke-RestMethod -Uri "$UrlBase/api/solicitudes-retiro" -Method Post -ContentType 'application/json; charset=utf-8' `
         -Headers @{ Authorization = "Bearer $tokenCajero" } -Body $cuerpo
-    $registrada = [DateTimeOffset]::Now
+    $registrada = if ($r.fechaSolicitud -is [string]) {
+        [DateTimeOffset]::Parse($r.fechaSolicitud, [Globalization.CultureInfo]::InvariantCulture)
+    } else {
+        [DateTimeOffset]$r.fechaSolicitud
+    }
     $resultados += [pscustomobject]@{
         Numero = $i
         SolicitudId = $r.id
         Motivo = $r.motivo
         RegistradaMs = $registrada.ToUnixTimeMilliseconds()
-        RegistradaHora = $registrada.ToString('HH:mm:ss.fff')
+        RegistradaHora = $registrada.ToUniversalTime().ToString('HH:mm:ss.fff')
         LlegoMs = ''
         DemoraMs = ''
         Cumple = ''
     }
-    Write-Host ("{0,2}. Solicitud {1} registrada a las {2} ({3} ms)" -f $i, $r.id, $registrada.ToString('HH:mm:ss.fff'), $registrada.ToUnixTimeMilliseconds())
+    Write-Host ("{0,3}. Solicitud {1} registrada a las {2} UTC ({3} ms)" -f $i, $r.id, $registrada.ToUniversalTime().ToString('HH:mm:ss.fff'), $registrada.ToUnixTimeMilliseconds())
     if ($i -lt $Cantidad) { Start-Sleep -Seconds $PausaSegundos }
 }
 
@@ -84,7 +88,7 @@ if ($Rechazar) {
                 -ContentType 'application/json; charset=utf-8' -Headers @{ Authorization = "Bearer $tokenAdmin" } `
                 -Body '{"decision":"RECHAZADA"}' | Out-Null
         } catch {
-            # 409: ya se decidió desde el teléfono durante la prueba.
+            if ($_.Exception.Response.StatusCode -ne 409) { throw }
             Write-Host "La solicitud $($s.SolicitudId) ya estaba resuelta; se deja como está."
         }
     }

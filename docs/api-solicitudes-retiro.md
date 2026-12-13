@@ -51,7 +51,7 @@ Respuesta **201**:
 
 - `?estado=PENDIENTE` (opcional): `PENDIENTE`, `APROBADA` o `RECHAZADA`. Otro valor responde 400 `La solicitud no tiene un formato válido.`
 - El **administrador** ve las de todos los cajeros; el **cajero**, solo las suyas.
-- Devuelve las 100 más recientes, de la más nueva a la más antigua, con los mismos campos de la respuesta anterior.
+- Devuelve todas las pendientes y hasta las 100 resueltas más recientes. Si se filtra por un estado resuelto, devuelve hasta 100 de ese estado. El orden es de la solicitud más nueva a la más antigua y se conservan los campos de la respuesta anterior.
 
 ## Aprobar o rechazar una solicitud (SCRUM-164)
 
@@ -147,9 +147,9 @@ Las solicitudes rechazadas o pendientes no aparecen aquí porque no movieron din
 Cuando un cajero registra una solicitud **nueva** (no un reintento), el backend envía una notificación push a los teléfonos de **todas las cuentas de administrador activas** (RF-35). Usa Firebase Cloud Messaging (FCM), API HTTP v1.
 
 - **Cuándo:** después del commit, en otro hilo (`AvisoSolicitudRetiro`). La respuesta al cajero no espera el envío.
-- **Qué muestra el teléfono:** título `Solicitud de retiro` y cuerpo `Carlos Cajero pide $20.000. Motivo: Compra de hielo`. Android la muestra **aunque la app esté cerrada**, en el canal `solicitudes_retiro`.
-- **Datos que lee la app** (`data`): `tipo` = `SOLICITUD_RETIRO`, `solicitudId`, `cajero`, `valor`, `motivo`, `fechaSolicitud` y `enviadoEn` (milisegundos del servidor al enviar, para medir la demora, SCRUM-171).
-- **Sin conexión:** la notificación vive **24 horas** en FCM con prioridad alta. Si el teléfono del administrador está sin internet, la recibe al reconectarse.
+- **Qué muestra el teléfono:** título `Solicitud de retiro` y cuerpo `Carlos Cajero pide $20.000. Motivo: Compra de hielo`. La app publica el aviso en el canal `solicitudes_retiro`, también en segundo plano, después de comprobar que la sesión vigente corresponde al administrador destinatario.
+- **Datos que lee la app** (`data`): `tipo` = `SOLICITUD_RETIRO`, `solicitudId`, `destinatarioId`, `cajero`, `valor`, `motivo`, `fechaSolicitud`, `titulo` y `cuerpo`.
+- **Sin conexión:** el mensaje de solo datos lleva prioridad alta y una vigencia de **24 horas**. FCM puede entregar por separado las solicitudes que se acumularon durante la desconexión.
 - **Si no llega** (teléfono apagado más de 24 h, permiso de notificaciones negado, FCM caído): la solicitud sigue `PENDIENTE` y visible en la app hasta que se apruebe o se rechace. La notificación es un aviso, no el registro.
 - Los tokens que FCM ya no reconoce (app desinstalada) se borran solos.
 
@@ -163,7 +163,7 @@ Cuando un cajero registra una solicitud **nueva** (no un reintento), el backend 
 
 Respuesta **204**. Repetirlo no duplica nada. Un token pertenece a **la última cuenta que inició sesión en ese teléfono**: si el cajero inicia sesión en el teléfono que usaba el administrador, ese teléfono deja de recibir los avisos del administrador.
 
-`POST /api/dispositivos-push/baja` con el mismo cuerpo — al cerrar sesión. Solo borra el token si es de la cuenta de la sesión. Respuesta **204** (también si no existía).
+`POST /api/dispositivos-push/baja` con el mismo cuerpo — al cerrar sesión. Solo borra el token si es de la cuenta de la sesión. Respuesta **204** (también si no existía). Si la baja falla, la sesión local termina de inmediato y los avisos recibidos para la cuenta anterior se descartan en el teléfono.
 
 | Código | Mensaje | Cuándo |
 |---|---|---|
@@ -183,7 +183,7 @@ Para obtenerla: consola de Firebase → ⚙️ Configuración del proyecto → *
 - **Formulario del cajero (SCRUM-167).** «Solicitudes de retiro» → *Nueva solicitud de retiro*. Usa el mismo formulario de «Caja» (`MovimientoScreen` con `TipoMovimiento.SOLICITUD_RETIRO`): valor y motivo, cada error debajo de su campo (también los que devuelve el servidor en `campos.motivo`) y una pregunta antes de enviar que recuerda que el saldo no cambia hasta la aprobación. El intento se guarda cifrado antes de enviarlo (`AlmacenMovimientosCaja`): si no hay respuesta clara, *Reintentar* reenvía los mismos datos con el mismo identificador y el servidor no crea otra solicitud. Llamada: `CajaApi.solicitarRetiro` y `CajaRepository.solicitarRetiro`.
 - **Pendientes y decisión del administrador (SCRUM-168).** El administrador entra a «Solicitudes de retiro» y ve primero las **pendientes** de todos los cajeros, de la más antigua a la más nueva, cada una con valor, motivo, cajero, fecha y su estado escrito (no solo con color). *Aprobar* y *Rechazar* siempre preguntan antes («¿Aprobar el retiro de $20.000 que pidió Carlos?») y avisan que la decisión no se puede cambiar. Debajo están las **resueltas**, con quién decidió y cuándo. Si el servidor responde 409 (otro administrador ya la resolvió o el efectivo no alcanza), la app muestra su mensaje y vuelve a pedir la lista. Si no hay respuesta clara, avisa que no se sabe si se aplicó y recarga: decidir otra vez es seguro porque una solicitud resuelta responde 409 y no descuenta dos veces. El **cajero** ve en la misma sección el estado de las suyas. La lista se pide al entrar, al volver a la app y al volver del formulario. Código: `SolicitudesRetiroApi`, `SolicitudesRetiroRepository`, `SolicitudesRetiroViewModel` y `ListaSolicitudesRetiro`.
 - **Aviso push e historial (SCRUM-169).**
-  - *Aviso:* al iniciar sesión, la app registra el teléfono (`RegistroDispositivo`, `PUT /api/dispositivos-push`) y, al cerrar sesión, lo da de baja. Desde Android 13 le pide al administrador el permiso de notificaciones. Con la app **cerrada o en segundo plano**, Android muestra la notificación del backend en el canal «Solicitudes de retiro». Con la app **abierta**, `AvisosFirebaseService` la muestra igual y la lista de solicitudes, si está abierta, se actualiza sola. Tocar la notificación abre «Solicitudes de retiro» (si no hay sesión, después del login). Firebase se configura sin el plugin `google-services` (ver `android/README.md`).
+  - *Aviso:* `AvisosFirebaseService` comprueba la cuenta antes de mostrar cada aviso, tanto en primer plano como en segundo plano. Si la lista está abierta, se actualiza. Al salir o cambiar de cuenta se retiran los avisos publicados. Tocar el aviso abre «Solicitudes de retiro» para el administrador. Firebase se configura sin el plugin `google-services` (ver `android/README.md`).
   - *Historial:* «Caja» → *Historial de movimientos* (`HistorialCajaScreen`, `GET /api/caja/movimientos`). Cada movimiento muestra tipo y medio, valor con su signo escrito (+ suma, − resta), concepto, fecha y hora y quién lo registró. En los retiros aprobados dice «Solicitado por» el cajero y «Autorizado por» el administrador. Tocar uno abre el detalle con todos sus datos, incluida la comanda del pago o la solicitud del retiro. Se carga por páginas de 30 con *Ver más*.
 
 ## Pruebas (SCRUM-170)

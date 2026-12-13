@@ -91,4 +91,9 @@ private fun PagoDto.aPago() = PagoConfirmado(
     },
     confirmadoPorNombre = confirmadoPorNombre,
     identificadorOperacion = identificadorOperacion,
+    cliente = if (clienteId != null && clientePuntos != null) {
+        ClienteConPuntos(clienteId, clienteNombre.orEmpty(), clientePuntos)
+    } else {
+        null
+    },
 )

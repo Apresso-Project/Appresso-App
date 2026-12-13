@@ -11,8 +11,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Datos para crear una comanda: la mesa, al menos un producto y, opcionalmente, el cliente y la
- * recompensa de descuento que se le aplica (el descuento exige cliente).
+ * Datos para crear una comanda: la mesa, al menos un producto y el cliente opcional.
+ * El campo recompensaId queda reservado para el flujo de canje de 7.3.1.
  */
 public record ComandaCrearRequest(
 		@NotNull(message = "La mesa es obligatoria") Long mesaId,

@@ -13,6 +13,12 @@ El código está en `backend/src/main/java/com/appresso/backend/caja/` (`QrPagoC
 
 **Ver el QR no crea ningún registro ni cambia ningún saldo.** No hay pasarela de pagos: la verificación del comprobante es visual y manual.
 
+## Imagen fija incluida en el APK
+
+Guarda el PNG oficial de la cuenta del establecimiento en `android/app/src/main/assets/qr_pago.png` y vuelve a compilar el APK. Cobros muestra esa imagen directamente al elegir **Transferencia**, con el mismo límite de 2 MB. Para cambiarla, reemplaza el PNG y vuelve a distribuir el APK.
+
+Las compilaciones que no incluyen el PNG siguen usando la configuración del backend descrita a continuación.
+
 ## Consultar el QR
 
 `GET /api/caja/qr`. Pueden usarlo el mesero, el cajero y el administrador. El cocinero y el cliente reciben 403 y sin sesión responde 401.

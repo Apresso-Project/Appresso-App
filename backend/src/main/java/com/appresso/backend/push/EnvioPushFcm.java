@@ -30,9 +30,8 @@ import com.nimbusds.jose.util.JSONObjectUtils;
  * contenido se escribe en la consola para poder probar el flujo en local; en otro perfil solo se
  * registra un aviso.
  * <p>
- * Cada notificación lleva prioridad alta y vive 24 horas en FCM: si el teléfono está sin conexión, la
- * recibe al reconectarse (RF-35, RNF-23). Como trae título y cuerpo, Android la muestra aunque la app
- * esté cerrada.
+ * Cada mensaje lleva solo datos, prioridad alta y una vigencia de 24 horas. FCM puede conservar
+ * mensajes de distintas solicitudes durante la desconexión. La app decide cuáles puede mostrar.
  */
 @Component
 public class EnvioPushFcm implements EnvioPush {
@@ -105,22 +104,11 @@ public class EnvioPushFcm implements EnvioPush {
 
 	/** El cuerpo de la petición de envío de la API HTTP v1. */
 	static String cuerpoEnvio(String tokenDispositivo, MensajePush m) {
-		Map<String, Object> notificacionAndroid = new LinkedHashMap<>();
-		notificacionAndroid.put("channel_id", m.canal());
-		if (m.etiqueta() != null) {
-			notificacionAndroid.put("tag", m.etiqueta());
-		}
-		Map<String, Object> android = new LinkedHashMap<>();
-		android.put("priority", "high");
-		android.put("ttl", VIGENCIA);
-		android.put("notification", notificacionAndroid);
-
-		Map<String, Object> mensaje = new LinkedHashMap<>();
-		mensaje.put("token", tokenDispositivo);
-		mensaje.put("notification", Map.of("title", m.titulo(), "body", m.cuerpo()));
-		mensaje.put("data", m.datos());
-		mensaje.put("android", android);
-		return JSONObjectUtils.toJSONString(Map.of("message", mensaje));
+		Map<String, String> datos = new LinkedHashMap<>(m.datos());
+		datos.put("titulo", m.titulo());
+		datos.put("cuerpo", m.cuerpo());
+		return JSONObjectUtils.toJSONString(Map.of("message", Map.of(
+				"token", tokenDispositivo, "data", datos, "android", Map.of("priority", "high", "ttl", VIGENCIA))));
 	}
 
 	private HttpResponse<String> publicar(String tokenDispositivo, MensajePush mensaje, String acceso)
