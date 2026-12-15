@@ -105,12 +105,13 @@ El cierre se atiende uno tras otro con los ingresos y retiros manuales (`Jornada
 
 **Límite conocido:** un cobro (`POST /api/pagos/...`) que empieza justo mientras se cierra puede quedar anotado en la jornada que se está cerrando, porque `PagoService` toma la jornada abierta sin bloquearla. Para cerrarlo del todo, `JornadaActualService.obtenerOAbrir` debería bloquear la jornada; se dejó fuera para no tocar el módulo de pagos en este entregable.
 
-## Dependencia con 6.3.2 (solicitudes de retiro)
+## Relación con 6.3.2 (solicitudes de retiro)
 
-Este entregable **no depende del código de 6.3.2**: no usa sus endpoints, tablas ni migraciones (no hay migración nueva; las columnas del cierre ya estaban en `V1`). Cuando 6.3.2 se integre:
+El backend del cierre **no depende del código de 6.3.2**: no usa sus endpoints, tablas ni migraciones (no hay migración nueva; las columnas del cierre ya estaban en `V1`). Con 6.3.2 ya integrado en `main`:
 
-- El cajero que quiera retirar usa su formulario de solicitud. Si el administrador la aprueba después del cierre, el retiro se descuenta del efectivo que quedó en caja (la jornada siguiente parte del saldo final, no solo de la base), así que no falla por saldo insuficiente.
-- En la app, la pantalla de cierre del cajero ya indica que el retiro se pide con una solicitud; se puede agregar un botón que abra esa sección.
+- El cajero que quiera retirar usa la solicitud de retiro. En la app, la pantalla de cierre del cajero tiene el botón **«Enviar una solicitud de retiro»**, junto a la nota del formulario y en el resultado del cierre si queda excedente en caja; abre la sección «Solicitudes de retiro».
+- Si el administrador aprueba la solicitud después del cierre, el retiro se descuenta del efectivo que quedó en caja (la jornada siguiente parte del saldo final, no solo de la base), así que no falla por saldo insuficiente.
+- Una solicitud aprobada **antes** del cierre ya es un retiro de la jornada: aparece en los egresos del informe.
 
 ## Ejemplos
 

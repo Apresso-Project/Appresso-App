@@ -22,6 +22,8 @@ fun CierreJornadaRoute(
     repositorio: CierreJornadaRepository,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Abre las solicitudes de retiro (6.3.2). Solo para el cajero; null si no aplica. */
+    onSolicitarRetiro: (() -> Unit)? = null,
 ) {
     val viewModel: CierreJornadaViewModel = viewModel(
         key = "caja-cierre-$token-$visita",
@@ -40,5 +42,6 @@ fun CierreJornadaRoute(
         onReintentar = viewModel::cargar,
         onVolver = onVolver,
         modifier = modifier,
+        onSolicitarRetiro = onSolicitarRetiro,
     )
 }

@@ -202,7 +202,7 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
 
                     is Destino.Seccion -> {
                         BackHandler { abierta = null }
-                        Seccion(destino, contenedor, token = sesion?.token, onVolver = { abierta = null })
+                        Seccion(destino, contenedor, token = sesion?.token, onVolver = { abierta = null }, onAbrir = { abierta = it })
                     }
                 }
             }
@@ -384,10 +384,16 @@ private fun PantallasPublicas(contenedor: ContenedorApp) {
 
 /**
  * La pantalla de cada sección. Las que aún no tienen módulo son provisionales; cada módulo reemplaza
- * la suya con su caso.
+ * la suya con su caso. [onAbrir] pasa a otra sección (p. ej. del cierre a las solicitudes de retiro).
  */
 @Composable
-private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: String?, onVolver: () -> Unit) {
+private fun Seccion(
+    destino: Destino.Seccion,
+    contenedor: ContenedorApp,
+    token: String?,
+    onVolver: () -> Unit,
+    onAbrir: (Opcion) -> Unit = {},
+) {
     when (destino.opcion) {
         // Solo el administrador gestiona el catálogo; el mesero y el cliente ven el menú de solo
         // lectura desde su propia opción (Opcion.MENU).
@@ -496,6 +502,14 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
                     visita = "$visitaSeccion-$visitasCierre",
                     puedeRetirar = puede(destino.rol, Accion.REGISTRAR_RETIRO),
                     repositorio = cierre,
+                    // El cajero no retira al cerrar: pide el retiro con una solicitud (6.3.2).
+                    onSolicitarRetiro = if (!puede(destino.rol, Accion.REGISTRAR_RETIRO) &&
+                        puedeVer(destino.rol, Opcion.SOLICITUDES_RETIRO)
+                    ) {
+                        { onAbrir(Opcion.SOLICITUDES_RETIRO) }
+                    } else {
+                        null
+                    },
                     onVolver = if (puedeOperar) {
                         { enCierre = false }
                     } else {

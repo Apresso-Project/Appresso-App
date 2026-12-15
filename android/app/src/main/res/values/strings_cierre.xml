@@ -22,6 +22,7 @@
     <string name="cierre_retiro">Retiro del excedente (opcional)</string>
     <string name="cierre_retiro_ejemplo">Ejemplo: 120000</string>
     <string name="cierre_nota_cajero">Si necesitas retirar efectivo, envía una solicitud de retiro al administrador. El cierre solo registra la base.</string>
+    <string name="cierre_solicitar_retiro">Enviar una solicitud de retiro</string>
     <string name="cierre_boton">Cerrar jornada</string>
     <string name="cierre_cerrando">Cerrando…</string>
     <string name="cierre_volver">Volver</string>

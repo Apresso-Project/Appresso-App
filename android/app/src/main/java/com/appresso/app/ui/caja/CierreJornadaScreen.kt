@@ -40,12 +40,8 @@ import com.appresso.app.ui.theme.Muted
 import com.appresso.app.ui.theme.Success
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
-private val FORMATO_FECHA_HORA = DateTimeFormatter.ofPattern("dd/MM/yyyy h:mm a")
-
-private fun fechaHora(instante: Instant): String = instante.atZone(ZoneId.systemDefault()).format(FORMATO_FECHA_HORA)
+// `fechaHora` es la de SolicitudesRetiroScreen (6.3.2): las pantallas de caja muestran las fechas igual.
 
 /**
  * Cierre de la jornada de caja (6.5.1): totales por medio de pago, base (y retiro del administrador)
@@ -62,6 +58,8 @@ fun CierreJornadaScreen(
     onReintentar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Abre las solicitudes de retiro (6.3.2). Solo para el cajero; null si no aplica. */
+    onSolicitarRetiro: (() -> Unit)? = null,
 ) {
     MarcoSeccion(titulo = stringResource(R.string.cierre_titulo), modifier = modifier) {
         Column(
@@ -74,7 +72,7 @@ fun CierreJornadaScreen(
         ) {
             val cerrado = estado.cerrado
             if (cerrado != null) {
-                Cerrado(cerrado, estado.puedeRetirar, onVolver)
+                Cerrado(cerrado, estado.puedeRetirar, onVolver, onSolicitarRetiro)
                 return@Column
             }
             when (val carga = estado.carga) {
@@ -93,7 +91,7 @@ fun CierreJornadaScreen(
                 }
                 is CargaJornada.Abierta -> {
                     Totales(carga.resumen)
-                    Formulario(estado, onBaseChange, onRetiroChange)
+                    Formulario(estado, onBaseChange, onRetiroChange, onSolicitarRetiro)
                     Button(
                         onClick = onCerrar,
                         enabled = !estado.enviando,
@@ -170,7 +168,12 @@ private fun Fila(etiqueta: String, valor: BigDecimal, signo: String = "", destac
 }
 
 @Composable
-private fun Formulario(estado: CierreUiState, onBaseChange: (String) -> Unit, onRetiroChange: (String) -> Unit) {
+private fun Formulario(
+    estado: CierreUiState,
+    onBaseChange: (String) -> Unit,
+    onRetiroChange: (String) -> Unit,
+    onSolicitarRetiro: (() -> Unit)?,
+) {
     CampoTexto(
         etiqueta = stringResource(R.string.cierre_base),
         placeholder = stringResource(R.string.cierre_base_ejemplo),
@@ -195,6 +198,11 @@ private fun Formulario(estado: CierreUiState, onBaseChange: (String) -> Unit, on
         )
     } else {
         Text(stringResource(R.string.cierre_nota_cajero), style = MaterialTheme.typography.bodyMedium, color = Muted)
+        if (onSolicitarRetiro != null) {
+            TextButton(onClick = onSolicitarRetiro, enabled = estado.editable) {
+                Text(stringResource(R.string.cierre_solicitar_retiro))
+            }
+        }
     }
     ErrorGeneral(estado)
 }
@@ -205,7 +213,12 @@ private fun ErrorGeneral(estado: CierreUiState) {
 }
 
 @Composable
-private fun Cerrado(cierre: CierreJornada, puedeRetirar: Boolean, onVolver: () -> Unit) {
+private fun Cerrado(
+    cierre: CierreJornada,
+    puedeRetirar: Boolean,
+    onVolver: () -> Unit,
+    onSolicitarRetiro: (() -> Unit)?,
+) {
     Text(stringResource(R.string.cierre_listo_titulo), style = MaterialTheme.typography.titleLarge, color = Success)
     Text(
         stringResource(R.string.cierre_listo_por, cierre.cerradaPor, fechaHora(cierre.fechaCierre)),
@@ -229,6 +242,11 @@ private fun Cerrado(cierre: CierreJornada, puedeRetirar: Boolean, onVolver: () -
             style = MaterialTheme.typography.bodyMedium,
             color = Ink,
         )
+        if (!puedeRetirar && onSolicitarRetiro != null) {
+            OutlinedButton(onClick = onSolicitarRetiro, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cierre_solicitar_retiro))
+            }
+        }
     }
     Button(
         onClick = onVolver,
