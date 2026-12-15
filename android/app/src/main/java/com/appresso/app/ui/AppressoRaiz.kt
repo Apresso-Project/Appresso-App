@@ -40,6 +40,7 @@ import com.appresso.app.data.remote.EventoRed
 import com.appresso.app.permisos.Accion
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.cliente.ClienteApp
+import com.appresso.app.ui.caja.CierreJornadaRoute
 import com.appresso.app.ui.clientes.ClientesRoute
 import com.appresso.app.ui.recompensas.NivelesRoute
 import com.appresso.app.ui.recompensas.NivelesViewModel
@@ -435,20 +436,48 @@ private fun Seccion(destino: Destino.Seccion, contenedor: ContenedorApp, token: 
             qrRepositorio = contenedor.qrPagoRepository,
         )
 
-        // El cajero también entra a «Caja» (para el cierre de la jornada, aún sin módulo), pero los
-        // ingresos, los retiros directos y el saldo son solo del administrador (RF-32, RF-33).
+        // El cajero entra a «Caja» para cerrar la jornada (6.5.1). Los ingresos, los retiros directos y
+        // el saldo son solo del administrador (RF-32, RF-33), que abre el cierre desde su sección.
         Opcion.CAJA -> {
             val puedeOperar = listOf(Accion.VER_SALDOS, Accion.REGISTRAR_INGRESO, Accion.REGISTRAR_RETIRO)
                 .all { puede(destino.rol, it) }
+            val puedeCerrar = puede(destino.rol, Accion.CERRAR_CAJA)
+            // Cada visita a la sección y cada apertura del cierre muestran los totales del momento.
+            val visitaSeccion = rememberSaveable(token) { UUID.randomUUID().toString() }
+            var visitasCierre by rememberSaveable(token) { mutableIntStateOf(0) }
+            var enCierre by rememberSaveable(token) { mutableStateOf(false) }
             val ingreso = remember(contenedor, token, puedeOperar) {
                 token?.takeIf { puedeOperar }?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.INGRESO) }
             }
             val retiro = remember(contenedor, token, puedeOperar) {
                 token?.takeIf { puedeOperar }?.let { contenedor.movimientosCaja.paraCuenta(it, TipoMovimiento.RETIRO) }
             }
-            if (token != null && ingreso != null && retiro != null) {
+            if (token != null && puedeCerrar && (enCierre || !puedeOperar)) {
+                val cierre = remember(contenedor, token) { contenedor.cierreJornadaRepository(token) }
+                CierreJornadaRoute(
+                    token = token,
+                    visita = "$visitaSeccion-$visitasCierre",
+                    puedeRetirar = puede(destino.rol, Accion.REGISTRAR_RETIRO),
+                    repositorio = cierre,
+                    onVolver = if (puedeOperar) {
+                        { enCierre = false }
+                    } else {
+                        onVolver
+                    },
+                )
+            } else if (token != null && ingreso != null && retiro != null) {
                 val repositorio = remember(contenedor, token) { contenedor.cajaRepository(token) }
-                CajaRoute(token, repositorio, ingreso, retiro, onVolver)
+                CajaRoute(
+                    token, repositorio, ingreso, retiro, onVolver,
+                    onCerrarJornada = if (puedeCerrar) {
+                        {
+                            visitasCierre++
+                            enCierre = true
+                        }
+                    } else {
+                        null
+                    },
+                )
             } else {
                 SeccionProvisionalScreen(opcion = destino.opcion, onVolver = onVolver)
             }

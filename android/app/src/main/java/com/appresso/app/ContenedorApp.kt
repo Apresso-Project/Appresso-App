@@ -21,6 +21,9 @@ import com.appresso.app.data.cocina.CocinaRepository
 import com.appresso.app.data.comandas.ComandasRepository
 import com.appresso.app.data.comandas.ComandasRepositoryRemoto
 import com.appresso.app.data.remote.ComandasApi
+import com.appresso.app.data.caja.CierreJornadaRepository
+import com.appresso.app.data.caja.CierreJornadaRepositoryRemoto
+import com.appresso.app.data.remote.JornadasApi
 import com.appresso.app.data.cocina.CocinaRepositoryRemoto
 import com.appresso.app.data.menu.MenuRepository
 import com.appresso.app.data.menu.MenuRepositoryRemoto
@@ -120,6 +123,10 @@ class ContenedorApp(
     val misDatosRepository: MisDatosRepository by lazy {
         MisDatosRepositoryRemoto(retrofit.create(MisDatosApi::class.java))
     }
+
+    /** Cierre de la jornada de caja del cajero y del administrador (6.5.1). */
+    fun cierreJornadaRepository(token: String): CierreJornadaRepository =
+        CierreJornadaRepositoryRemoto(retrofit.create(JornadasApi::class.java), TokenSesionSolicitud(token))
 
     private val conexionesTiempoReal = mutableMapOf<String, ConexionTiempoReal>()
 

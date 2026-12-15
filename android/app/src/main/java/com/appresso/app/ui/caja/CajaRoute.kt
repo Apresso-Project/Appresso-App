@@ -48,6 +48,8 @@ fun CajaRoute(
     retiroPendiente: MovimientoPendiente,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Abre el cierre de la jornada (6.5.1); null si el rol no puede cerrar. */
+    onCerrarJornada: (() -> Unit)? = null,
 ) {
     var abierto by rememberSaveable(token) { mutableStateOf<TipoMovimiento?>(null) }
     // Los formularios siguen a la sesión. Los intentos pendientes siguen a la cuenta.
@@ -95,6 +97,11 @@ fun CajaRoute(
         ) {
             TarjetaSeccion(color = CaramelSuave) {
                 SaldoEfectivo(estadoSaldo, onReintentar = saldo::cargar)
+            }
+            if (onCerrarJornada != null) {
+                OutlinedButton(onClick = onCerrarJornada, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.cierre_abrir))
+                }
             }
             Text(
                 text = stringResource(R.string.caja_instruccion),
