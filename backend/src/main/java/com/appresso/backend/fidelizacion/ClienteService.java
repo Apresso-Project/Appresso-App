@@ -1,6 +1,5 @@
 package com.appresso.backend.fidelizacion;
 
-import com.appresso.backend.caja.PagoRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -114,11 +113,10 @@ public class ClienteService {
 	private final AuthService autenticacion;
 	private final PasswordEncoder codificador;
 	private final Clock reloj;
-	private final PagoRepository pagos;
 
 	public ClienteService(ClienteRepository clientes, UsuarioRepository usuarios, RegistroAuditoriaRepository auditoria,
 			CodigoRecuperacionRepository codigos, DispositivoPushRepository dispositivos, AuthService autenticacion,
-			PasswordEncoder codificador, Clock reloj, PagoRepository pagos) {
+			PasswordEncoder codificador, Clock reloj) {
 		this.clientes = clientes;
 		this.usuarios = usuarios;
 		this.auditoria = auditoria;
@@ -127,7 +125,6 @@ public class ClienteService {
 		this.autenticacion = autenticacion;
 		this.codificador = codificador;
 		this.reloj = reloj;
-		this.pagos = pagos;
 	}
 
 	@Transactional
@@ -184,24 +181,14 @@ public class ClienteService {
 
 	@Transactional(readOnly = true)
 	public ClienteRespuesta buscarPorDocumento(String documento) {
-		return clientes.findByDocumento(DocumentoIdentidad.normalizar(documento))
-				.map(this::respuesta)
+		return clientes.respuestaPorDocumento(DocumentoIdentidad.normalizar(documento))
 				.orElseThrow(ClienteNoEncontradoException::new);
-	}
-
-	/**
-	 * Saldo vigente (7.2.2): se lee de la base en cada consulta, sin caché, así que ya incluye el punto
-	 * del último pago confirmado.
-	 */
-	private ClienteRespuesta respuesta(Cliente c) {
-		return ClienteRespuesta.desde(c, pagos.countByComandaClienteId(c.getId()));
 	}
 
 	/** El registro de cliente de la cuenta que inició sesión (RF-55). */
 	@Transactional(readOnly = true)
 	public ClienteRespuesta miCuenta(Long usuarioId) {
-		return clientes.findByUsuarioId(usuarioId)
-				.map(this::respuesta)
+		return clientes.respuestaPorUsuario(usuarioId)
 				.orElseThrow(ClienteNoEncontradoException::new);
 	}
 

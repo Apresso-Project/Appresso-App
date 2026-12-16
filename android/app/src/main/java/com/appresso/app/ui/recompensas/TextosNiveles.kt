@@ -46,7 +46,6 @@ fun textoDe(error: ErrorCampoNivel): String = when (error) {
     ErrorCampoNivel.PorcentajeFueraDeRango -> stringResource(R.string.niv_error_porcentaje)
     ErrorCampoNivel.DebeSerMayorQueCero -> stringResource(R.string.niv_error_mayor_cero)
     is ErrorCampoNivel.FueraDeRango -> stringResource(R.string.niv_error_rango, error.minimo, error.maximo)
-    ErrorCampoNivel.CostoMayorQueUmbral -> stringResource(R.string.niv_error_costo_umbral)
     ErrorCampoNivel.UmbralRepetido -> stringResource(R.string.niv_error_umbral_repetido)
     ErrorCampoNivel.FechaInvalida -> stringResource(R.string.niv_error_fecha)
     ErrorCampoNivel.FechasAlReves -> stringResource(R.string.niv_error_fechas_al_reves)

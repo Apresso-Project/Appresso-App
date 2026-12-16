@@ -63,6 +63,17 @@ class MisPuntosViewModelTest {
     }
 
     @Test
+    fun `si el servidor omite los pedidos pagados no se supone que sea la primera compra`() {
+        repo.respuestas += ResultadoBusqueda.Encontrado(Cliente(7, "Ana", "Pérez", "1234567890", 0))
+        val vm = MisPuntosViewModel(repo)
+
+        vm.cargar()
+
+        assertEquals(0, vm.estado.value.cliente!!.puntos)
+        assertFalse(vm.estado.value.sinPedidosPagados)
+    }
+
+    @Test
     fun `con puntos en cero tras un canje no se muestra el mensaje de primer pedido`() {
         repo.respuestas += ResultadoBusqueda.Encontrado(ana(0, 4))
         val vm = MisPuntosViewModel(repo)

@@ -30,7 +30,6 @@ sealed interface ErrorCampoNivel {
     data object PorcentajeFueraDeRango : ErrorCampoNivel
     data object DebeSerMayorQueCero : ErrorCampoNivel
     data class FueraDeRango(val minimo: Int, val maximo: Int) : ErrorCampoNivel
-    data object CostoMayorQueUmbral : ErrorCampoNivel
     data object UmbralRepetido : ErrorCampoNivel
     data object FechaInvalida : ErrorCampoNivel
     data object FechasAlReves : ErrorCampoNivel
@@ -176,7 +175,7 @@ class NivelesViewModel(
     fun onDescripcionChange(v: String) = cambiar(CampoNivel.DESCRIPCION) { it.copy(descripcion = v) }
     fun onValorChange(v: String) = cambiar(CampoNivel.VALOR) { it.copy(valor = v) }
     fun onProductoChange(id: Long) = cambiar(CampoNivel.PRODUCTO) { it.copy(productoId = id) }
-    fun onPuntosMinimosChange(v: String) = cambiar(CampoNivel.PUNTOS_MINIMOS, CampoNivel.COSTO_PUNTOS) { it.copy(puntosMinimos = v) }
+    fun onPuntosMinimosChange(v: String) = cambiar(CampoNivel.PUNTOS_MINIMOS) { it.copy(puntosMinimos = v) }
     fun onCostoPuntosChange(v: String) = cambiar(CampoNivel.COSTO_PUNTOS) { it.copy(costoPuntos = v) }
     fun onUsoUnicoChange(v: Boolean) = cambiar() { it.copy(usoUnico = v) }
     fun onVigenteDesdeChange(v: String) = cambiar(CampoNivel.VIGENTE_DESDE, CampoNivel.VIGENTE_HASTA) { it.copy(vigenteDesde = v) }
@@ -323,7 +322,6 @@ class NivelesViewModel(
                 f.costoPuntos.isBlank() -> errores[CampoNivel.COSTO_PUNTOS] = ErrorCampoNivel.Obligatorio
                 costo == null || costo < 0 || costo > MAX_PUNTOS ->
                     errores[CampoNivel.COSTO_PUNTOS] = ErrorCampoNivel.FueraDeRango(0, MAX_PUNTOS)
-                umbral != null && costo > umbral -> errores[CampoNivel.COSTO_PUNTOS] = ErrorCampoNivel.CostoMayorQueUmbral
             }
             val desde = leerFecha(f.vigenteDesde)
             val hasta = leerFecha(f.vigenteHasta)

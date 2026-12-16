@@ -23,7 +23,6 @@ import jakarta.persistence.EntityNotFoundException;
  * <ul>
  * <li>El umbral es único entre los niveles <b>activos</b>: "Ya existe un nivel para este umbral de
  * puntos." (409). Uno desactivado no estorba, pero no se puede reactivar si choca.</li>
- * <li>El costo no puede superar el umbral: quien alcanza el nivel siempre puede canjearlo.</li>
  * <li>Porcentaje entre 1 y 100; descuento en pesos mayor que cero; el producto gratis debe existir
  * y estar activo.</li>
  * <li>"La fecha de fin debe ser posterior a la de inicio." si la vigencia está al revés.</li>
@@ -79,6 +78,7 @@ public class RecompensaService {
 
 	@Transactional
 	public RecompensaRespuesta crear(RecompensaRequest solicitud, Long actorId) {
+		recompensas.bloquearEscritura();
 		Recompensa r = new Recompensa();
 		aplicar(r, solicitud, null);
 		recompensas.save(r);
@@ -88,6 +88,7 @@ public class RecompensaService {
 
 	@Transactional
 	public RecompensaRespuesta editar(Long id, RecompensaRequest solicitud, Long actorId) {
+		recompensas.bloquearEscritura();
 		Recompensa r = buscar(id);
 		aplicar(r, solicitud, id);
 		auditar(actorId, "RECOMPENSA_EDITADA", r);
@@ -97,6 +98,7 @@ public class RecompensaService {
 	/** Idempotente. */
 	@Transactional
 	public RecompensaRespuesta desactivar(Long id, Long actorId) {
+		recompensas.bloquearEscritura();
 		Recompensa r = buscar(id);
 		if (r.isActiva()) {
 			r.setActiva(false);
@@ -108,6 +110,7 @@ public class RecompensaService {
 	/** Idempotente. Si otro nivel activo ya tiene ese umbral, 409. */
 	@Transactional
 	public RecompensaRespuesta activar(Long id, Long actorId) {
+		recompensas.bloquearEscritura();
 		Recompensa r = buscar(id);
 		if (!r.isActiva()) {
 			exigirUmbralLibre(r.getPuntosMinimos(), id);
@@ -145,10 +148,6 @@ public class RecompensaService {
 					.filter(Producto::isActivo)
 					.orElseThrow(() -> new RecompensaInvalidaException("productoGratisId",
 							"El producto no existe o está desactivado"));
-		}
-		if (s.costoPuntos() > s.puntosMinimos()) {
-			throw new RecompensaInvalidaException("costoPuntos",
-					"El costo en puntos no puede superar los puntos mínimos del nivel");
 		}
 		if (s.vigenteDesde() != null && s.vigenteHasta() != null && s.vigenteHasta().isBefore(s.vigenteDesde())) {
 			throw new RecompensaInvalidaException("vigenteHasta", FECHAS_AL_REVES);

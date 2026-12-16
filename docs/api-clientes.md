@@ -101,9 +101,10 @@ Solo para el cliente (RF-55). Responde lo mismo que la búsqueda, con sus propio
 ### Consulta de puntos (7.2.2)
 
 - `puntos` es el saldo **vigente**: se lee de la base en cada consulta, sin caché, así que ya incluye el punto del último pago confirmado ([`api-recompensas.md`](api-recompensas.md#acumulación-de-puntos-rf-52)).
-- `pedidosPagados` es cuántas comandas suyas se han pagado. En `0`, la app del cliente muestra un mensaje para animarlo a hacer su primer pedido. No se usa `puntos == 0` porque los puntos pueden volver a 0 tras un canje (7.3.1).
+- `puntos` y `pedidosPagados` se leen en una misma consulta. El cliente ve el mensaje de primer pedido cuando el servidor confirma `pedidosPagados: 0`. Si un backend anterior omite ese campo, se muestra el saldo disponible.
 - Quién ve qué: el cliente, solo los suyos (`/yo`); el mesero y el administrador, los de cualquier cliente buscándolo por documento. Cajero y cocinero: 403 en las dos rutas. El personal no puede usar `/yo` (403) ni el cliente buscar a otros (403).
 - En la app: **Mis puntos de fidelidad** (cliente) y **Clientes** (mesero y administrador). Las dos consultan al servidor cada vez que se abren o se pide actualizar.
+- Para medir en el teléfono, confirma un cobro de una comanda vinculada. Mide desde que el cliente abre **Puntos** y desde que el mesero pulsa **Buscar** hasta que cada vista muestra el saldo del último pago. El criterio de la EDT es menos de 2 s en ambas vistas.
 
 ## Eliminar mis datos — `POST /api/clientes/yo/eliminacion`
 

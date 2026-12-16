@@ -7,6 +7,7 @@ import com.appresso.app.data.remote.CambioEstadoDto
 import com.appresso.app.data.remote.CancelarComandaDto
 import com.appresso.app.data.remote.ComandaDto
 import com.appresso.app.data.remote.ComandasApi
+import com.appresso.app.data.remote.ComandaResumenDto
 import com.appresso.app.data.remote.CrearComandaDto
 import com.appresso.app.data.remote.CrearMesaDto
 import com.appresso.app.data.remote.ItemComandaDto
@@ -37,9 +38,10 @@ class ComandasRepositoryRemoto(private val api: ComandasApi) : ComandasRepositor
         ejecutarConsulta({ api.confirmar(id) }) { it.aComanda() }
 
     override suspend fun listarDelDia(estado: EstadoComanda?, mesaId: Long?): ResultadoCatalogo<List<ComandaResumen>> =
-        ejecutarConsulta({ api.listarDelDia(estado?.name, mesaId) }) { filas ->
-            filas.map { ComandaResumen(it.id, it.mesaId, it.mesaNombre, estadoComanda(it.estado), it.total) }
-        }
+        ejecutarConsulta({ api.listarDelDia(estado?.name, mesaId) }) { filas -> filas.map { it.aResumen() } }
+
+    override suspend fun listarListasParaEntrega(): ResultadoCatalogo<List<ComandaResumen>> =
+        ejecutarConsulta({ api.listarListasParaEntrega() }) { filas -> filas.map { it.aResumen() } }
 
     override suspend fun vincularCliente(id: Long, documento: String): ResultadoCatalogo<ClienteVinculado?> =
         ejecutarConsulta(
@@ -72,6 +74,9 @@ class ComandasRepositoryRemoto(private val api: ComandasApi) : ComandasRepositor
             it.aComanda()
         }
 }
+
+private fun ComandaResumenDto.aResumen() =
+    ComandaResumen(id, mesaId, mesaNombre, estadoComanda(estado), total)
 
 /** Un estado desconocido se muestra como ocupada: así nadie intenta abrir una comanda en ella. */
 private fun MesaDto.aMesa() = Mesa(

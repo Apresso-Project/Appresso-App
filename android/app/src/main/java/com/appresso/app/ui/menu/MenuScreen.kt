@@ -3,57 +3,78 @@ package com.appresso.app.ui.menu
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.menu.Disponibilidad
+import com.appresso.app.data.menu.MenuCategoria
 import com.appresso.app.data.menu.MenuProducto
-import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.catalogo.ImagenProducto
+import com.appresso.app.ui.componentes.BarraBusqueda
+import com.appresso.app.ui.componentes.BotonAtras
+import com.appresso.app.ui.componentes.CaramelSuave
+import com.appresso.app.ui.componentes.EncabezadoOnda
+import com.appresso.app.ui.componentes.Linea
+import com.appresso.app.ui.componentes.PestanaTexto
+import com.appresso.app.ui.componentes.TextoAdvertencia
+import com.appresso.app.ui.theme.AppressoTheme
 import com.appresso.app.ui.theme.Caramel
+import com.appresso.app.ui.theme.Cream
 import com.appresso.app.ui.theme.Error
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.Muted
 import com.appresso.app.ui.theme.Success
+import com.appresso.app.ui.theme.Warning
 import com.appresso.app.ui.theme.White
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
 
 /**
- * Menú de solo lectura (SCRUM-91): una lista vertical de productos agrupados por categoría, cada
- * uno con imagen, descripción, precio y existencias, más un filtro por categoría. No tiene botones
- * de edición: solo dibuja lo que entrega [MenuViewModel].
+ * Menú de solo lectura (SCRUM-91): encabezado espresso con buscador, pestañas por categoría y una
+ * lista vertical de productos agrupados por categoría, cada uno con imagen, descripción, precio y
+ * existencias. No tiene botones de edición: solo dibuja lo que entrega [MenuViewModel].
+ *
+ * La búsqueda por nombre es solo de la pantalla ([filtrarPorBusqueda]); no pide nada al servidor.
  */
 @Composable
 fun MenuScreen(
@@ -62,23 +83,58 @@ fun MenuScreen(
     onReintentar: () -> Unit,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    mostrarExistencias: Boolean = true,
 ) {
-    PantallaProvisional(titulo = stringResource(R.string.menu_titulo), modifier = modifier) {
-        OutlinedButton(
-            onClick = onVolver,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.5.dp, Espresso),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.menu_volver), style = MaterialTheme.typography.titleMedium) }
+    var busqueda by rememberSaveable { mutableStateOf("") }
+    val visibles = remember(estado.visibles, busqueda) { filtrarPorBusqueda(estado.visibles, busqueda) }
+    val hayMenu = estado.categorias.isNotEmpty()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Cream),
+    ) {
+        EncabezadoOnda {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BotonAtras(descripcion = stringResource(R.string.menu_volver), onClick = onVolver)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Cream.copy(alpha = 0.75f),
+                    )
+                    Text(
+                        text = stringResource(R.string.menu_titulo),
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = Cream,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+            }
+            if (hayMenu) {
+                Spacer(Modifier.padding(top = 16.dp))
+                BarraBusqueda(
+                    valor = busqueda,
+                    onCambio = { busqueda = it },
+                    placeholder = stringResource(R.string.menu_buscar),
+                    descripcionBorrar = stringResource(R.string.menu_buscar_borrar),
+                )
+            }
+        }
 
         // Con una sola categoría el filtro no aporta nada.
-        if (estado.categorias.size > 1) FiltroCategorias(estado, onFiltrar)
+        if (estado.categorias.size > 1) PestanasCategorias(estado, onFiltrar)
 
-        if (estado.desactualizado) MensajeConBorde(stringResource(R.string.menu_desactualizado))
+        if (estado.desactualizado) {
+            MensajeConBorde(
+                stringResource(R.string.menu_desactualizado),
+                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
 
         when {
-            estado.cargando && estado.categorias.isEmpty() -> Centrado {
+            estado.cargando && !hayMenu -> Centrado {
                 val descripcion = stringResource(R.string.menu_cargando)
                 CircularProgressIndicator(
                     color = Caramel,
@@ -89,7 +145,7 @@ fun MenuScreen(
                 )
             }
 
-            estado.error != null && estado.categorias.isEmpty() -> Centrado {
+            estado.error != null && !hayMenu -> Centrado {
                 MensajeConBorde(textoDe(estado.error))
                 OutlinedButton(
                     onClick = onReintentar,
@@ -100,53 +156,75 @@ fun MenuScreen(
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
 
-            estado.categorias.isEmpty() -> Centrado {
-                Text(
-                    stringResource(R.string.menu_vacio),
-                    color = Ink,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center,
-                )
+            !hayMenu -> Centrado { TextoCentrado(stringResource(R.string.menu_vacio)) }
+
+            visibles.isEmpty() -> Centrado {
+                TextoCentrado(stringResource(R.string.menu_buscar_sin_resultados, busqueda.trim()))
             }
 
-            else -> LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            else -> ListaProductos(
+                categorias = visibles,
+                // Con una sola categoría filtrada, la pestaña ya dice cuál es.
+                conTitulos = estado.filtroCategoriaId == null,
+                mostrarExistencias = mostrarExistencias,
                 modifier = Modifier.weight(1f),
-            ) {
-                estado.visibles.forEach { categoria ->
-                    item(key = "categoria-${categoria.id}") {
-                        Text(
-                            text = categoria.nombre,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = Espresso,
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .semantics { heading() },
-                        )
-                    }
-                    items(categoria.productos, key = { "producto-${it.id}" }) { TarjetaMenuProducto(it) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListaProductos(
+    categorias: List<MenuCategoria>,
+    conTitulos: Boolean,
+    mostrarExistencias: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding(),
+    ) {
+        categorias.forEach { categoria ->
+            if (conTitulos) {
+                item(key = "categoria-${categoria.id}") {
+                    Text(
+                        text = categoria.nombre,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Espresso,
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .semantics { heading() },
+                    )
                 }
+            }
+            items(categoria.productos, key = { "producto-${it.id}" }) {
+                TarjetaMenuProducto(it, mostrarExistencias = mostrarExistencias)
             }
         }
     }
 }
 
 @Composable
-private fun FiltroCategorias(estado: MenuUiState, onFiltrar: (Long?) -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
+private fun PestanasCategorias(estado: MenuUiState, onFiltrar: (Long?) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        FilterChip(
-            selected = estado.filtroCategoriaId == null,
-            onClick = { onFiltrar(null) },
-            label = { Text(stringResource(R.string.menu_filtro_todas)) },
-        )
-        estado.categorias.forEach { categoria ->
-            FilterChip(
-                selected = estado.filtroCategoriaId == categoria.id,
+        item(key = "todas") {
+            PestanaTexto(
+                texto = stringResource(R.string.menu_filtro_todas),
+                activa = estado.filtroCategoriaId == null,
+                onClick = { onFiltrar(null) },
+            )
+        }
+        items(estado.categorias, key = { it.id }) { categoria ->
+            PestanaTexto(
+                texto = categoria.nombre,
+                activa = estado.filtroCategoriaId == categoria.id,
                 onClick = { onFiltrar(categoria.id) },
-                label = { Text(categoria.nombre) },
             )
         }
     }
@@ -157,7 +235,9 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
     Column(
         modifier = Modifier
             .weight(1f)
-            .fillMaxWidth(),
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = contenido,
@@ -165,12 +245,27 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 }
 
 @Composable
-private fun MensajeConBorde(texto: String) {
+private fun TextoCentrado(texto: String) {
+    Text(
+        texto,
+        color = Ink,
+        style = MaterialTheme.typography.bodyLarge,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(White)
+            .padding(vertical = 32.dp, horizontal = 16.dp),
+    )
+}
+
+@Composable
+internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
     Text(
         text = texto,
         color = Ink,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(White)
@@ -180,25 +275,39 @@ private fun MensajeConBorde(texto: String) {
 }
 
 @Composable
-private fun TarjetaMenuProducto(producto: MenuProducto) {
+internal fun TarjetaMenuProducto(
+    producto: MenuProducto,
+    modifier: Modifier = Modifier,
+    mostrarExistencias: Boolean = true,
+) {
     val forma = RoundedCornerShape(16.dp)
     Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
             .clip(forma)
             .background(White)
-            .padding(16.dp),
+            .border(1.dp, Linea, forma)
+            .padding(10.dp),
     ) {
-        ImagenProducto(url = producto.imagenUrl, nombre = producto.nombre, lado = 88.dp)
+        ImagenProducto(url = producto.imagenUrl, nombre = producto.nombre, lado = 96.dp)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-            Text(producto.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
-            producto.descripcion?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink)
+            Text(
+                producto.nombre,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+            )
+            producto.descripcion?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted,
+                )
             }
-            Text(formatoPesos(producto.precio), style = MaterialTheme.typography.titleMedium, color = Espresso)
-            IndicadorExistencias(producto)
+            Spacer(Modifier.padding(top = 2.dp))
+            Text(formatoPesos(producto.precio), style = MaterialTheme.typography.titleLarge, color = Espresso)
+            if (mostrarExistencias) IndicadorExistencias(producto)
         }
     }
 }
@@ -207,12 +316,19 @@ private fun TarjetaMenuProducto(producto: MenuProducto) {
 @Composable
 private fun IndicadorExistencias(producto: MenuProducto) {
     val pocas = producto.disponibilidad == Disponibilidad.POCAS_UNIDADES
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (pocas) CaramelSuave else Success.copy(alpha = 0.10f))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
         Box(
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (pocas) Caramel else Success),
+                .background(if (pocas) Warning else Success),
         )
         Text(
             text = stringResource(
@@ -220,13 +336,13 @@ private fun IndicadorExistencias(producto: MenuProducto) {
                 producto.existencias,
             ),
             style = MaterialTheme.typography.labelLarge,
-            color = if (pocas) Ink else Success,
+            color = if (pocas) TextoAdvertencia else Success,
         )
     }
 }
 
 @Composable
-private fun textoDe(error: ErrorMenu): String = when (error) {
+internal fun textoDe(error: ErrorMenu): String = when (error) {
     ErrorMenu.SinConexion -> stringResource(R.string.error_sin_conexion)
     ErrorMenu.ErrorDelServidor -> stringResource(R.string.cat_error_servidor)
     is ErrorMenu.SinPermiso -> error.mensajeServidor ?: stringResource(R.string.error_prohibido)
@@ -239,4 +355,34 @@ internal fun formatoPesos(valor: BigDecimal): String {
         maximumFractionDigits = 2
     }
     return "$ " + formato.format(valor)
+}
+
+private val menuDemo = listOf(
+    MenuCategoria(
+        1, "Café",
+        listOf(
+            MenuProducto(1, "Capuchino", "Espresso doble con leche texturizada y canela.", BigDecimal(7500), null, 30, Disponibilidad.DISPONIBLE),
+            MenuProducto(2, "Latte de vainilla", "Espresso, leche y jarabe de vainilla de la casa.", BigDecimal(8500), null, 4, Disponibilidad.POCAS_UNIDADES),
+        ),
+    ),
+    MenuCategoria(
+        2, "Panadería",
+        listOf(MenuProducto(3, "Pandebono", "Recién horneado, con queso costeño.", BigDecimal(2500), null, 25, Disponibilidad.DISPONIBLE)),
+    ),
+)
+
+@Preview(name = "Menú", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun MenuPreview() {
+    AppressoTheme {
+        MenuScreen(estado = MenuUiState(categorias = menuDemo), onFiltrar = {}, onReintentar = {}, onVolver = {})
+    }
+}
+
+@Preview(name = "Menú · error", showBackground = true, widthDp = 360, heightDp = 800)
+@Composable
+private fun MenuErrorPreview() {
+    AppressoTheme {
+        MenuScreen(estado = MenuUiState(error = ErrorMenu.SinConexion), onFiltrar = {}, onReintentar = {}, onVolver = {})
+    }
 }

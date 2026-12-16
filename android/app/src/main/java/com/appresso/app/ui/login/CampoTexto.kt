@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.appresso.app.ui.theme.Caramel
@@ -32,7 +35,7 @@ import com.appresso.app.ui.theme.White
 @Composable
 internal fun CampoTexto(
     etiqueta: String,
-    placeholder: String,
+    placeholder: String?,
     valor: String,
     onValorChange: (String) -> Unit,
     teclado: KeyboardOptions,
@@ -49,20 +52,19 @@ internal fun CampoTexto(
             text = etiqueta,
             style = MaterialTheme.typography.labelLarge,
             color = Ink,
+            modifier = Modifier.clearAndSetSemantics { },
         )
         OutlinedTextField(
             value = valor,
             onValueChange = onValorChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = etiqueta },
             singleLine = true,
             // Mientras se espera la respuesta no se puede editar, pero el campo se ve igual.
             readOnly = soloLectura,
             isError = error != null,
             shape = RoundedCornerShape(12.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
-            placeholder = {
-                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Muted)
-            },
+            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyLarge, color = Muted) } },
             leadingIcon = icono?.let {
                 { Icon(painterResource(it), contentDescription = null, tint = Color.Unspecified) }
             },

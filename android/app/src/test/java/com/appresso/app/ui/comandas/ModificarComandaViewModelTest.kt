@@ -46,18 +46,26 @@ class ModificarComandaViewModelTest {
     // ---------------------------------------------------------------- qué se puede hacer en cada estado
 
     @Test
-    fun `pendiente se puede cancelar y las comandas enviadas admiten modificaciones hasta que se cierran`() {
+    fun `solo enviada y en preparacion permiten agregar productos`() {
         val pendiente = abrir(EstadoComanda.PENDIENTE, lineaLatte).estado.value
         assertFalse(pendiente.puedeAgregarAGuardada)
         assertFalse(pendiente.puedeQuitarLineas)
         assertTrue(pendiente.puedeCancelar)
 
-        for (estado in listOf(EstadoComanda.ENVIADA, EstadoComanda.EN_PREPARACION, EstadoComanda.LISTA)) {
+        for (estado in listOf(EstadoComanda.ENVIADA, EstadoComanda.EN_PREPARACION)) {
             val e = abrir(estado, lineaLatte).estado.value
             assertTrue(e.puedeAgregarAGuardada)
             assertTrue(e.puedeQuitarLineas)
             assertTrue(e.puedeCancelar)
         }
+        val lista = abrir(EstadoComanda.LISTA, lineaLatte)
+        assertFalse(lista.estado.value.puedeAgregarAGuardada)
+        assertTrue(lista.estado.value.puedeQuitarLineas)
+        assertTrue(lista.estado.value.puedeCancelar)
+        lista.empezarAAgregar()
+        assertEquals(PasoComanda.DETALLE, lista.estado.value.paso)
+        assertTrue(comandas.agregados.isEmpty())
+
         val cerrada = abrir(EstadoComanda.CERRADA, lineaLatte).estado.value
         assertFalse(cerrada.puedeAgregarAGuardada)
         assertFalse(cerrada.puedeQuitarLineas)
@@ -74,7 +82,7 @@ class ModificarComandaViewModelTest {
 
         assertEquals(sinLineas, vm.estado.value.guardada)
         assertTrue(vm.estado.value.puedeCancelar)
-        assertTrue(vm.estado.value.puedeAgregarAGuardada)
+        assertFalse(vm.estado.value.puedeAgregarAGuardada)
         assertFalse(vm.estado.value.puedeQuitarLineas)
     }
 

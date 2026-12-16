@@ -10,8 +10,8 @@ data class Cliente(
     val apellido: String,
     val documento: String,
     val puntos: Int = 0,
-    /** Comandas suyas ya pagadas (7.2.2). En 0 se le anima a hacer su primer pedido. */
-    val pedidosPagados: Long = 0,
+    /** El servidor puede omitir este dato. Cero indica que todavía no hay pedidos pagados. */
+    val pedidosPagados: Long? = null,
 )
 
 /** Resultado de buscar un cliente, ya traducido de las respuestas del backend. */

@@ -33,6 +33,15 @@ public interface ComandaRepository extends JpaRepository<Comanda, Long> {
 	List<ComandaResumenRespuesta> listarDelDia(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
 			@Param("estado") EstadoComanda estado, @Param("mesaId") Long mesaId);
 
+	@Query("""
+			select new com.appresso.backend.comandas.ComandaResumenRespuesta(
+				c.id, m.id, m.nombre, c.estado, c.total, c.fechaCreacion)
+			from Comanda c join c.mesa m
+			where c.estado = :estado
+			order by c.fechaCreacion desc, c.id desc
+			""")
+	List<ComandaResumenRespuesta> listarPorEstado(@Param("estado") EstadoComanda estado);
+
 	/**
 	 * Comandas en los estados dados con su mesa, sus productos y el nombre de cada producto en una sola
 	 * consulta (sin una por comanda). De la más antigua a la más reciente por hora de envío; el id

@@ -13,7 +13,7 @@ public interface JornadaRepository extends JpaRepository<Jornada, Long> {
 	/** La última jornada, abierta o cerrada. */
 	Optional<Jornada> findFirstByOrderByFechaAperturaDesc();
 
-	/** Serializa la apertura provisional aunque aún no haya ninguna jornada. */
+	/** Serializa la apertura provisional, aunque aún no haya ninguna jornada, y los ingresos y retiros manuales. */
 	@Query(value = "select id from control_apertura_jornada where id = 1 for update", nativeQuery = true)
 	int bloquearApertura();
 

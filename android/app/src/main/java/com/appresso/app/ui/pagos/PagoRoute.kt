@@ -32,6 +32,7 @@ fun PagoRoute(
         onSeleccionarMedio = viewModel::seleccionarMedio,
         onConfirmar = viewModel::pedirConfirmacion,
         onActualizar = viewModel::cargarComanda,
+        onReintentarQr = viewModel::reintentarQr,
         onVolver = onVolver,
         modifier = modifier,
     )

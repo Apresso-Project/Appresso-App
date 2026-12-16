@@ -11,6 +11,7 @@ fun MenuRoute(
     viewModel: MenuViewModel,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    mostrarExistencias: Boolean = true,
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
 
@@ -20,5 +21,6 @@ fun MenuRoute(
         onReintentar = viewModel::cargar,
         onVolver = onVolver,
         modifier = modifier,
+        mostrarExistencias = mostrarExistencias,
     )
 }

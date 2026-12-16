@@ -95,6 +95,18 @@ class ClientesRepositoryRemotoTest {
     }
 
     @Test
+    fun `mis puntos acepta un saldo cero cuando el servidor aún omite los pedidos pagados`() = runTest {
+        servidor.enqueue(
+            json(200, """{"id":7,"nombre":"Ana","apellido":"Pérez","documento":"1234567890","puntos":0}"""),
+        )
+
+        assertEquals(
+            ResultadoBusqueda.Encontrado(Cliente(7, "Ana", "Pérez", "1234567890", 0)),
+            repositorio.misPuntos(),
+        )
+    }
+
+    @Test
     fun `mis puntos sin registro de cliente o con otro rol`() = runTest {
         servidor.enqueue(json(404, """{"mensaje":"Cliente no encontrado"}"""))
         servidor.enqueue(json(403, """{"mensaje":"No tienes permiso para realizar esta acción."}"""))

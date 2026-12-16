@@ -19,7 +19,7 @@ import jakarta.persistence.EntityNotFoundException;
  * Errores del módulo de pagos con el formato de toda la API: {@code { "mensaje", "campos"? }}.
  * Los 401 y 403 los responde la seguridad antes de llegar aquí.
  */
-@RestControllerAdvice(assignableTypes = PagoController.class)
+@RestControllerAdvice(assignableTypes = { PagoController.class, QrPagoController.class })
 public class PagoExceptionHandler {
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

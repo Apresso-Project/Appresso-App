@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -324,7 +325,11 @@ class ComandasControllerTest {
 		Cliente cliente = cliente(100);
 		Cliente otro = cliente(100);
 		Recompensa recompensa = recompensa(TipoRecompensa.DESCUENTO_VALOR, "500", null, null);
-		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), cliente.getId(), recompensa.getId())));
+		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), cliente.getId(), null)));
+		Comanda conDescuento = comandas.findById(id).orElseThrow();
+		conDescuento.setRecompensa(recompensa);
+		conDescuento.setDescuento(new BigDecimal("500"));
+		conDescuento.setTotal(conDescuento.getSubtotal().subtract(conDescuento.getDescuento()));
 		Comanda cerrada = comandaDeListado(mesa(), mesero, EstadoComanda.CERRADA, reloj.instant());
 		enviar(put("/api/comandas/{id}/cliente", id)).andExpect(status().isUnauthorized());
 		for (Usuario sinPermiso : new Usuario[] { cajero, cocinero, clienteApp }) {
@@ -589,25 +594,12 @@ class ComandasControllerTest {
 	}
 
 	@Test
-	void unDescuentoPorPorcentajeAutorizadoSeRefleja() throws Exception {
-		Cliente cliente = cliente(250);
-		LocalDate hoy = LocalDate.now(reloj);
-		Recompensa diez = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.minusDays(2), hoy.plusDays(2));
-		// subtotal 9.000,00 · descuento 10 % = 900,00 · total 8.100,00
-		ResultActions r = crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 2, null), cliente.getId(), diez.getId()))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.clienteId").value(cliente.getId()));
-		assertThat(numero(r, "$.subtotal")).isEqualByComparingTo("9000.00");
-		assertThat(numero(r, "$.descuento")).isEqualByComparingTo("900.00");
-		assertThat(numero(r, "$.total")).isEqualByComparingTo("8100.00");
-	}
-
-	@Test
-	void alAgregarProductosElDescuentoSeRecalculaSobreElNuevoSubtotal() throws Exception {
+	void alAgregarProductosSeRecalculaElDescuentoDeUnaComandaExistente() throws Exception {
 		Cliente cliente = cliente(250);
 		Recompensa diez = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", null, null);
-		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 2, null), cliente.getId(), diez.getId()))
+		long id = idDe(crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 2, null), cliente.getId(), null))
 				.andExpect(status().isCreated()));
+		comandas.findById(id).orElseThrow().setRecompensa(diez);
 
 		enviar(como(post("/api/comandas/{id}/confirmar", id), mesero)).andExpect(status().isOk());
 		comandaService.agregarProducto(id, new ComandaService.ItemSolicitado(cafe.getId(), 2, null), mesero.getId());
@@ -620,44 +612,18 @@ class ComandasControllerTest {
 	}
 
 	@Test
-	void unDescuentoDeValorFijoNuncaDejaElTotalNegativo() throws Exception {
+	void unaRecompensaVigenteNoSeAplicaAntesDeHabilitarElCanje() throws Exception {
 		Cliente cliente = cliente(250);
-		Recompensa grande = recompensa(TipoRecompensa.DESCUENTO_VALOR, "50000", null, null);
-		ResultActions r = crearComanda(mesero, cuerpoComanda(mesa, item(cafe, 1, null), cliente.getId(), grande.getId()))
-				.andExpect(status().isCreated());
-		assertThat(numero(r, "$.descuento")).isEqualByComparingTo("4500.00");
-		assertThat(numero(r, "$.total")).isEqualByComparingTo("0.00");
-	}
-
-	@Test
-	void unDescuentoNoAutorizadoOVencidoSeRechazaSinCrearLaComanda() throws Exception {
-		Cliente cliente = cliente(250);
-		Cliente pobre = cliente(10);
-		LocalDate hoy = LocalDate.now(reloj);
-		Recompensa vencida = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.minusDays(10), hoy.minusDays(1));
-		Recompensa futura = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", hoy.plusDays(1), null);
-		Recompensa inactiva = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", null, null);
-		inactiva.setActiva(false);
-		recompensas.saveAndFlush(inactiva);
-		Recompensa vigente = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, "10", null, null);
-		Recompensa gratis = recompensa(TipoRecompensa.PRODUCTO_GRATIS, "0", null, null);
-
 		String items = item(cafe, 2, null);
-		Object[][] casos = {
-				{ cliente.getId(), vencida.getId() },
-				{ cliente.getId(), futura.getId() },
-				{ cliente.getId(), inactiva.getId() },
-				{ cliente.getId(), gratis.getId() },
-				{ cliente.getId(), 999999L },
-				{ pobre.getId(), vigente.getId() },
-				{ null, vigente.getId() } };
-		for (Object[] caso : casos) {
-			crearComanda(mesero, cuerpoComanda(mesa, items, (Long) caso[0], (Long) caso[1]))
+		for (String porcentaje : List.of("10", "100")) {
+			Recompensa vigente = recompensa(TipoRecompensa.DESCUENTO_PORCENTAJE, porcentaje, null, null);
+			crearComanda(mesero, cuerpoComanda(mesa, items, cliente.getId(), vigente.getId()))
 					.andExpect(status().isBadRequest())
-					.andExpect(jsonPath("$.campos.recompensaId").exists());
+					.andExpect(jsonPath("$.campos.recompensaId").value("El canje de recompensas aún no está disponible"));
 		}
 		assertThat(comandas.count()).isZero();
 		assertThat(mesas.findById(mesa.getId()).orElseThrow().getEstado()).isEqualTo(EstadoMesa.DISPONIBLE);
+		assertThat(clientes.findById(cliente.getId()).orElseThrow().getPuntos()).isEqualTo(250);
 	}
 
 	// ------------------------------------------------------------------ ciclo de vida completo (SCRUM-94 y 96)

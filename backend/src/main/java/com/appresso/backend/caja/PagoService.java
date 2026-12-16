@@ -53,24 +53,22 @@ public class PagoService {
 	private final PagoRepository pagos;
 	private final ComandaRepository comandas;
 	private final UsuarioRepository usuarios;
-	private final JornadaRepository jornadas;
+	private final JornadaActualService jornadaActual;
 	private final MovimientoCajaRepository movimientos;
 	private final ComandaService comandaService;
 	private final RegistroAuditoriaRepository auditoria;
-	private final SaldoCajaService saldos;
 	private final PuntosService puntos;
 
 	public PagoService(PagoRepository pagos, ComandaRepository comandas, UsuarioRepository usuarios,
-			JornadaRepository jornadas, MovimientoCajaRepository movimientos, ComandaService comandaService,
-			RegistroAuditoriaRepository auditoria, SaldoCajaService saldos, PuntosService puntos) {
+			JornadaActualService jornadaActual, MovimientoCajaRepository movimientos, ComandaService comandaService,
+			RegistroAuditoriaRepository auditoria, PuntosService puntos) {
 		this.pagos = pagos;
 		this.comandas = comandas;
 		this.usuarios = usuarios;
-		this.jornadas = jornadas;
+		this.jornadaActual = jornadaActual;
 		this.movimientos = movimientos;
 		this.comandaService = comandaService;
 		this.auditoria = auditoria;
-		this.saldos = saldos;
 		this.puntos = puntos;
 	}
 
@@ -115,7 +113,7 @@ public class PagoService {
 
 		Pago pago = new Pago();
 		pago.setComanda(comanda);
-		pago.setJornada(jornadaActual(actor));
+		pago.setJornada(jornadaActual.obtenerOAbrir(actor, "registrar un pago"));
 		pago.setValor(valor);
 		pago.setMedio(medio);
 		pago.setFecha(Instant.now());
@@ -157,35 +155,6 @@ public class PagoService {
 		if (!permitido) {
 			throw new AccessDeniedException("No tienes permiso para realizar esta acción.");
 		}
-	}
-
-	/**
-	 * La jornada abierta. Hasta RF-49, el primer pago abre una jornada provisional que conserva
-	 * el efectivo que mostraba caja antes del cobro. La primera jornada parte de cero.
-	 */
-	private Jornada jornadaActual(Usuario actor) {
-		var abierta = jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA);
-		if (abierta.isPresent()) {
-			return abierta.get();
-		}
-		jornadas.bloquearApertura();
-		return jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA).orElseGet(() -> {
-			BigDecimal efectivo = saldos.efectivoDe(jornadas.findFirstByOrderByFechaAperturaDesc().orElse(null));
-			Jornada nueva = new Jornada();
-			nueva.setEstado(EstadoJornada.ABIERTA);
-			nueva.setFechaApertura(Instant.now());
-			nueva.setSaldoInicialEfectivo(efectivo);
-			nueva.setAbiertaPor(actor);
-			Jornada guardada = jornadas.save(nueva);
-			RegistroAuditoria r = new RegistroAuditoria();
-			r.setUsuario(actor);
-			r.setTipoOperacion("JORNADA_ABIERTA_AUTOMATICA");
-			r.setEntidad("Jornada");
-			r.setEntidadId(guardada.getId());
-			r.setDetalle("Jornada provisional abierta al registrar un pago. Saldo inicial de efectivo: " + efectivo);
-			auditoria.save(r);
-			return guardada;
-		});
 	}
 
 	private void registrarAuditoria(Usuario actor, Pago pago) {

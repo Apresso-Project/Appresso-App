@@ -26,6 +26,10 @@ public interface RecompensaRepository extends JpaRepository<Recompensa, Long> {
 	@Query("select r from Recompensa r left join fetch r.productoGratis order by r.puntosMinimos, r.id")
 	List<Recompensa> listarNiveles();
 
+	/** Serializa los cambios de estado y umbral incluso cuando todavía no hay niveles. */
+	@Query(value = "select id from control_escritura_recompensas where id = 1 for update", nativeQuery = true)
+	int bloquearEscritura();
+
 	/** ¿Hay un nivel activo con ese umbral? (RF-54: el umbral es único entre los activos). */
 	boolean existsByActivaTrueAndPuntosMinimos(int puntosMinimos);
 

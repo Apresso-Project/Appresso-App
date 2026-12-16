@@ -43,6 +43,9 @@ enum class Accion(vararg permitidos: Rol) {
     VER_COMANDAS(ADMINISTRADOR, CAJERO, MESERO, COCINERO),
     CAMBIAR_ESTADO_PREPARACION(ADMINISTRADOR, COCINERO),
 
+    /** Ver el aviso «comanda lista» hasta atenderlo (5.2.1, RF-25). Es del mesero (y del administrador, que hace lo de todos). */
+    RECIBIR_AVISO_COMANDA_LISTA(ADMINISTRADOR, MESERO),
+
     // Caja y pagos
     COBRAR_EFECTIVO(ADMINISTRADOR, CAJERO),
     CONFIRMAR_TRANSFERENCIA(ADMINISTRADOR, CAJERO, MESERO),
@@ -82,7 +85,7 @@ enum class Opcion(vararg incluidas: Accion) {
     PRODUCTOS_E_INVENTARIO(Accion.VER_CATALOGO, Accion.GESTIONAR_CATALOGO, Accion.GESTIONAR_INVENTARIO),
     MESAS_Y_COMANDAS(
         Accion.VER_MESAS, Accion.CREAR_MESA, Accion.CREAR_COMANDA, Accion.VER_COMANDAS, Accion.VER_CATALOGO,
-        Accion.APLICAR_RECOMPENSA, Accion.VER_RECOMPENSAS,
+        Accion.APLICAR_RECOMPENSA, Accion.VER_RECOMPENSAS, Accion.RECIBIR_AVISO_COMANDA_LISTA,
     ),
     PEDIDOS(Accion.VER_COMANDAS, Accion.VER_MESAS),
     COCINA(Accion.VER_COMANDAS, Accion.CAMBIAR_ESTADO_PREPARACION),

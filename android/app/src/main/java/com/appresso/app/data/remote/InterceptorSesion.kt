@@ -1,9 +1,13 @@
 package com.appresso.app.data.remote
 
 import com.appresso.app.data.auth.AlmacenSesion
+import java.io.IOException
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
+
+/** Vincula la petición a la sesión que abrió el formulario. */
+class TokenSesionSolicitud(val token: String)
 
 /**
  * Pone el token de la sesión en cada petición y cierra la sesión cuando el backend la rechaza
@@ -23,6 +27,10 @@ class InterceptorSesion(private val almacen: AlmacenSesion) : Interceptor {
         if (esPublica(original)) return chain.proceed(original)
 
         val token = almacen.sesion.value?.token
+        val esperado = original.tag(TokenSesionSolicitud::class.java)
+        if (esperado != null && esperado.token != token) {
+            throw IOException("La sesión cambió antes de enviar la solicitud.")
+        }
         val solicitud = if (token == null) {
             original
         } else {

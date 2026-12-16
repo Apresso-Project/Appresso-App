@@ -1,9 +1,16 @@
 package com.appresso.app
 
 import android.content.Context
+import com.appresso.app.data.comandas.AlmacenAtendidas
+import com.appresso.app.data.comandas.AlmacenAtendidasPreferencias
 import com.appresso.app.data.auth.AlmacenSesion
 import com.appresso.app.data.auth.AuthRepository
 import com.appresso.app.data.auth.AuthRepositoryRemoto
+import com.appresso.app.data.caja.AlmacenMovimientosCaja
+import com.appresso.app.data.caja.CajaRepository
+import com.appresso.app.data.caja.CajaRepositoryRemoto
+import com.appresso.app.data.caja.SolicitudesRetiroRepository
+import com.appresso.app.data.caja.SolicitudesRetiroRepositoryRemoto
 import com.appresso.app.data.clientes.ClientesRepository
 import com.appresso.app.data.clientes.ClientesRepositoryRemoto
 import com.appresso.app.data.cuenta.CuentaClienteRepository
@@ -23,24 +30,41 @@ import com.appresso.app.data.remote.CocinaApi
 import com.appresso.app.data.remote.MenuApi
 import com.appresso.app.data.catalogo.InventarioRepository
 import com.appresso.app.data.remote.AuthApi
+import com.appresso.app.data.remote.CajaApi
 import com.appresso.app.data.remote.CatalogoApi
 import com.appresso.app.data.remote.BusEventosRed
 import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.PagosRepositoryRemoto
+import com.appresso.app.data.pagos.QrPagoRepository
+import com.appresso.app.data.pagos.QrPagoRepositoryConImagenFija
+import com.appresso.app.data.pagos.QrPagoRepositoryRemoto
 import com.appresso.app.data.remote.ClienteHttp
 import com.appresso.app.data.remote.ClientesApi
 import com.appresso.app.data.remote.CuentaApi
+import com.appresso.app.data.remote.DispositivosApi
 import com.appresso.app.data.remote.MisDatosApi
 import com.appresso.app.data.remote.PagosApi
+import com.appresso.app.data.remote.QrPagoApi
 import com.appresso.app.data.remote.RecompensasApi
+import com.appresso.app.data.remote.SolicitudesRetiroApi
+import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.recompensas.RecompensasRepository
 import com.appresso.app.data.recompensas.RecompensasRepositoryRemoto
 import com.appresso.app.data.remote.UsuariosApi
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
+import com.appresso.app.push.AvisosPush
+import com.appresso.app.push.RegistroDispositivo
 import com.appresso.app.tiemporeal.ConexionTiempoReal
 import com.appresso.app.tiemporeal.Topicos
 import com.appresso.app.tiemporeal.urlTiempoReal
+import java.io.InputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import retrofit2.Retrofit
 
 /**
@@ -51,7 +75,18 @@ class ContenedorApp(
     private val urlBase: String,
     /** En la app, `AlmacenSesionKeystore` (sesión cifrada, 8.4.1). */
     val almacenSesion: AlmacenSesion,
+    val movimientosCaja: AlmacenMovimientosCaja,
+    private val abrirQrFijo: () -> InputStream,
+    /** ¿Firebase está configurado e iniciado? Sin él no hay notificaciones push (6.3.2). */
+    private val firebaseActivo: () -> Boolean = { false },
 ) {
+
+    /** Avisos push que llegan con la app abierta y sección pedida al tocar una notificación (6.3.2). */
+    val avisos = AvisosPush()
+
+    /** Para lo que debe terminar aunque la pantalla que lo pidió ya no exista (p. ej. la baja del teléfono). */
+    private val ambito = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cambiosDispositivo = Mutex()
 
     /** Canal por el que el cliente HTTP avisa de los 403 y de la pérdida de conexión. */
     val busEventosRed = BusEventosRed()
@@ -109,6 +144,10 @@ class ContenedorApp(
 
     private val conexionesTiempoReal = mutableMapOf<String, ConexionTiempoReal>()
 
+    private companion object {
+        const val CLAVE_AVISOS = "avisos-comanda-lista"
+    }
+
     /**
      * Reutiliza la conexión del tópico que necesita cada pantalla. Cada CONNECT toma el token de
      * la sesión actual. El menú y el inventario solo requieren eventos del catálogo.
@@ -124,6 +163,30 @@ class ContenedorApp(
             )
         }
 
+    /**
+     * Conexión propia del aviso «comanda lista» del mesero (5.2.1). Es distinta de la que usan las pantallas
+     * ([tiempoReal]) porque estas la detienen al cerrarse y el aviso debe seguir escuchando en toda la app.
+     */
+    @Synchronized
+    fun tiempoRealDeAvisos(context: Context): ConexionTiempoReal =
+        conexionesTiempoReal.getOrPut(CLAVE_AVISOS) {
+            ConexionTiempoReal(
+                context.applicationContext,
+                urlTiempoReal(urlBase),
+                topicos = setOf(Topicos.COMANDAS),
+                token = { almacenSesion.sesion.value?.token },
+            )
+        }
+
+    /** Qué avisos «comanda lista» ya atendió el mesero en este dispositivo. */
+    @Synchronized
+    fun almacenAtendidas(context: Context): AlmacenAtendidas =
+        atendidas ?: AlmacenAtendidasPreferencias(
+            context.applicationContext.getSharedPreferences("avisos_comanda_lista", Context.MODE_PRIVATE),
+        ).also { atendidas = it }
+
+    private var atendidas: AlmacenAtendidas? = null
+
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))
     }
@@ -131,5 +194,51 @@ class ContenedorApp(
     /** Niveles de recompensa del administrador (7.2.1). */
     val recompensasRepository: RecompensasRepository by lazy {
         RecompensasRepositoryRemoto(retrofit.create(RecompensasApi::class.java))
+    }
+
+    /** QR incluido en el APK, con la configuración del servidor como respaldo si falta el archivo. */
+    val qrPagoRepository: QrPagoRepository by lazy {
+        QrPagoRepositoryConImagenFija(
+            abrirImagen = abrirQrFijo,
+            remoto = QrPagoRepositoryRemoto(retrofit.create(QrPagoApi::class.java), ClienteHttp.crearCliente()),
+        )
+    }
+
+    /** Ingresos y retiros directos del administrador (6.3.1) y solicitudes de retiro del cajero (6.3.2). */
+    fun cajaRepository(token: String): CajaRepository =
+        CajaRepositoryRemoto(retrofit.create(CajaApi::class.java), TokenSesionSolicitud(token))
+
+    /** Solicitudes de retiro: el administrador las decide y el cajero ve las suyas (6.3.2). */
+    fun solicitudesRetiroRepository(token: String): SolicitudesRetiroRepository =
+        SolicitudesRetiroRepositoryRemoto(retrofit.create(SolicitudesRetiroApi::class.java), TokenSesionSolicitud(token))
+
+    /**
+     * Registro del teléfono para avisos push. Usa un Retrofit sin la sesión automática: el token de la
+     * sesión va explícito, así la baja sale con la sesión que se está cerrando.
+     */
+    val registroDispositivo: RegistroDispositivo by lazy {
+        RegistroDispositivo(ClienteHttp.crearRetrofit(urlBase).create(DispositivosApi::class.java), firebaseActivo)
+    }
+
+    /** Asocia este teléfono a la sesión actual. [tokenFcm]: el token nuevo que acaba de entregar FCM. */
+    fun registrarDispositivo(tokenFcm: String? = null) {
+        val sesion = almacenSesion.sesion.value?.token ?: return
+        ambito.launch {
+            cambiosDispositivo.withLock {
+                if (almacenSesion.sesion.value?.token == sesion) registroDispositivo.registrar(sesion, tokenFcm)
+            }
+        }
+    }
+
+    /**
+     * Cierra la sesión y, en segundo plano, le dice al backend que este teléfono ya no es de esa cuenta,
+     * para que deje de recibir sus avisos (p. ej. los retiros que solo ve el administrador).
+     */
+    fun cerrarSesion() {
+        val sesion = almacenSesion.sesion.value?.token
+        almacenSesion.borrar()
+        if (sesion != null) ambito.launch {
+            cambiosDispositivo.withLock { registroDispositivo.darDeBaja(sesion) }
+        }
     }
 }

@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Datos de un nivel de recompensa (RF-54, RF-60, 7.2.1): qué se gana, desde cuántos puntos y
- * cuánto cuesta canjearlo. Las reglas que cruzan campos (costo frente a umbral, fechas, producto
+ * cuánto cuesta canjearlo. Las reglas que cruzan campos (fechas, producto
  * gratis, umbral repetido) las valida {@link RecompensaService}.
  */
 public record RecompensaRequest(
@@ -43,6 +43,7 @@ public record RecompensaRequest(
 
 		@NotNull(message = "Indica el costo en puntos")
 		@Min(value = 0, message = "El costo en puntos no puede ser negativo")
+		@Max(value = 100_000, message = "El costo en puntos no puede superar 100000")
 		Integer costoPuntos,
 
 		/** Si es null, false. */

@@ -55,8 +55,8 @@ public class EnvioCorreoSmtp implements EnvioCorreo {
 		try {
 			remitente.send(mensaje);
 		} catch (MailException e) {
-			// No se propaga: la respuesta al cliente no debe revelar si el envío falló.
-			log.error("No se pudo enviar el código de recuperación: {}", e.getMessage());
+			// El detalle puede incluir una respuesta del servidor SMTP con datos sensibles.
+			log.error("No se pudo enviar el código de recuperación: {}", e.getClass().getSimpleName());
 		}
 	}
 
@@ -72,6 +72,9 @@ public class EnvioCorreoSmtp implements EnvioCorreo {
 		Properties extra = remitente.getJavaMailProperties();
 		extra.put("mail.smtp.auth", String.valueOf(remitente.getUsername() != null));
 		extra.put("mail.smtp.starttls.enable", "true");
+		extra.put("mail.smtp.starttls.required", "true");
+		extra.put("mail.smtp.ssl.checkserveridentity", "true");
+
 		extra.put("mail.smtp.connectiontimeout", "10000");
 		extra.put("mail.smtp.timeout", "10000");
 		extra.put("mail.smtp.writetimeout", "10000");

@@ -11,10 +11,4 @@ package com.appresso.backend.fidelizacion;
  */
 public record ClienteRespuesta(Long id, String nombre, String apellido, String documento, int puntos,
 		long pedidosPagados) {
-
-	public static ClienteRespuesta desde(Cliente c, long pedidosPagados) {
-		return new ClienteRespuesta(c.getId(), c.getNombre(), c.getApellido(), c.getDocumento(), c.getPuntos(),
-				pedidosPagados);
-	}
-
 }

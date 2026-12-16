@@ -35,8 +35,8 @@ data class MisPuntosUiState(
 
 /**
  * "Mis puntos de fidelidad" (HU 7.2.2, RF-55): el saldo del cliente que inició sesión. Se pide al
- * servidor al abrir la pantalla, al volver a ella y al tocar "Actualizar": nunca se muestra un saldo
- * guardado, así coincide con el del último pago confirmado.
+ * servidor al volver a la pantalla o al actualizar. Ante un error de red, la UI puede mostrar
+ * el último saldo de esta sesión, con aviso de que la consulta falló.
  */
 class MisPuntosViewModel(private val repositorio: ClientesRepository) : ViewModel() {
 

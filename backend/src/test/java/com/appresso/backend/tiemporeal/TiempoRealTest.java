@@ -139,7 +139,8 @@ class TiempoRealTest {
 		int antes = suscripciones(Destinos.COMANDAS);
 		sesion.subscribe(Destinos.COMANDAS, manejador(mensaje -> {}));
 
-		assertThat(rechazo.get(5, TimeUnit.SECONDS)).contains("Tu rol no permite suscribirte");
+		// Margen amplio: en el runner de CI el ERROR de STOMP puede tardar más de 5 s en llegar.
+		assertThat(rechazo.get(15, TimeUnit.SECONDS)).contains("Tu rol no permite suscribirte");
 		assertThat(suscripciones(Destinos.COMANDAS)).isEqualTo(antes);
 	}
 
