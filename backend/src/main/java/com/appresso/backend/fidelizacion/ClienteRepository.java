@@ -12,11 +12,25 @@ import jakarta.persistence.LockModeType;
 
 public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
+	// La proyección obtiene el saldo y los pagos en la misma lectura de la base.
+	String RESPUESTA_CON_PUNTOS = """
+			select new com.appresso.backend.fidelizacion.ClienteRespuesta(
+				c.id, c.nombre, c.apellido, c.documento, c.puntos,
+				(select count(p) from Pago p where p.comanda.cliente.id = c.id))
+			from Cliente c
+			""";
+
 	Optional<Cliente> findByDocumento(String documento);
 
 	boolean existsByDocumento(String documento);
 
 	Optional<Cliente> findByUsuarioId(Long usuarioId);
+
+	@Query(RESPUESTA_CON_PUNTOS + "where c.documento = :documento")
+	Optional<ClienteRespuesta> respuestaPorDocumento(@Param("documento") String documento);
+
+	@Query(RESPUESTA_CON_PUNTOS + "where c.usuario.id = :usuarioId")
+	Optional<ClienteRespuesta> respuestaPorUsuario(@Param("usuarioId") Long usuarioId);
 
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select c from Cliente c where c.documento = :documento and c.aceptoTratamientoDatos = true")
