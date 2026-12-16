@@ -69,6 +69,26 @@ class SolicitudesRetiroViewModelTest {
     }
 
     @Test
+    fun `la consulta periodica muestra la decision sin ocultar la lista ni solapar peticiones`() {
+        val pendiente = solicitud(1, 0)
+        val v = vmCargado(pendiente)
+        val aprobada = solicitud(1, 0, EstadoSolicitud.APROBADA)
+        val espera = CompletableDeferred<Unit>()
+        repo.esperaConsulta = espera
+        repo.listas += ResultadoCatalogo.Exito(listOf(aprobada))
+
+        v.recargarEnSilencio()
+        v.recargarEnSilencio()
+
+        assertEquals(2, repo.consultas)
+        assertFalse(v.estado.value.cargando)
+        assertEquals(listOf(pendiente), v.estado.value.solicitudes)
+
+        espera.complete(Unit)
+        assertEquals(listOf(aprobada), v.estado.value.solicitudes)
+    }
+
+    @Test
     fun `aprobar pregunta antes y despues actualiza la solicitud en la lista`() {
         val pendiente = solicitud(1, 0)
         val v = vmCargado(pendiente)
@@ -187,10 +207,12 @@ class SolicitudesRetiroViewModelTest {
         val respuestas = mutableListOf<ResultadoCatalogo<SolicitudRetiro>>()
         val decisiones = mutableListOf<Pair<Long, Boolean>>()
         var consultas = 0
+        var esperaConsulta: CompletableDeferred<Unit>? = null
         var espera: CompletableDeferred<Unit>? = null
 
         override suspend fun listar(): ResultadoCatalogo<List<SolicitudRetiro>> {
             consultas++
+            esperaConsulta?.await()
             return listas.removeAt(0)
         }
 

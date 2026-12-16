@@ -64,6 +64,16 @@ class SolicitudesRetiroViewModel(private val repositorio: SolicitudesRetiroRepos
     fun cargar() {
         consulta?.cancel()
         _estado.update { it.copy(cargando = true) }
+        consultar()
+    }
+
+    /** La consulta periódica conserva la lista visible y espera si ya hay una petición en curso. */
+    fun recargarEnSilencio() {
+        if (consulta?.isActive == true) return
+        consultar()
+    }
+
+    private fun consultar() {
         consulta = viewModelScope.launch {
             val r = repositorio.listar()
             _estado.update {

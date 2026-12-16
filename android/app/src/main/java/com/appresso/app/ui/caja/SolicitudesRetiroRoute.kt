@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,8 +27,13 @@ import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.theme.Espresso
 import com.appresso.app.ui.theme.Ink
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+private const val INTERVALO_ACTUALIZACION_CAJERO_MS = 5_000L
 
 /**
  * Sección «Solicitudes de retiro» (6.3.2).
@@ -39,7 +45,8 @@ import kotlinx.coroutines.flow.emptyFlow
  *   crear dos solicitudes. [solicitudPendiente] es null para el administrador.
  *
  * La lista se vuelve a pedir al entrar, al volver a la app, al volver del formulario y cuando llega
- * un aviso push con la sección abierta ([avisosPush]).
+ * un aviso push con la sección abierta ([avisosPush]). Para el cajero se actualiza periódicamente
+ * mientras la lista está visible.
  */
 @Composable
 fun SolicitudesRetiroRoute(
@@ -114,9 +121,16 @@ private fun ListaConMarco(
     encabezado: @Composable () -> Unit = {},
 ) {
     val estado by lista.estado.collectAsStateWithLifecycle()
-    LifecycleStartEffect(lista) {
+    val ambito = rememberCoroutineScope()
+    LifecycleStartEffect(lista, puedeDecidir) {
         lista.cargar()
-        onStopOrDispose { }
+        val actualizacion = if (puedeDecidir) null else ambito.launch {
+            while (isActive) {
+                delay(INTERVALO_ACTUALIZACION_CAJERO_MS)
+                lista.recargarEnSilencio()
+            }
+        }
+        onStopOrDispose { actualizacion?.cancel() }
     }
     PantallaProvisional(titulo = stringResource(R.string.opcion_solicitudes_retiro), modifier = modifier) {
         encabezado()
