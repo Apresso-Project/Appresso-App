@@ -2,12 +2,15 @@ package com.appresso.backend.caja;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.UUID;
 
 import com.appresso.backend.usuarios.Usuario;
 import jakarta.persistence.*;
 
 /**
- * Solicitud de retiro de un cajero pendiente de aprobación (RF-34, RF-36).
+ * Solicitud de retiro de un cajero (RF-34, RF-36). Mientras está {@code PENDIENTE} no toca el saldo:
+ * el efectivo solo baja cuando el administrador la aprueba, con un {@link MovimientoCaja} de tipo
+ * {@code RETIRO} ligado a ella. Una solicitud resuelta (aprobada o rechazada) ya no cambia.
  */
 @Entity
 @Table(name = "solicitudes_retiro")
@@ -39,6 +42,10 @@ public class SolicitudRetiro {
 	private Usuario resueltaPor;
 
 	private Instant fechaResolucion;
+
+	/** Intento del cajero que la creó (RNF-11): un reenvío con el mismo valor no crea otra solicitud. */
+	@Column(unique = true)
+	private UUID identificadorOperacion;
 
 	public Long getId() {
 		return id;
@@ -98,6 +105,19 @@ public class SolicitudRetiro {
 
 	public void setFechaResolucion(Instant fechaResolucion) {
 		this.fechaResolucion = fechaResolucion;
+	}
+
+	public UUID getIdentificadorOperacion() {
+		return identificadorOperacion;
+	}
+
+	public void setIdentificadorOperacion(UUID identificadorOperacion) {
+		this.identificadorOperacion = identificadorOperacion;
+	}
+
+	/** ¿Ya fue aprobada o rechazada? */
+	public boolean resuelta() {
+		return estado != EstadoSolicitudRetiro.PENDIENTE;
 	}
 
 }

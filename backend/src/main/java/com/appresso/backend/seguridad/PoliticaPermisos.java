@@ -79,6 +79,10 @@ public final class PoliticaPermisos {
 			// ---------------------------------------------------------------- Usuarios (módulo 1)
 			regla(CUALQUIERA, "/api/usuarios/**", "/api/usuarios", solo(ADMINISTRADOR), "RF-02"),
 
+			// Cada cuenta registra su propio teléfono para recibir notificaciones push (6.3.2, RF-35).
+			regla(CUALQUIERA, "/api/dispositivos-push/**", "/api/dispositivos-push",
+					solo(ADMINISTRADOR, CAJERO, MESERO, COCINERO, CLIENTE), "RF-35"),
+
 			// ---------------------------------------------------------------- Inventario (módulo 2)
 			regla(GET, "/api/categorias/**", "/api/categorias", solo(ADMINISTRADOR, MESERO), "RF-06, RF-11"),
 			regla(CUALQUIERA, "/api/categorias/**", "/api/categorias/1", solo(ADMINISTRADOR), "RF-06"),

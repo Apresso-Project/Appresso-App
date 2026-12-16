@@ -4,14 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.appresso.app.R
 
+/** [esMotivo]: en la solicitud de retiro el campo de texto se llama «Motivo». */
 @Composable
-internal fun textoDe(error: ErrorCampoMovimiento): String = when (error) {
+internal fun textoDe(error: ErrorCampoMovimiento, esMotivo: Boolean = false): String = when (error) {
     ErrorCampoMovimiento.Obligatorio -> stringResource(R.string.caja_error_obligatorio)
     ErrorCampoMovimiento.ValorInvalido -> stringResource(R.string.caja_error_valor)
     ErrorCampoMovimiento.ValorNoPositivo -> stringResource(R.string.caja_error_valor_positivo)
     ErrorCampoMovimiento.FechaFutura -> stringResource(R.string.caja_error_fecha_futura)
-    ErrorCampoMovimiento.ConceptoLargo ->
-        stringResource(R.string.caja_error_concepto_largo, MovimientoViewModel.MAX_CONCEPTO)
+    ErrorCampoMovimiento.ConceptoLargo -> stringResource(
+        if (esMotivo) R.string.solicitud_error_motivo_largo else R.string.caja_error_concepto_largo,
+        MovimientoViewModel.MAX_CONCEPTO,
+    )
     is ErrorCampoMovimiento.Servidor -> error.mensaje
 }
 
