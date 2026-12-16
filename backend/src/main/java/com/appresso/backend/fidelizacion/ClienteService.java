@@ -181,16 +181,14 @@ public class ClienteService {
 
 	@Transactional(readOnly = true)
 	public ClienteRespuesta buscarPorDocumento(String documento) {
-		return clientes.findByDocumento(DocumentoIdentidad.normalizar(documento))
-				.map(ClienteRespuesta::desde)
+		return clientes.respuestaPorDocumento(DocumentoIdentidad.normalizar(documento))
 				.orElseThrow(ClienteNoEncontradoException::new);
 	}
 
 	/** El registro de cliente de la cuenta que inició sesión (RF-55). */
 	@Transactional(readOnly = true)
 	public ClienteRespuesta miCuenta(Long usuarioId) {
-		return clientes.findByUsuarioId(usuarioId)
-				.map(ClienteRespuesta::desde)
+		return clientes.respuestaPorUsuario(usuarioId)
 				.orElseThrow(ClienteNoEncontradoException::new);
 	}
 
