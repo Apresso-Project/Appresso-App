@@ -23,6 +23,9 @@ import com.appresso.app.data.cocina.CocinaRepository
 import com.appresso.app.data.comandas.ComandasRepository
 import com.appresso.app.data.comandas.ComandasRepositoryRemoto
 import com.appresso.app.data.remote.ComandasApi
+import com.appresso.app.data.caja.CierreJornadaRepository
+import com.appresso.app.data.caja.CierreJornadaRepositoryRemoto
+import com.appresso.app.data.remote.JornadasApi
 import com.appresso.app.data.cocina.CocinaRepositoryRemoto
 import com.appresso.app.data.menu.MenuRepository
 import com.appresso.app.data.menu.MenuRepositoryRemoto
@@ -51,6 +54,7 @@ import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.recompensas.RecompensasRepository
 import com.appresso.app.data.recompensas.RecompensasRepositoryRemoto
 import com.appresso.app.data.remote.UsuariosApi
+import com.appresso.app.data.tema.AlmacenTema
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
 import com.appresso.app.push.AvisosPush
@@ -142,6 +146,10 @@ class ContenedorApp(
         MisDatosRepositoryRemoto(retrofit.create(MisDatosApi::class.java))
     }
 
+    /** Cierre de la jornada de caja del cajero y del administrador (6.5.1). */
+    fun cierreJornadaRepository(token: String): CierreJornadaRepository =
+        CierreJornadaRepositoryRemoto(retrofit.create(JornadasApi::class.java), TokenSesionSolicitud(token))
+
     private val conexionesTiempoReal = mutableMapOf<String, ConexionTiempoReal>()
 
     private companion object {
@@ -186,6 +194,15 @@ class ContenedorApp(
         ).also { atendidas = it }
 
     private var atendidas: AlmacenAtendidas? = null
+
+    /** Modo claro u oscuro elegido en este dispositivo. */
+    @Synchronized
+    fun almacenTema(context: Context): AlmacenTema =
+        tema ?: AlmacenTema(
+            context.applicationContext.getSharedPreferences("apariencia", Context.MODE_PRIVATE),
+        ).also { tema = it }
+
+    private var tema: AlmacenTema? = null
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))

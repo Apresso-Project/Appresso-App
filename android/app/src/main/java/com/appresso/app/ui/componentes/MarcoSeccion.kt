@@ -14,8 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 @Composable
 internal fun MarcoSeccion(
@@ -23,7 +22,7 @@ internal fun MarcoSeccion(
     modifier: Modifier = Modifier,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxSize().background(Cream)) {
+    Column(modifier.fillMaxSize().background(AppressoTheme.colores.fondo)) {
         EncabezadoOnda { TituloEnCabecera(titulo) }
         Column(
             modifier = Modifier
@@ -40,7 +39,7 @@ internal fun MarcoSeccion(
 @Composable
 internal fun TarjetaSeccion(
     modifier: Modifier = Modifier,
-    color: Color = White,
+    color: Color = AppressoTheme.colores.superficie,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     Column(

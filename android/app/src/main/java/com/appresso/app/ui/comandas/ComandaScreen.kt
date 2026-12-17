@@ -50,15 +50,7 @@ import com.appresso.app.data.menu.MenuProducto
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.menu.formatoPesos
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.Warning
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 import java.math.BigDecimal
 
 /**
@@ -157,7 +149,7 @@ private fun ColumnScope.Armar(
         estado.categorias.isEmpty() -> Centrado {
             Text(
                 stringResource(R.string.comanda_menu_vacio),
-                color = Ink,
+                color = AppressoTheme.colores.texto,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,
             )
@@ -172,7 +164,7 @@ private fun ColumnScope.Armar(
                     Text(
                         categoria.nombre,
                         style = MaterialTheme.typography.titleLarge,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                         modifier = Modifier
                             .padding(top = 4.dp)
                             .semantics { heading() },
@@ -203,10 +195,10 @@ private fun ChipCategoria(texto: String, seleccionado: Boolean, onClick: () -> U
         onClick = onClick,
         label = { Text(texto, style = MaterialTheme.typography.labelLarge) },
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = White,
-            labelColor = Ink,
-            selectedContainerColor = Espresso,
-            selectedLabelColor = Cream,
+            containerColor = AppressoTheme.colores.superficie,
+            labelColor = AppressoTheme.colores.texto,
+            selectedContainerColor = AppressoTheme.colores.primario,
+            selectedLabelColor = AppressoTheme.colores.sobrePrimario,
         ),
     )
 }
@@ -227,10 +219,10 @@ private fun TarjetaProducto(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White)
-            .border(1.5.dp, if (seleccionado) Caramel else White, forma)
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, if (seleccionado) AppressoTheme.colores.acento else AppressoTheme.colores.superficie, forma)
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
@@ -238,17 +230,17 @@ private fun TarjetaProducto(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                Text(producto.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
-                Text(formatoPesos(producto.precio), style = MaterialTheme.typography.bodyMedium, color = Muted)
+                Text(producto.nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
+                Text(formatoPesos(producto.precio), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.textoSecundario)
                 if (seleccionado) {
                     Text(
                         formatoPesos(CalculadoraComanda.subtotalLinea(producto.precio, cantidad)),
                         style = MaterialTheme.typography.titleMedium,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                     )
                 }
                 if (cantidad >= producto.existencias) {
-                    Text(stringResource(R.string.comanda_sin_mas_stock), style = MaterialTheme.typography.labelSmall, color = Warning)
+                    Text(stringResource(R.string.comanda_sin_mas_stock), style = MaterialTheme.typography.labelSmall, color = AppressoTheme.colores.advertencia)
                 }
             }
             Selector(
@@ -289,7 +281,7 @@ private fun Selector(
         Text(
             cantidad.toString(),
             style = MaterialTheme.typography.titleLarge,
-            color = if (cantidad > 0) Espresso else Muted,
+            color = if (cantidad > 0) AppressoTheme.colores.primario else AppressoTheme.colores.textoSecundario,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .widthIn(min = 32.dp)
@@ -308,10 +300,10 @@ private fun BotonRedondo(simbolo: String, descripcion: String, habilitado: Boole
             .size(48.dp)
             .semantics { contentDescription = descripcion },
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = if (relleno) Espresso else Cream,
-            contentColor = if (relleno) Cream else Espresso,
-            disabledContainerColor = if (relleno) Espresso.copy(alpha = 0.25f) else Cream,
-            disabledContentColor = if (relleno) Cream else Muted.copy(alpha = 0.5f),
+            containerColor = if (relleno) AppressoTheme.colores.primario else AppressoTheme.colores.fondo,
+            contentColor = if (relleno) AppressoTheme.colores.sobrePrimario else AppressoTheme.colores.primario,
+            disabledContainerColor = if (relleno) AppressoTheme.colores.primario.copy(alpha = 0.25f) else AppressoTheme.colores.fondo,
+            disabledContentColor = if (relleno) AppressoTheme.colores.sobrePrimario else AppressoTheme.colores.textoSecundario.copy(alpha = 0.5f),
         ),
     ) {
         Text(simbolo, style = MaterialTheme.typography.titleLarge)
@@ -326,9 +318,9 @@ private fun BarraTotal(estado: ComandaUiState, onVerResumen: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(4.dp, forma, ambientColor = Ink.copy(alpha = 0.10f), spotColor = Ink.copy(alpha = 0.10f))
+            .shadow(4.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.10f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.10f))
             .clip(forma)
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .padding(16.dp),
     ) {
         Row(
@@ -339,16 +331,16 @@ private fun BarraTotal(estado: ComandaUiState, onVerResumen: () -> Unit) {
             Text(
                 pluralStringResource(R.plurals.comanda_unidades, estado.unidades, estado.unidades),
                 style = MaterialTheme.typography.labelLarge,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
             )
-            Text(formatoPesos(estado.importes.total), style = MaterialTheme.typography.headlineMedium, color = Espresso)
+            Text(formatoPesos(estado.importes.total), style = MaterialTheme.typography.headlineMedium, color = AppressoTheme.colores.primario)
         }
         when {
             estado.error is ErrorComanda.Vacia -> MensajeConBorde(textoDe(estado.error))
             estado.vacia -> Text(
                 stringResource(R.string.comanda_vacia_ayuda),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
             )
         }
         BotonPrimario(
@@ -377,7 +369,7 @@ private fun ColumnScope.Resumen(
         item {
             Tarjeta {
                 estado.lineas.forEachIndexed { i, linea ->
-                    if (i > 0) HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
+                    if (i > 0) HorizontalDivider(color = AppressoTheme.colores.primario.copy(alpha = 0.1f))
                     FilaLinea(
                         nombre = linea.producto.nombre,
                         detalle = stringResource(R.string.comanda_linea_cantidad, linea.cantidad, formatoPesos(linea.producto.precio)),
@@ -393,7 +385,7 @@ private fun ColumnScope.Resumen(
                 Text(
                     stringResource(R.string.comanda_agregar_nota, comanda.id, formatoPesos(comanda.total)),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
+                    color = AppressoTheme.colores.textoSecundario,
                 )
             }
         }
@@ -471,7 +463,7 @@ private fun ColumnScope.Detalle(
                 Text(
                     stringResource(R.string.comanda_cancelar),
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (estado.puedeCancelar) Error else Error.copy(alpha = 0.4f),
+                    color = if (estado.puedeCancelar) AppressoTheme.colores.error else AppressoTheme.colores.error.copy(alpha = 0.4f),
                 )
             }
         }
@@ -509,7 +501,7 @@ private fun ColumnScope.DetalleGuardado(
         item {
             MensajeConBorde(
                 stringResource(R.string.comanda_detalle_estado, comanda.id, textoDe(comanda.estado)),
-                color = if (comanda.estado == EstadoComanda.PENDIENTE) Warning else Success,
+                color = if (comanda.estado == EstadoComanda.PENDIENTE) AppressoTheme.colores.advertencia else AppressoTheme.colores.exito,
             )
         }
         if (estado.envioSinConfirmar) {
@@ -548,7 +540,7 @@ private fun ColumnScope.DetalleGuardado(
         }
         estado.cliente?.let { ficha -> item { FichaCliente(ficha) } }
         if (estado.cliente == null && comanda.clienteId != null) {
-            item { MensajeConBorde(stringResource(R.string.comanda_cliente_vinculado), color = Success) }
+            item { MensajeConBorde(stringResource(R.string.comanda_cliente_vinculado), color = AppressoTheme.colores.exito) }
         }
         if (comanda.estado != EstadoComanda.CERRADA) {
             item {
@@ -565,7 +557,7 @@ private fun ColumnScope.DetalleGuardado(
         } else item {
             Tarjeta {
                 comanda.lineas.forEachIndexed { i, linea ->
-                    if (i > 0) HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
+                    if (i > 0) HorizontalDivider(color = AppressoTheme.colores.primario.copy(alpha = 0.1f))
                     FilaLinea(
                         nombre = linea.productoNombre,
                         detalle = stringResource(R.string.comanda_linea_cantidad, linea.cantidad, formatoPesos(linea.precioUnitario)),
@@ -631,7 +623,7 @@ private fun DialogoConfirmacion(
         },
         dismissButton = {
             TextButton(onClick = onDescartar, enabled = !procesando) {
-                Text(stringResource(R.string.comanda_confirmar_no), color = Espresso)
+                Text(stringResource(R.string.comanda_confirmar_no), color = AppressoTheme.colores.primario)
             }
         },
     )
@@ -640,21 +632,21 @@ private fun DialogoConfirmacion(
 @Composable
 private fun FichaCliente(cliente: ClienteVinculado) {
     Tarjeta {
-        Text("${cliente.nombre} ${cliente.apellido}", style = MaterialTheme.typography.titleMedium, color = Ink)
+        Text("${cliente.nombre} ${cliente.apellido}", style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
         Text(
             pluralStringResource(R.plurals.cliente_puntos, cliente.puntos, cliente.puntos),
             style = MaterialTheme.typography.titleMedium,
-            color = Espresso,
+            color = AppressoTheme.colores.primario,
         )
-        Text(stringResource(R.string.comanda_recompensas_disponibles), style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(stringResource(R.string.comanda_recompensas_disponibles), style = MaterialTheme.typography.labelLarge, color = AppressoTheme.colores.texto)
         if (cliente.recompensas.isEmpty()) {
-            Text(stringResource(R.string.comanda_sin_recompensas), color = Muted)
+            Text(stringResource(R.string.comanda_sin_recompensas), color = AppressoTheme.colores.textoSecundario)
         }
         cliente.recompensas.forEach { premio ->
-            HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
-            Text(premio.nombre, style = MaterialTheme.typography.titleSmall, color = Ink)
-            premio.descripcion?.takeIf(String::isNotBlank)?.let { Text(it, color = Muted) }
-            Text(pluralStringResource(R.plurals.comanda_costo_recompensa, premio.costoPuntos, premio.costoPuntos), color = Muted)
+            HorizontalDivider(color = AppressoTheme.colores.primario.copy(alpha = 0.1f))
+            Text(premio.nombre, style = MaterialTheme.typography.titleSmall, color = AppressoTheme.colores.texto)
+            premio.descripcion?.takeIf(String::isNotBlank)?.let { Text(it, color = AppressoTheme.colores.textoSecundario) }
+            Text(pluralStringResource(R.plurals.comanda_costo_recompensa, premio.costoPuntos, premio.costoPuntos), color = AppressoTheme.colores.textoSecundario)
         }
     }
 }
@@ -668,9 +660,9 @@ private fun Tarjeta(contenido: @Composable ColumnScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .padding(16.dp),
         content = contenido,
     )
@@ -692,19 +684,19 @@ private fun FilaLinea(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text(detalle, style = MaterialTheme.typography.bodyMedium, color = Muted)
-            observaciones?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink) }
-            marca?.let { ChipEstado(it, Caramel, Modifier.padding(top = 4.dp)) }
+            Text(nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
+            Text(detalle, style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.textoSecundario)
+            observaciones?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.texto) }
+            marca?.let { ChipEstado(it, AppressoTheme.colores.acento, Modifier.padding(top = 4.dp)) }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(subtotal, style = MaterialTheme.typography.titleMedium, color = Espresso)
+            Text(subtotal, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.primario)
             if (onQuitar != null) {
                 TextButton(
                     onClick = onQuitar,
                     modifier = Modifier.semantics { descripcionQuitar?.let { contentDescription = it } },
                 ) {
-                    Text(stringResource(R.string.comanda_quitar_linea), color = Error)
+                    Text(stringResource(R.string.comanda_quitar_linea), color = AppressoTheme.colores.error)
                 }
             }
         }
@@ -719,7 +711,7 @@ private fun Importes(subtotal: BigDecimal, descuento: BigDecimal, total: BigDeci
         if (descuento.signum() > 0) {
             FilaImporte(stringResource(R.string.comanda_descuento), "− " + formatoPesos(descuento))
         }
-        HorizontalDivider(color = Espresso.copy(alpha = 0.1f))
+        HorizontalDivider(color = AppressoTheme.colores.primario.copy(alpha = 0.1f))
         FilaImporte(stringResource(R.string.comanda_total), formatoPesos(total), destacado = true)
     }
 }

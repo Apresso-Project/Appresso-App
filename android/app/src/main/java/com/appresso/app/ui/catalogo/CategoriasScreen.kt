@@ -38,14 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.catalogo.Categoria
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Lista de categorías del catálogo (SCRUM-71, solo administrador). Misma cabecera espresso y cuerpo
@@ -69,7 +62,7 @@ fun CategoriasScreen(
             Button(
                 onClick = onNueva,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = Cream),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario, contentColor = AppressoTheme.colores.fondo),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),
@@ -77,8 +70,8 @@ fun CategoriasScreen(
             OutlinedButton(
                 onClick = onVolver,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, Espresso),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.cat_volver), style = MaterialTheme.typography.titleMedium) }
         }
@@ -86,8 +79,8 @@ fun CategoriasScreen(
         OutlinedButton(
             onClick = onVerProductos,
             shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.5.dp, Espresso),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+            border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
@@ -99,7 +92,7 @@ fun CategoriasScreen(
             estado.cargando && estado.categorias.isEmpty() -> Centrado {
                 val descripcion = stringResource(R.string.cat_cargando)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -112,8 +105,8 @@ fun CategoriasScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
@@ -121,7 +114,7 @@ fun CategoriasScreen(
             estado.categorias.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.cat_vacio),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -163,13 +156,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -186,15 +179,15 @@ private fun TarjetaCategoria(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White),
+            .background(AppressoTheme.colores.superficie),
     ) {
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(categoria.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
+            Text(categoria.nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -203,14 +196,14 @@ private fun TarjetaCategoria(
                 Text(
                     text = textoProductos(categoria.totalProductos),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Espresso,
+                    color = AppressoTheme.colores.primario,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Cream)
+                        .background(AppressoTheme.colores.fondo)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 // El estado va también en texto, no solo en color.
-                val color = if (categoria.activa) Success else Error
+                val color = if (categoria.activa) AppressoTheme.colores.exito else AppressoTheme.colores.error
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -229,7 +222,7 @@ private fun TarjetaCategoria(
                 Text(
                     text = stringResource(R.string.cat_inactiva_aviso),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Muted,
+                    color = AppressoTheme.colores.textoSecundario,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -238,21 +231,21 @@ private fun TarjetaCategoria(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Cream),
+                .background(AppressoTheme.colores.fondo),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            AccionTexto(R.string.cat_renombrar, Espresso, !ocupada, onRenombrar)
+            AccionTexto(R.string.cat_renombrar, AppressoTheme.colores.primario, !ocupada, onRenombrar)
             if (categoria.activa) {
-                AccionTexto(R.string.cat_desactivar, Error, !ocupada, onDesactivar)
+                AccionTexto(R.string.cat_desactivar, AppressoTheme.colores.error, !ocupada, onDesactivar)
             } else {
-                AccionTexto(R.string.cat_activar, Success, !ocupada, onActivar)
+                AccionTexto(R.string.cat_activar, AppressoTheme.colores.exito, !ocupada, onActivar)
             }
             if (ocupada) {
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 3.dp,
                     modifier = Modifier
                         .padding(start = 8.dp)

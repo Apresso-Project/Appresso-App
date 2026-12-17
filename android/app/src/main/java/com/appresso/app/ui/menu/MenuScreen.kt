@@ -50,21 +50,9 @@ import com.appresso.app.data.menu.MenuProducto
 import com.appresso.app.ui.catalogo.ImagenProducto
 import com.appresso.app.ui.componentes.BarraBusqueda
 import com.appresso.app.ui.componentes.BotonAtras
-import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.EncabezadoOnda
-import com.appresso.app.ui.componentes.Linea
 import com.appresso.app.ui.componentes.PestanaTexto
-import com.appresso.app.ui.componentes.TextoAdvertencia
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.Warning
-import com.appresso.app.ui.theme.White
 import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
@@ -92,7 +80,7 @@ fun MenuScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Cream),
+            .background(AppressoTheme.colores.fondo),
     ) {
         EncabezadoOnda {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -102,12 +90,12 @@ fun MenuScreen(
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Cream.copy(alpha = 0.75f),
+                        color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.75f),
                     )
                     Text(
                         text = stringResource(R.string.menu_titulo),
                         style = MaterialTheme.typography.headlineMedium,
-                        color = Cream,
+                        color = AppressoTheme.colores.sobreCabecera,
                         modifier = Modifier.semantics { heading() },
                     )
                 }
@@ -137,7 +125,7 @@ fun MenuScreen(
             estado.cargando && !hayMenu -> Centrado {
                 val descripcion = stringResource(R.string.menu_cargando)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -150,8 +138,8 @@ fun MenuScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
@@ -193,7 +181,7 @@ private fun ListaProductos(
                     Text(
                         text = categoria.nombre,
                         style = MaterialTheme.typography.titleLarge,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                         modifier = Modifier
                             .padding(top = 8.dp)
                             .semantics { heading() },
@@ -248,13 +236,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun TextoCentrado(texto: String) {
     Text(
         texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyLarge,
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .padding(vertical = 32.dp, horizontal = 16.dp),
     )
 }
@@ -263,13 +251,13 @@ private fun TextoCentrado(texto: String) {
 internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -287,8 +275,8 @@ internal fun TarjetaMenuProducto(
         modifier = modifier
             .fillMaxWidth()
             .clip(forma)
-            .background(White)
-            .border(1.dp, Linea, forma)
+            .background(AppressoTheme.colores.superficie)
+            .border(1.dp, AppressoTheme.colores.linea, forma)
             .padding(10.dp),
     ) {
         ImagenProducto(url = producto.imagenUrl, nombre = producto.nombre, lado = 96.dp)
@@ -296,17 +284,17 @@ internal fun TarjetaMenuProducto(
             Text(
                 producto.nombre,
                 style = MaterialTheme.typography.titleMedium,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
             producto.descripcion?.takeIf { it.isNotBlank() }?.let {
                 Text(
                     it,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
+                    color = AppressoTheme.colores.textoSecundario,
                 )
             }
             Spacer(Modifier.padding(top = 2.dp))
-            Text(formatoPesos(producto.precio), style = MaterialTheme.typography.titleLarge, color = Espresso)
+            Text(formatoPesos(producto.precio), style = MaterialTheme.typography.titleLarge, color = AppressoTheme.colores.primario)
             if (mostrarExistencias) IndicadorExistencias(producto)
         }
     }
@@ -321,14 +309,14 @@ private fun IndicadorExistencias(producto: MenuProducto) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (pocas) CaramelSuave else Success.copy(alpha = 0.10f))
+            .background(if (pocas) AppressoTheme.colores.superficieSuave else AppressoTheme.colores.exito.copy(alpha = 0.10f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     ) {
         Box(
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (pocas) Warning else Success),
+                .background(if (pocas) AppressoTheme.colores.advertencia else AppressoTheme.colores.exito),
         )
         Text(
             text = stringResource(
@@ -336,7 +324,7 @@ private fun IndicadorExistencias(producto: MenuProducto) {
                 producto.existencias,
             ),
             style = MaterialTheme.typography.labelLarge,
-            color = if (pocas) TextoAdvertencia else Success,
+            color = if (pocas) AppressoTheme.colores.textoAdvertencia else AppressoTheme.colores.exito,
         )
     }
 }

@@ -40,8 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.ui.componentes.BotonAtras
 import com.appresso.app.ui.componentes.EncabezadoOnda
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Marco de las pantallas públicas del cliente (registro y recuperación de contraseña): la cabecera
@@ -61,7 +60,7 @@ internal fun MarcoCuenta(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(if (conOnda) Cream else Espresso),
+            .background(if (conOnda) AppressoTheme.colores.fondo else AppressoTheme.colores.cabecera),
     ) {
         if (conOnda) EncabezadoOnda {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -70,14 +69,14 @@ internal fun MarcoCuenta(
                 Text(
                     text = titulo,
                     style = MaterialTheme.typography.headlineMedium,
-                    color = Cream,
+                    color = AppressoTheme.colores.sobreCabecera,
                     modifier = Modifier.semantics { heading() },
                 )
             }
             Text(
                 text = subtitulo,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Cream,
+                color = AppressoTheme.colores.sobreCabecera,
                 modifier = Modifier.padding(top = 8.dp),
             )
         } else Column(
@@ -89,13 +88,13 @@ internal fun MarcoCuenta(
                 Text(
                     text = stringResource(R.string.cuenta_volver),
                     style = MaterialTheme.typography.labelLarge,
-                    color = Cream,
+                    color = AppressoTheme.colores.sobreCabecera,
                 )
             }
             Text(
                 text = titulo,
                 style = MaterialTheme.typography.headlineMedium,
-                color = Cream,
+                color = AppressoTheme.colores.sobreCabecera,
                 modifier = Modifier
                     .padding(start = 12.dp, top = 8.dp)
                     .semantics { heading() },
@@ -103,7 +102,7 @@ internal fun MarcoCuenta(
             Text(
                 text = subtitulo,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Cream.copy(alpha = 0.7f),
+                color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.7f),
                 modifier = Modifier.padding(start = 12.dp, top = 8.dp),
             )
         }
@@ -112,7 +111,7 @@ internal fun MarcoCuenta(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Cream),
+                .background(AppressoTheme.colores.fondo),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -145,10 +144,10 @@ internal fun BotonCuenta(
         enabled = habilitado,
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Espresso,
-            contentColor = Cream,
-            disabledContainerColor = Espresso.copy(alpha = 0.4f),
-            disabledContentColor = Cream.copy(alpha = 0.8f),
+            containerColor = AppressoTheme.colores.primario,
+            contentColor = AppressoTheme.colores.sobrePrimario,
+            disabledContainerColor = AppressoTheme.colores.primario.copy(alpha = 0.4f),
+            disabledContentColor = AppressoTheme.colores.sobrePrimario.copy(alpha = 0.8f),
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -159,7 +158,7 @@ internal fun BotonCuenta(
                 modifier = Modifier
                     .size(24.dp)
                     .semantics { contentDescription = textoCargando },
-                color = Cream,
+                color = AppressoTheme.colores.sobrePrimario,
                 strokeWidth = 2.dp,
             )
         } else {

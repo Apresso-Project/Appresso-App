@@ -25,8 +25,7 @@ import com.appresso.app.data.caja.MovimientoPendiente
 import com.appresso.app.data.caja.SolicitudesRetiroRepository
 import com.appresso.app.data.caja.TipoMovimiento
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.AppressoTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -97,7 +96,7 @@ fun SolicitudesRetiroRoute(
         Text(
             text = stringResource(R.string.solicitudes_instruccion_cajero),
             style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
         )
         Button(
             onClick = {
@@ -105,7 +104,7 @@ fun SolicitudesRetiroRoute(
                 enFormulario = true
             },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+            colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
         ) {
             Text(stringResource(R.string.solicitud_nueva))
         }

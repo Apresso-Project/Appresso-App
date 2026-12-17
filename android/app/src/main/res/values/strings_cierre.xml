@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cierre de la jornada de caja (6.5.1). En un archivo aparte para no mezclarse con los demás módulos de caja. -->
+<resources>
+    <string name="cierre_titulo">Cerrar jornada</string>
+    <string name="cierre_abrir">Cerrar la jornada</string>
+    <string name="cierre_cargando">Calculando los totales del día…</string>
+    <string name="cierre_error_carga">No se pudieron consultar los totales de la jornada.</string>
+    <string name="cierre_reintentar">Reintentar</string>
+    <string name="cierre_sin_jornada">No hay una jornada abierta. Se abre sola con el primer cobro, ingreso o retiro.</string>
+    <string name="cierre_abierta_desde">Abierta el %1$s por %2$s</string>
+
+    <string name="cierre_efectivo">Efectivo</string>
+    <string name="cierre_transferencias">Transferencias</string>
+    <string name="cierre_saldo_inicial">Saldo inicial</string>
+    <string name="cierre_ingresos">Ingresos</string>
+    <string name="cierre_egresos">Egresos</string>
+    <string name="cierre_saldo_final">Saldo final</string>
+    <string name="cierre_disponible">Efectivo disponible en caja</string>
+
+    <string name="cierre_base">Base para la siguiente jornada</string>
+    <string name="cierre_base_ejemplo">Ejemplo: 50000</string>
+    <string name="cierre_retiro">Retiro del excedente (opcional)</string>
+    <string name="cierre_retiro_ejemplo">Ejemplo: 120000</string>
+    <string name="cierre_nota_cajero">Si necesitas retirar efectivo, envía una solicitud de retiro al administrador. El cierre solo registra la base.</string>
+    <string name="cierre_solicitar_retiro">Enviar una solicitud de retiro</string>
+    <string name="cierre_boton">Cerrar jornada</string>
+    <string name="cierre_cerrando">Cerrando…</string>
+    <string name="cierre_volver">Volver</string>
+
+    <string name="cierre_confirmar_titulo">¿Cerrar la jornada?</string>
+    <string name="cierre_confirmar_base">Base para la siguiente jornada: %1$s</string>
+    <string name="cierre_confirmar_retiro">Retiro del excedente: %1$s</string>
+    <string name="cierre_confirmar_queda">Quedarán %1$s en caja.</string>
+    <string name="cierre_confirmar_aviso">Cerrar la caja y cerrar el día son la misma acción y no se puede deshacer.</string>
+    <string name="cierre_confirmar_si">Sí, cerrar</string>
+    <string name="cierre_cancelar">Cancelar</string>
+
+    <string name="cierre_listo_titulo">Jornada cerrada</string>
+    <string name="cierre_listo_por">Cerrada por %1$s el %2$s</string>
+    <string name="cierre_listo_base">Base para la siguiente jornada: %1$s</string>
+    <string name="cierre_listo_retiro">Retiro del excedente: %1$s</string>
+    <string name="cierre_listo_excedente_cajero">Quedan %1$s en caja además de la base. Para retirarlos, envía una solicitud de retiro al administrador.</string>
+    <string name="cierre_listo_excedente_admin">Quedan %1$s en caja además de la base.</string>
+    <string name="cierre_listo">Listo</string>
+
+    <string name="cierre_error_obligatorio">Este campo es obligatorio.</string>
+    <string name="cierre_error_valor">Escribe un número con hasta 2 decimales, sin puntos de miles.</string>
+    <string name="cierre_error_negativo">El valor no puede ser negativo.</string>
+    <string name="cierre_error_supera">La base y el retiro suman más que el efectivo disponible en caja.</string>
+    <string name="cierre_error_sin_conexion">Sin conexión. No sabemos si se cerró: reintenta, no se cerrará dos veces.</string>
+    <string name="cierre_error_servidor">Algo salió mal. Reintenta: si ya se cerró, no se cerrará otra vez.</string>
+    <string name="cierre_error_rechazado">No se pudo cerrar la jornada.</string>
+</resources>

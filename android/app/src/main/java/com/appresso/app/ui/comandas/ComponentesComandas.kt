@@ -29,16 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.comandas.EstadoComanda
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 // Piezas comunes de las pantallas de mesas y comandas, con los componentes de la guía de estilo:
-// botón primario (Espresso), secundario (borde Espresso), radios de 12/16 dp y área táctil de 48 dp.
+// botón primario (relleno), secundario (solo borde), radios de 12/16 dp y área táctil de 48 dp.
 
 @Composable
 internal fun BotonPrimario(
@@ -52,10 +46,10 @@ internal fun BotonPrimario(
         enabled = habilitado,
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Espresso,
-            contentColor = Cream,
-            disabledContainerColor = Espresso.copy(alpha = 0.35f),
-            disabledContentColor = Cream,
+            containerColor = AppressoTheme.colores.primario,
+            contentColor = AppressoTheme.colores.sobrePrimario,
+            disabledContainerColor = AppressoTheme.colores.primario.copy(alpha = 0.35f),
+            disabledContentColor = AppressoTheme.colores.sobrePrimario,
         ),
         modifier = modifier.heightIn(min = 48.dp),
     ) { Text(texto, style = MaterialTheme.typography.titleMedium) }
@@ -72,23 +66,23 @@ internal fun BotonSecundario(
         onClick = onClick,
         enabled = habilitado,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.5.dp, if (habilitado) Espresso else Espresso.copy(alpha = 0.35f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+        border = BorderStroke(1.5.dp, if (habilitado) AppressoTheme.colores.primario else AppressoTheme.colores.primario.copy(alpha = 0.35f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
         modifier = modifier.heightIn(min = 48.dp),
     ) { Text(texto, style = MaterialTheme.typography.titleMedium) }
 }
 
 /** Mensaje en una tarjeta blanca con borde de color (rojo para errores, verde para avisos de éxito). */
 @Composable
-internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier, color: Color = Error) {
+internal fun MensajeConBorde(texto: String, modifier: Modifier = Modifier, color: Color = AppressoTheme.colores.error) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .border(1.5.dp, color, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
@@ -124,7 +118,7 @@ internal fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit)
 @Composable
 internal fun Cargando(descripcion: String) {
     CircularProgressIndicator(
-        color = Caramel,
+        color = AppressoTheme.colores.acento,
         strokeWidth = 4.dp,
         modifier = Modifier
             .size(48.dp)
@@ -143,12 +137,12 @@ internal fun FilaImporte(etiqueta: String, valor: String, destacado: Boolean = f
         Text(
             etiqueta,
             style = if (destacado) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
-            color = if (destacado) Espresso else Muted,
+            color = if (destacado) AppressoTheme.colores.primario else AppressoTheme.colores.textoSecundario,
         )
         Text(
             valor,
             style = if (destacado) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
-            color = if (destacado) Espresso else Ink,
+            color = if (destacado) AppressoTheme.colores.primario else AppressoTheme.colores.texto,
         )
     }
 }

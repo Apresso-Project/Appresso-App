@@ -41,14 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.catalogo.Producto
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -76,7 +69,7 @@ fun ProductosScreen(
             Button(
                 onClick = onNuevo,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = Cream),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario, contentColor = AppressoTheme.colores.fondo),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),
@@ -84,8 +77,8 @@ fun ProductosScreen(
             OutlinedButton(
                 onClick = onVolver,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, Espresso),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.prod_ver_categorias), style = MaterialTheme.typography.titleMedium) }
         }
@@ -102,7 +95,7 @@ fun ProductosScreen(
             estado.cargando && estado.productos.isEmpty() -> Centrado {
                 val descripcion = stringResource(R.string.prod_cargando)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -115,8 +108,8 @@ fun ProductosScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
@@ -124,7 +117,7 @@ fun ProductosScreen(
             estado.productos.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.prod_vacio),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -133,7 +126,7 @@ fun ProductosScreen(
             estado.visibles.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.prod_vacio_categoria),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -199,13 +192,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -223,9 +216,9 @@ private fun TarjetaProducto(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White),
+            .background(AppressoTheme.colores.superficie),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -233,11 +226,11 @@ private fun TarjetaProducto(
         ) {
             ImagenProducto(url = producto.imagenUrl, nombre = producto.nombre, lado = 88.dp)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                Text(producto.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
+                Text(producto.nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
                 Text(
                     text = stringResource(R.string.prod_precio_categoria, formatoPrecio(producto), producto.categoriaNombre),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                 )
                 IndicadorExistencias(producto)
                 IndicadorMenu(producto)
@@ -247,21 +240,21 @@ private fun TarjetaProducto(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Cream),
+                .background(AppressoTheme.colores.fondo),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            AccionTexto(R.string.prod_editar, Espresso, !ocupado, onEditar)
+            AccionTexto(R.string.prod_editar, AppressoTheme.colores.primario, !ocupado, onEditar)
             if (producto.activo) {
-                AccionTexto(R.string.prod_desactivar, Error, !ocupado, onDesactivar)
+                AccionTexto(R.string.prod_desactivar, AppressoTheme.colores.error, !ocupado, onDesactivar)
             } else {
-                AccionTexto(R.string.prod_activar, Success, !ocupado, onActivar)
+                AccionTexto(R.string.prod_activar, AppressoTheme.colores.exito, !ocupado, onActivar)
             }
             if (ocupado) {
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 3.dp,
                     modifier = Modifier
                         .padding(start = 8.dp)
@@ -269,7 +262,7 @@ private fun TarjetaProducto(
                 )
             }
         }
-        AccionTexto(R.string.inv_ajustar, Espresso, !ocupado, onAjustar)
+        AccionTexto(R.string.inv_ajustar, AppressoTheme.colores.primario, !ocupado, onAjustar)
     }
 }
 
@@ -281,16 +274,16 @@ private fun TarjetaProducto(
 private fun IndicadorExistencias(producto: Producto) {
     val estado = producto.estadoExistencias()
     val color = when (estado) {
-        EstadoExistencias.AGOTADO -> Error
-        EstadoExistencias.POCAS_UNIDADES -> Ink
-        EstadoExistencias.DISPONIBLE -> Success
+        EstadoExistencias.AGOTADO -> AppressoTheme.colores.error
+        EstadoExistencias.POCAS_UNIDADES -> AppressoTheme.colores.texto
+        EstadoExistencias.DISPONIBLE -> AppressoTheme.colores.exito
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (estado == EstadoExistencias.POCAS_UNIDADES) Caramel else color),
+                .background(if (estado == EstadoExistencias.POCAS_UNIDADES) AppressoTheme.colores.acento else color),
         )
         Text(
             text = textoExistencias(estado, producto.stockActual),
@@ -311,7 +304,7 @@ private fun IndicadorMenu(producto: Producto) {
     Text(
         text = stringResource(texto),
         style = MaterialTheme.typography.labelSmall,
-        color = if (producto.enElMenu) Muted else Error,
+        color = if (producto.enElMenu) AppressoTheme.colores.textoSecundario else AppressoTheme.colores.error,
     )
 }
 

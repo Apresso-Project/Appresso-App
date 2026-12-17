@@ -52,25 +52,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /*
  * Piezas visuales de la propuesta de diseño del cliente (encabezado con onda, buscador y pestañas).
  * Solo dibujan: no conocen repositorios ni ViewModels. No usan la librería de íconos de Material
  * (el proyecto no la incluye); los íconos se dibujan con Canvas.
  */
-
-/** Tonos suaves derivados de la paleta, solo para fondos y bordes. */
-internal val EspressoSuave = Color(0xFF6A4434)
-internal val CaramelSuave = Color(0xFFF3E2D0)
-internal val Linea = Color(0xFFEADFD0)
-/** Texto sobre fondos de advertencia: el amarillo de la paleta no alcanza el contraste mínimo. */
-internal val TextoAdvertencia = Color(0xFF8A5E0F)
 
 /** Borde inferior en forma de onda del encabezado. */
 class OndaInferiorShape(private val alturaOnda: Dp = 28.dp) : Shape {
@@ -100,14 +88,15 @@ fun EncabezadoOnda(
     modifier: Modifier = Modifier,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
+    val adorno = AppressoTheme.colores.adornoCabecera
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(OndaInferiorShape())
-            .background(Espresso)
+            .background(AppressoTheme.colores.cabecera)
             .drawBehind {
                 drawCircle(
-                    color = EspressoSuave.copy(alpha = 0.55f),
+                    color = adorno.copy(alpha = 0.55f),
                     radius = size.width * 0.32f,
                     center = Offset(size.width * 0.92f, size.height * 0.04f),
                 )
@@ -123,12 +112,12 @@ internal fun TituloEnCabecera(titulo: String, etiqueta: String = stringResource(
     Text(
         text = etiqueta,
         style = MaterialTheme.typography.labelLarge,
-        color = Cream.copy(alpha = 0.85f),
+        color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.85f),
     )
     Text(
         text = titulo,
         style = MaterialTheme.typography.headlineMedium,
-        color = Cream,
+        color = AppressoTheme.colores.sobreCabecera,
         modifier = Modifier.semantics { heading() },
     )
 }
@@ -136,21 +125,22 @@ internal fun TituloEnCabecera(titulo: String, etiqueta: String = stringResource(
 /** Botón circular «atrás» para poner sobre el encabezado (48 dp de área táctil). */
 @Composable
 fun BotonAtras(descripcion: String, onClick: () -> Unit, modifier: Modifier = Modifier, habilitado: Boolean = true) {
+    val flecha = AppressoTheme.colores.cabecera
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(48.dp)
             .clip(CircleShape)
-            .background(White.copy(alpha = if (habilitado) 0.92f else 0.5f))
+            .background(AppressoTheme.colores.botonCabecera.copy(alpha = if (habilitado) 0.92f else 0.5f))
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = descripcion },
     ) {
         Canvas(Modifier.size(20.dp)) {
             val trazo = 2.2.dp.toPx()
             val y = size.height / 2
-            drawLine(Espresso, Offset(size.width * 0.15f, y), Offset(size.width * 0.9f, y), trazo, StrokeCap.Round)
-            drawLine(Espresso, Offset(size.width * 0.15f, y), Offset(size.width * 0.5f, size.height * 0.15f), trazo, StrokeCap.Round)
-            drawLine(Espresso, Offset(size.width * 0.15f, y), Offset(size.width * 0.5f, size.height * 0.85f), trazo, StrokeCap.Round)
+            drawLine(flecha, Offset(size.width * 0.15f, y), Offset(size.width * 0.9f, y), trazo, StrokeCap.Round)
+            drawLine(flecha, Offset(size.width * 0.15f, y), Offset(size.width * 0.5f, size.height * 0.15f), trazo, StrokeCap.Round)
+            drawLine(flecha, Offset(size.width * 0.15f, y), Offset(size.width * 0.5f, size.height * 0.85f), trazo, StrokeCap.Round)
         }
     }
 }
@@ -182,8 +172,8 @@ fun BarraBusqueda(
         value = valor,
         onValueChange = onCambio,
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink),
-        cursorBrush = SolidColor(Caramel),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = AppressoTheme.colores.texto),
+        cursorBrush = SolidColor(AppressoTheme.colores.acento),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { foco.clearFocus() }),
         modifier = modifier
@@ -195,17 +185,17 @@ fun BarraBusqueda(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(White)
+                    .background(AppressoTheme.colores.superficie)
                     .padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Lupa(Muted)
+                Lupa(AppressoTheme.colores.textoSecundario)
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (valor.isEmpty()) {
                         Text(
                             placeholder,
-                            color = Muted,
+                            color = AppressoTheme.colores.textoSecundario,
                             style = MaterialTheme.typography.bodyLarge,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -221,7 +211,7 @@ fun BarraBusqueda(
                             .clickable(role = Role.Button) { onCambio("") }
                             .semantics { contentDescription = descripcionBorrar },
                     ) {
-                        Text("✕", color = Muted, style = MaterialTheme.typography.titleMedium)
+                        Text("✕", color = AppressoTheme.colores.textoSecundario, style = MaterialTheme.typography.titleMedium)
                     }
                 } else {
                     Spacer(Modifier.width(14.dp))
@@ -250,8 +240,8 @@ fun PestanaTexto(texto: String, activa: Boolean, onClick: () -> Unit, modifier: 
         Text(
             texto,
             style = if (activa) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
-            // El texto activo va en espresso (el caramelo sobre crema no llega al contraste mínimo).
-            color = if (activa) Espresso else Muted,
+            // El texto activo va en el color primario (el caramelo sobre crema no llega al contraste mínimo).
+            color = if (activa) AppressoTheme.colores.primario else AppressoTheme.colores.textoSecundario,
             maxLines = 1,
         )
         Spacer(Modifier.height(4.dp))
@@ -260,7 +250,7 @@ fun PestanaTexto(texto: String, activa: Boolean, onClick: () -> Unit, modifier: 
                 .width(24.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (activa) Caramel else Color.Transparent),
+                .background(if (activa) AppressoTheme.colores.acento else Color.Transparent),
         )
     }
 }

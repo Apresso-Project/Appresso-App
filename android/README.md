@@ -95,6 +95,7 @@ app/src/main/java/com/appresso/app/
 │   ├── cuenta/            # registro, recuperación de contraseña y eliminación de los datos del cliente, y ReglasCuenta
 │   ├── clientes/          # búsqueda de clientes por documento (ClientesRepository + remoto)
 │   ├── catalogo/          # productos, categorías y control de existencias
+│   ├── tema/              # modo claro, oscuro o del sistema, guardado en el dispositivo
 │   ├── menu/              # consulta del menú de solo lectura
 │   ├── cocina/            # consulta de comandas activas
 │   └── remote/            # AuthApi, CuentaApi, ClientesApi (Retrofit), los DTO, ClienteHttp (OkHttp, tiempos de espera) e InterceptorSesion (token y 401)
@@ -104,7 +105,7 @@ app/src/main/java/com/appresso/app/
     ├── AppressoRaiz.kt    # elige la pantalla según la sesión y la sección abierta
     ├── Destino.kt         # destinoPara(sesion): la regla de a dónde ir (con pruebas)
     ├── PantallaProvisional.kt   # marco de las secciones provisionales
-    ├── theme/             # colores, tipografías y tema (guía de estilo de Figma)
+    ├── theme/             # tipografías y tema claro/oscuro; las pantallas usan `AppressoTheme.colores.<función>`, nunca un color fijo
     ├── login/             # LoginScreen (dibuja), LoginRoute (la conecta), LoginViewModel (decide) y CampoTexto
     ├── cuenta/            # pantallas del cliente: registro, recuperación de contraseña y «Mis datos»
     ├── clientes/          # búsqueda de clientes por documento (mesero y administrador)

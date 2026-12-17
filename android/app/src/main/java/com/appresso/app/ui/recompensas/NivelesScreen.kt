@@ -54,14 +54,7 @@ import com.appresso.app.R
 import com.appresso.app.data.recompensas.Nivel
 import com.appresso.app.data.recompensas.TipoRecompensa
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Niveles de recompensa del administrador (SCRUM-159): lista del umbral más bajo al más alto, con
@@ -83,7 +76,7 @@ fun NivelesScreen(
             Button(
                 onClick = onNuevo,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = Cream),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario, contentColor = AppressoTheme.colores.fondo),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),
@@ -91,13 +84,13 @@ fun NivelesScreen(
             OutlinedButton(
                 onClick = onVolver,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, Espresso),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.niv_volver), style = MaterialTheme.typography.titleMedium) }
         }
 
-        Text(stringResource(R.string.niv_explicacion), style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Text(stringResource(R.string.niv_explicacion), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.textoSecundario)
 
         estado.errorAccion?.let { MensajeConBorde(textoDe(it)) }
 
@@ -105,7 +98,7 @@ fun NivelesScreen(
             estado.cargando && estado.niveles.isEmpty() -> Centrado {
                 val descripcion = stringResource(R.string.niv_cargando)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -118,8 +111,8 @@ fun NivelesScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
@@ -127,7 +120,7 @@ fun NivelesScreen(
             estado.niveles.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.niv_vacio),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -160,17 +153,17 @@ private fun TarjetaNivel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White),
+            .background(AppressoTheme.colores.superficie),
     ) {
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(nivel.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text(textoRecompensa(nivel), style = MaterialTheme.typography.bodyMedium, color = Espresso)
-            nivel.descripcion?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+            Text(nivel.nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
+            Text(textoRecompensa(nivel), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.primario)
+            nivel.descripcion?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.textoSecundario) }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -185,7 +178,7 @@ private fun TarjetaNivel(
                 modifier = Modifier.padding(top = 4.dp),
             ) {
                 // El estado va también en texto, no solo en color.
-                val color = if (nivel.activa) Success else Error
+                val color = if (nivel.activa) AppressoTheme.colores.exito else AppressoTheme.colores.error
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -200,30 +193,30 @@ private fun TarjetaNivel(
                     )
                 }
                 if (nivel.usoUnico) {
-                    Text(stringResource(R.string.niv_uso_unico), style = MaterialTheme.typography.labelLarge, color = Muted)
+                    Text(stringResource(R.string.niv_uso_unico), style = MaterialTheme.typography.labelLarge, color = AppressoTheme.colores.textoSecundario)
                 }
             }
-            textoVigencia(nivel)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Muted) }
+            textoVigencia(nivel)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.textoSecundario) }
         }
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Cream),
+                .background(AppressoTheme.colores.fondo),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            AccionTexto(R.string.niv_editar, Espresso, !ocupada, onEditar)
+            AccionTexto(R.string.niv_editar, AppressoTheme.colores.primario, !ocupada, onEditar)
             if (nivel.activa) {
-                AccionTexto(R.string.niv_desactivar, Error, !ocupada, onDesactivar)
+                AccionTexto(R.string.niv_desactivar, AppressoTheme.colores.error, !ocupada, onDesactivar)
             } else {
-                AccionTexto(R.string.niv_activar, Success, !ocupada, onActivar)
+                AccionTexto(R.string.niv_activar, AppressoTheme.colores.exito, !ocupada, onActivar)
             }
             if (ocupada) {
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 3.dp,
                     modifier = Modifier
                         .padding(start = 8.dp)
@@ -256,7 +249,7 @@ fun FormularioNivelDialog(
                     capitalizar = true, unaLinea = false,
                 )
 
-                Text(stringResource(R.string.niv_form_tipo), style = MaterialTheme.typography.labelLarge, color = Ink)
+                Text(stringResource(R.string.niv_form_tipo), style = MaterialTheme.typography.labelLarge, color = AppressoTheme.colores.texto)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     TipoRecompensa.entries.forEach { tipo ->
                         FilterChip(
@@ -286,14 +279,14 @@ fun FormularioNivelDialog(
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = f.usoUnico, onCheckedChange = vm::onUsoUnicoChange, enabled = !f.guardando)
-                    Text(stringResource(R.string.niv_form_uso_unico), style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    Text(stringResource(R.string.niv_form_uso_unico), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.texto)
                 }
 
-                Text(stringResource(R.string.niv_form_vigencia), style = MaterialTheme.typography.labelLarge, color = Ink)
+                Text(stringResource(R.string.niv_form_vigencia), style = MaterialTheme.typography.labelLarge, color = AppressoTheme.colores.texto)
                 Campo(R.string.niv_form_desde, f.vigenteDesde, vm::onVigenteDesdeChange, f, CampoNivel.VIGENTE_DESDE, teclado = KeyboardType.Number)
                 Campo(R.string.niv_form_hasta, f.vigenteHasta, vm::onVigenteHastaChange, f, CampoNivel.VIGENTE_HASTA, teclado = KeyboardType.Number)
 
-                f.error?.let { Text(textoDe(it), color = Error) }
+                f.error?.let { Text(textoDe(it), color = AppressoTheme.colores.error) }
             }
         },
         confirmButton = {
@@ -375,12 +368,12 @@ private fun SelectorProducto(estado: NivelesUiState, f: FormularioNivelUiState, 
             }
         }
         when {
-            error != null -> Text(textoDe(error), color = Error, style = MaterialTheme.typography.bodySmall)
-            estado.cargandoProductos -> Text(stringResource(R.string.niv_form_productos_cargando), style = MaterialTheme.typography.bodySmall, color = Ink)
+            error != null -> Text(textoDe(error), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodySmall)
+            estado.cargandoProductos -> Text(stringResource(R.string.niv_form_productos_cargando), style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.texto)
             estado.errorProductos -> TextButton(onClick = vm::reintentarProductos) {
-                Text(stringResource(R.string.niv_form_productos_error), color = Error)
+                Text(stringResource(R.string.niv_form_productos_error), color = AppressoTheme.colores.error)
             }
-            opciones.isEmpty() -> Text(stringResource(R.string.niv_form_sin_productos), style = MaterialTheme.typography.bodySmall, color = Ink)
+            opciones.isEmpty() -> Text(stringResource(R.string.niv_form_sin_productos), style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.texto)
         }
     }
 }
@@ -390,10 +383,10 @@ private fun Etiqueta(texto: String) {
     Text(
         text = texto,
         style = MaterialTheme.typography.labelSmall,
-        color = Espresso,
+        color = AppressoTheme.colores.primario,
         modifier = Modifier
             .clip(CircleShape)
-            .background(Cream)
+            .background(AppressoTheme.colores.fondo)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -414,13 +407,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }

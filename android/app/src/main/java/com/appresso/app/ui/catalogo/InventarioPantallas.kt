@@ -38,8 +38,7 @@ import com.appresso.app.data.catalogo.MovimientoInventario
 import com.appresso.app.data.catalogo.Producto
 import com.appresso.app.data.catalogo.TipoAjuste
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -48,9 +47,9 @@ import java.time.format.DateTimeParseException
 @Composable
 internal fun ResumenStockBajo(productos: List<Producto>, onVerInventario: () -> Unit) {
     if (productos.isEmpty()) return
-    Surface(color = White, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = AppressoTheme.colores.superficie, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.inv_alertas_titulo), color = Error, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.inv_alertas_titulo), color = AppressoTheme.colores.error, style = MaterialTheme.typography.titleMedium)
             productos.take(3).forEach {
                 Text(stringResource(R.string.inv_alerta_producto, it.nombre, it.stockActual, it.umbralMinimo))
             }
@@ -110,7 +109,7 @@ internal fun AjusteInventarioDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 formulario.error?.let {
-                    Text(formulario.mensajeServidor ?: stringResource(it), color = Error)
+                    Text(formulario.mensajeServidor ?: stringResource(it), color = AppressoTheme.colores.error)
                 }
             }
         },
@@ -170,7 +169,7 @@ internal fun HistorialInventarioRoute(vm: InventarioViewModel, onVolver: () -> U
                     )
                 }
             }
-            estado.error?.let { error -> item { Text(stringResource(error), color = Error) } }
+            estado.error?.let { error -> item { Text(stringResource(error), color = AppressoTheme.colores.error) } }
             if (estado.cargando) {
                 item { CircularProgressIndicator() }
             } else if (estado.movimientos.isEmpty() && estado.error == null) {

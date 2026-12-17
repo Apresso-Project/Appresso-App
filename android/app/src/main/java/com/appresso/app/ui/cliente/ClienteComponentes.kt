@@ -18,10 +18,7 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
-import com.appresso.app.ui.componentes.CaramelSuave
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 internal enum class TabCliente(@StringRes val etiqueta: Int) {
     Inicio(R.string.cliente_tab_inicio),
@@ -31,17 +28,17 @@ internal enum class TabCliente(@StringRes val etiqueta: Int) {
 }
 @Composable
 internal fun BarraInferior(seleccion: TabCliente, onSeleccion: (TabCliente) -> Unit) {
-    NavigationBar(containerColor = White, tonalElevation = 0.dp) {
+    NavigationBar(containerColor = AppressoTheme.colores.superficie, tonalElevation = 0.dp) {
         TabCliente.entries.forEach { tab ->
             NavigationBarItem(
                 selected = seleccion == tab,
                 onClick = { onSeleccion(tab) },
-                icon = { IconoCliente(tab, if (seleccion == tab) Espresso else Muted) },
+                icon = { IconoCliente(tab, if (seleccion == tab) AppressoTheme.colores.primario else AppressoTheme.colores.textoSecundario) },
                 label = { Text(stringResource(tab.etiqueta)) },
                 colors = NavigationBarItemDefaults.colors(
-                    selectedTextColor = Espresso,
-                    indicatorColor = CaramelSuave,
-                    unselectedTextColor = Muted,
+                    selectedTextColor = AppressoTheme.colores.primario,
+                    indicatorColor = AppressoTheme.colores.superficieSuave,
+                    unselectedTextColor = AppressoTheme.colores.textoSecundario,
                 ),
             )
         }

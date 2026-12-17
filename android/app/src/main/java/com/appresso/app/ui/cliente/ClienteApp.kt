@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.appresso.app.data.tema.ModoTema
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.ui.cuenta.MisDatosRoute
 import com.appresso.app.ui.cuenta.MisDatosViewModel
@@ -19,7 +20,7 @@ import com.appresso.app.ui.inicio.SeccionProvisionalScreen
 import com.appresso.app.ui.menu.MenuRoute
 import com.appresso.app.ui.menu.MenuViewModel
 import com.appresso.app.ui.mispuntos.MisPuntosViewModel
-import com.appresso.app.ui.theme.Cream
+import com.appresso.app.ui.theme.AppressoTheme
 
 @Composable
 internal fun ClienteApp(
@@ -27,6 +28,8 @@ internal fun ClienteApp(
     menu: MenuViewModel,
     puntos: MisPuntosViewModel,
     misDatos: MisDatosViewModel,
+    modoTema: ModoTema,
+    onCambiarTema: (ModoTema) -> Unit,
     onCerrarSesion: () -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(TabCliente.Inicio) }
@@ -44,7 +47,7 @@ internal fun ClienteApp(
     }
 
     Scaffold(
-        containerColor = Cream,
+        containerColor = AppressoTheme.colores.fondo,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (seccionPerfil == null) {
@@ -104,6 +107,8 @@ internal fun ClienteApp(
                     nombre = nombre,
                     onMisDatos = { seccionPerfil = Opcion.MIS_DATOS },
                     onRecompensas = { seccionPerfil = Opcion.RECOMPENSAS_Y_PROMOCIONES },
+                    modoTema = modoTema,
+                    onCambiarTema = onCambiarTema,
                     onCerrarSesion = onCerrarSesion,
                     modifier = contenido,
                 )

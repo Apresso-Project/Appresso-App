@@ -17,18 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
+import com.appresso.app.data.tema.ModoTema
 import com.appresso.app.permisos.Opcion
-import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.EncabezadoOnda
+import com.appresso.app.ui.componentes.SelectorTema
 import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.componentes.TituloEnCabecera
 import com.appresso.app.ui.inicio.TarjetaOpcion
 import com.appresso.app.ui.menu.MensajeConBorde
 import com.appresso.app.ui.mispuntos.ErrorMisPuntos
 import com.appresso.app.ui.mispuntos.MisPuntosUiState
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
+import com.appresso.app.ui.theme.AppressoTheme
 
 @Composable
 internal fun ClientePuntosScreen(
@@ -37,7 +36,7 @@ internal fun ClientePuntosScreen(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().background(AppressoTheme.colores.fondo).verticalScroll(rememberScrollState()),
     ) {
         EncabezadoOnda { TituloEnCabecera(stringResource(R.string.opcion_mis_puntos)) }
         Column(
@@ -45,22 +44,22 @@ internal fun ClientePuntosScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             estado.cliente?.let { cliente ->
-                TarjetaSeccion(color = CaramelSuave) {
+                TarjetaSeccion(color = AppressoTheme.colores.superficieSuave) {
                     Text(
                         stringResource(R.string.cliente_saldo_disponible),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                     )
                     Text(
                         stringResource(R.string.cliente_saldo_puntos, cliente.puntos),
                         style = MaterialTheme.typography.displaySmall,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                     )
                     if (estado.sinPedidosPagados) {
                         Text(
                             stringResource(R.string.cliente_puntos_primer_pedido),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Espresso,
+                            color = AppressoTheme.colores.primario,
                             modifier = Modifier.padding(top = 10.dp),
                         )
                     }
@@ -73,7 +72,7 @@ internal fun ClientePuntosScreen(
                 )
             }
             if (estado.cargando) {
-                CircularProgressIndicator(Modifier.size(24.dp), color = Caramel, strokeWidth = 3.dp)
+                CircularProgressIndicator(Modifier.size(24.dp), color = AppressoTheme.colores.acento, strokeWidth = 3.dp)
             }
             TextButton(onClick = onActualizar, enabled = !estado.cargando) {
                 Text(stringResource(R.string.cliente_actualizar_puntos))
@@ -87,11 +86,13 @@ internal fun ClientePerfilScreen(
     nombre: String,
     onMisDatos: () -> Unit,
     onRecompensas: () -> Unit,
+    modoTema: ModoTema,
+    onCambiarTema: (ModoTema) -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
+        modifier.fillMaxSize().background(AppressoTheme.colores.fondo).verticalScroll(rememberScrollState()),
     ) {
         EncabezadoOnda {
             TituloEnCabecera(
@@ -105,8 +106,9 @@ internal fun ClientePerfilScreen(
         ) {
             TarjetaOpcion(Opcion.RECOMPENSAS_Y_PROMOCIONES, onClick = onRecompensas)
             TarjetaOpcion(Opcion.MIS_DATOS, onClick = onMisDatos)
+            SelectorTema(modoTema, onCambiarTema)
             TextButton(onClick = onCerrarSesion) {
-                Text(stringResource(R.string.inicio_cerrar_sesion), color = Espresso)
+                Text(stringResource(R.string.inicio_cerrar_sesion), color = AppressoTheme.colores.primario)
             }
         }
     }
