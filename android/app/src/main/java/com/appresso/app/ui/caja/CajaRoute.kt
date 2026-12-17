@@ -27,14 +27,10 @@ import com.appresso.app.R
 import com.appresso.app.data.caja.CajaRepository
 import com.appresso.app.data.caja.MovimientoPendiente
 import com.appresso.app.data.caja.TipoMovimiento
-import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.pagos.formatoPesos
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Sección «Caja» del administrador: saldo en efectivo, registro de ingresos y retiros directos de
@@ -121,7 +117,7 @@ fun CajaRoute(
             modifier = Modifier.verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TarjetaSeccion(color = CaramelSuave) {
+            TarjetaSeccion(color = AppressoTheme.colores.superficieSuave) {
                 SaldoEfectivo(estadoSaldo, onReintentar = saldo::cargar)
             }
             if (onCerrarJornada != null) {
@@ -132,7 +128,7 @@ fun CajaRoute(
             Text(
                 text = stringResource(R.string.caja_instruccion),
                 style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
             Button(
                 onClick = {
@@ -140,7 +136,7 @@ fun CajaRoute(
                     abierto = TipoMovimiento.INGRESO
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
             ) {
                 Text(stringResource(R.string.caja_ingreso))
             }
@@ -150,7 +146,7 @@ fun CajaRoute(
                     abierto = TipoMovimiento.RETIRO
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
             ) {
                 Text(stringResource(R.string.caja_retiro))
             }
@@ -166,20 +162,20 @@ fun CajaRoute(
 
 @Composable
 private fun SaldoEfectivo(estado: SaldoUiState, onReintentar: () -> Unit) {
-    Text(stringResource(R.string.caja_saldo), style = MaterialTheme.typography.titleMedium, color = Ink)
+    Text(stringResource(R.string.caja_saldo), style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
     when (estado) {
         SaldoUiState.Cargando -> Text(
             text = stringResource(R.string.caja_saldo_cargando),
             style = MaterialTheme.typography.headlineMedium,
-            color = Muted,
+            color = AppressoTheme.colores.textoSecundario,
         )
         is SaldoUiState.Disponible -> Text(
             text = formatoPesos(estado.efectivo),
             style = MaterialTheme.typography.headlineMedium,
-            color = Espresso,
+            color = AppressoTheme.colores.primario,
         )
         SaldoUiState.NoDisponible -> {
-            Text(stringResource(R.string.caja_saldo_error), style = MaterialTheme.typography.bodyMedium, color = Error)
+            Text(stringResource(R.string.caja_saldo_error), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.error)
             TextButton(onClick = onReintentar) { Text(stringResource(R.string.caja_reintentar)) }
         }
     }

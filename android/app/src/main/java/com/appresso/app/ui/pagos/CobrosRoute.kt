@@ -31,8 +31,7 @@ import com.appresso.app.data.pagos.PagosRepository
 import com.appresso.app.data.pagos.QrPagoRepository
 import com.appresso.app.R
 import com.appresso.app.ui.componentes.MarcoSeccion
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.AppressoTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -90,7 +89,7 @@ fun CobrosRoute(
             Text(
                 text = stringResource(R.string.cobros_instruccion),
                 style = MaterialTheme.typography.bodyLarge,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
             OutlinedTextField(
                 value = texto,
@@ -104,7 +103,7 @@ fun CobrosRoute(
                 onClick = { comandaId = numero },
                 enabled = numero != null,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
             ) {
                 Text(stringResource(R.string.cobros_continuar))
             }

@@ -30,13 +30,6 @@ import com.appresso.app.data.caja.EstadoSolicitud
 import com.appresso.app.data.caja.SolicitudRetiro
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.Warning
-import com.appresso.app.ui.theme.White
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
@@ -71,7 +64,7 @@ fun ListaSolicitudesRetiro(
         if (estado.errorCarga) {
             item(key = "error") {
                 Column {
-                    Text(stringResource(R.string.solicitudes_error_carga), color = Error, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.solicitudes_error_carga), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = onReintentar) { Text(stringResource(R.string.caja_reintentar)) }
                 }
             }
@@ -85,7 +78,7 @@ fun ListaSolicitudesRetiro(
                         if (estado.cargando) R.string.caja_saldo_cargando else R.string.solicitudes_sin_pendientes,
                     ),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Muted,
+                    color = AppressoTheme.colores.textoSecundario,
                 )
             }
         }
@@ -150,24 +143,24 @@ fun ListaSolicitudesRetiro(
 
 @Composable
 private fun Subtitulo(texto: String) {
-    Text(texto, style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.padding(top = 4.dp))
+    Text(texto, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
 private fun Aviso(aviso: AvisoSolicitudes, onDescartar: () -> Unit) {
     val (texto, color) = when (aviso) {
         is AvisoSolicitudes.Aprobada ->
-            stringResource(R.string.solicitudes_aviso_aprobada, formatoPesos(aviso.solicitud.valor)) to Success
-        is AvisoSolicitudes.Rechazada -> stringResource(R.string.solicitudes_aviso_rechazada) to Ink
+            stringResource(R.string.solicitudes_aviso_aprobada, formatoPesos(aviso.solicitud.valor)) to AppressoTheme.colores.exito
+        is AvisoSolicitudes.Rechazada -> stringResource(R.string.solicitudes_aviso_rechazada) to AppressoTheme.colores.texto
         is AvisoSolicitudes.NoAplicada ->
-            (aviso.mensajeServidor ?: stringResource(R.string.solicitudes_aviso_no_aplicada)) to Error
-        AvisoSolicitudes.Incierta -> stringResource(R.string.solicitudes_aviso_incierta) to Error
+            (aviso.mensajeServidor ?: stringResource(R.string.solicitudes_aviso_no_aplicada)) to AppressoTheme.colores.error
+        AvisoSolicitudes.Incierta -> stringResource(R.string.solicitudes_aviso_incierta) to AppressoTheme.colores.error
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -189,7 +182,7 @@ private fun TarjetaSolicitud(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -198,16 +191,16 @@ private fun TarjetaSolicitud(
                 text = formatoPesos(solicitud.valor),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = Espresso,
+                color = AppressoTheme.colores.primario,
                 modifier = Modifier.weight(1f),
             )
             EtiquetaEstado(solicitud.estado)
         }
-        Text(solicitud.motivo, style = MaterialTheme.typography.bodyLarge, color = Ink)
+        Text(solicitud.motivo, style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto)
         Text(
             text = stringResource(R.string.solicitudes_pedida_por, solicitud.cajero, fechaHora(solicitud.fechaSolicitud)),
             style = MaterialTheme.typography.bodySmall,
-            color = Muted,
+            color = AppressoTheme.colores.textoSecundario,
         )
         val resolvio = solicitud.resueltaPor
         val cuando = solicitud.fechaResolucion
@@ -219,25 +212,25 @@ private fun TarjetaSolicitud(
                     fechaHora(cuando),
                 ),
                 style = MaterialTheme.typography.bodySmall,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
             )
         }
         if (puedeDecidir && solicitud.estado == EstadoSolicitud.PENDIENTE) {
             if (enviando) {
-                Text(stringResource(R.string.solicitudes_enviando), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.solicitudes_enviando), color = AppressoTheme.colores.textoSecundario, style = MaterialTheme.typography.bodyMedium)
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = onAprobar,
                         enabled = !bloqueado,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Success),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.exito),
                     ) { Text(stringResource(R.string.solicitudes_aprobar)) }
                     OutlinedButton(
                         onClick = onRechazar,
                         enabled = !bloqueado,
                         modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.solicitudes_rechazar), color = Error) }
+                    ) { Text(stringResource(R.string.solicitudes_rechazar), color = AppressoTheme.colores.error) }
                 }
             }
         }
@@ -248,14 +241,14 @@ private fun TarjetaSolicitud(
 @Composable
 private fun EtiquetaEstado(estado: EstadoSolicitud) {
     val (texto, color) = when (estado) {
-        EstadoSolicitud.PENDIENTE -> R.string.solicitudes_estado_pendiente to Warning
-        EstadoSolicitud.APROBADA -> R.string.solicitudes_estado_aprobada to Success
-        EstadoSolicitud.RECHAZADA -> R.string.solicitudes_estado_rechazada to Error
+        EstadoSolicitud.PENDIENTE -> R.string.solicitudes_estado_pendiente to AppressoTheme.colores.advertencia
+        EstadoSolicitud.APROBADA -> R.string.solicitudes_estado_aprobada to AppressoTheme.colores.exito
+        EstadoSolicitud.RECHAZADA -> R.string.solicitudes_estado_rechazada to AppressoTheme.colores.error
     }
     Text(
         text = stringResource(texto),
         style = MaterialTheme.typography.labelLarge,
-        color = if (estado == EstadoSolicitud.PENDIENTE) Ink else Color.White,
+        color = if (estado == EstadoSolicitud.PENDIENTE) AppressoTheme.colores.sobreAdvertencia else AppressoTheme.colores.sobreColor,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(color)

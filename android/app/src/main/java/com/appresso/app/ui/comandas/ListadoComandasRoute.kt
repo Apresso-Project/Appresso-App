@@ -35,10 +35,7 @@ import com.appresso.app.data.comandas.ComandaResumen
 import com.appresso.app.data.comandas.EstadoComanda
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.menu.formatoPesos
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 @Composable
 fun ListadoComandasRoute(
@@ -67,13 +64,13 @@ fun ListadoComandasRoute(
                         if (cantidad > 0) {
                             Text(
                                 pluralStringResource(R.plurals.comandas_resultados, cantidad, cantidad),
-                                color = Muted,
+                                color = AppressoTheme.colores.textoSecundario,
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }
                         if (hayFiltros) {
                             TextButton(onClick = viewModel::quitarFiltros) {
-                                Text(stringResource(R.string.comandas_quitar_filtros), color = Espresso)
+                                Text(stringResource(R.string.comandas_quitar_filtros), color = AppressoTheme.colores.primario)
                             }
                         }
                     }
@@ -92,7 +89,7 @@ fun ListadoComandasRoute(
                         if (estado.cargando) {
                             Cargando(stringResource(R.string.comandas_cargando))
                         } else {
-                            Text(stringResource(R.string.comandas_sin_resultados), color = Muted)
+                            Text(stringResource(R.string.comandas_sin_resultados), color = AppressoTheme.colores.textoSecundario)
                         }
                     }
                 }
@@ -151,7 +148,7 @@ private fun <T> Selector(
 ) {
     var abierto by remember { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(etiqueta, style = MaterialTheme.typography.labelLarge, color = Ink)
+        Text(etiqueta, style = MaterialTheme.typography.labelLarge, color = AppressoTheme.colores.texto)
         Box {
             OutlinedButton(
                 onClick = { abierto = true },
@@ -160,7 +157,7 @@ private fun <T> Selector(
             ) {
                 Text(
                     opciones.firstOrNull { it.first == seleccionado }?.second ?: opciones.first().second,
-                    color = Espresso, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = AppressoTheme.colores.primario, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             DropdownMenu(expanded = abierto, onDismissRequest = { abierto = false }) {
@@ -182,7 +179,7 @@ private fun <T> Selector(
 private fun FilaComanda(comanda: ComandaResumen, onAbrir: () -> Unit) {
     Card(
         onClick = onAbrir,
-        colors = CardDefaults.cardColors(containerColor = White),
+        colors = CardDefaults.cardColors(containerColor = AppressoTheme.colores.superficie),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -190,7 +187,7 @@ private fun FilaComanda(comanda: ComandaResumen, onAbrir: () -> Unit) {
             Text(
                 stringResource(R.string.comandas_fila, comanda.id, comanda.mesaNombre),
                 style = MaterialTheme.typography.titleMedium,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
             FilaImporte(textoDe(comanda.estado), formatoPesos(comanda.total))
         }

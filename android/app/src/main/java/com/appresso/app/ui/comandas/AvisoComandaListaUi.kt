@@ -28,8 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.comandas.ComandaResumen
-import com.appresso.app.ui.theme.Leaf
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Franja «Comanda lista · Mesa N» del mesero (5.2.1, SCRUM-150). Se queda arriba, encima de cualquier
@@ -51,7 +50,7 @@ fun BannerComandasListas(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .fillMaxWidth()
-            .background(Leaf)
+            .background(AppressoTheme.colores.listo)
             .statusBarsPadding()
             .padding(horizontal = 12.dp, vertical = 8.dp)
             .heightIn(max = 220.dp)
@@ -69,14 +68,14 @@ fun BannerComandasListas(
                     text = stringResource(R.string.aviso_lista_texto, comanda.mesaNombre),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = White,
+                    color = AppressoTheme.colores.sobreColor,
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedButton(
                     onClick = { onAtender(comanda.id) },
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.5.dp, White),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = White),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.sobreColor),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppressoTheme.colores.sobreColor),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .semantics { contentDescription = descripcion },
@@ -87,7 +86,7 @@ fun BannerComandasListas(
             Text(
                 text = stringResource(R.string.aviso_lista_desactualizado),
                 style = MaterialTheme.typography.bodyMedium,
-                color = White,
+                color = AppressoTheme.colores.sobreColor,
             )
         }
     }

@@ -54,6 +54,7 @@ import com.appresso.app.data.remote.TokenSesionSolicitud
 import com.appresso.app.data.recompensas.RecompensasRepository
 import com.appresso.app.data.recompensas.RecompensasRepositoryRemoto
 import com.appresso.app.data.remote.UsuariosApi
+import com.appresso.app.data.tema.AlmacenTema
 import com.appresso.app.data.usuarios.UsuariosRepository
 import com.appresso.app.data.usuarios.UsuariosRepositoryRemoto
 import com.appresso.app.push.AvisosPush
@@ -193,6 +194,15 @@ class ContenedorApp(
         ).also { atendidas = it }
 
     private var atendidas: AlmacenAtendidas? = null
+
+    /** Modo claro u oscuro elegido en este dispositivo. */
+    @Synchronized
+    fun almacenTema(context: Context): AlmacenTema =
+        tema ?: AlmacenTema(
+            context.applicationContext.getSharedPreferences("apariencia", Context.MODE_PRIVATE),
+        ).also { tema = it }
+
+    private var tema: AlmacenTema? = null
 
     val pagosRepository: PagosRepository by lazy {
         PagosRepositoryRemoto(retrofit.create(PagosApi::class.java))

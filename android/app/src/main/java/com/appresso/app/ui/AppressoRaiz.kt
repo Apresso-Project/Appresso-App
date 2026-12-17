@@ -126,6 +126,8 @@ import java.util.UUID
 @Composable
 fun AppressoRaiz(contenedor: ContenedorApp) {
     val sesion by contenedor.almacenSesion.sesion.collectAsStateWithLifecycle()
+    val almacenTema = contenedor.almacenTema(LocalContext.current)
+    val modoTema by almacenTema.modo.collectAsStateWithLifecycle()
     // La sección abierta se conserva al girar la pantalla, pero una sesión nueva (otro usuario u
     // otro rol) siempre empieza en su inicio: por eso depende del token.
     var abierta by rememberSaveable(sesion?.token) { mutableStateOf<Opcion?>(null) }
@@ -184,6 +186,8 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
                                     menu = menu,
                                     puntos = puntos,
                                     misDatos = misDatos,
+                                    modoTema = modoTema,
+                                    onCambiarTema = almacenTema::cambiar,
                                     onCerrarSesion = { contenedor.cerrarSesion() },
                                 )
                             }
@@ -193,6 +197,8 @@ fun AppressoRaiz(contenedor: ContenedorApp) {
                         rol = destino.rol,
                         opciones = destino.opciones,
                         onAbrir = { abierta = it },
+                        modoTema = modoTema,
+                        onCambiarTema = almacenTema::cambiar,
                         onCerrarSesion = { contenedor.cerrarSesion() },
                         estadoLista = listaInicio,
                         productosConStockBajo = if (puede(destino.rol, Accion.GESTIONAR_INVENTARIO)) {

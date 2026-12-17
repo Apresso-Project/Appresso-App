@@ -43,10 +43,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Lado máximo del QR en pantalla: grande para escanearlo a un brazo de distancia, sin salirse en tabletas. */
 private val LADO_MAXIMO_QR = 360.dp
@@ -81,8 +78,8 @@ fun SeccionQrTransferencia(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = Espresso)
-                Text(stringResource(R.string.qr_cargando), color = Muted, style = MaterialTheme.typography.bodyMedium)
+                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp, color = AppressoTheme.colores.primario)
+                Text(stringResource(R.string.qr_cargando), color = AppressoTheme.colores.textoSecundario, style = MaterialTheme.typography.bodyMedium)
             }
 
             EstadoQr.NoConfigurado -> AvisoQr(
@@ -120,7 +117,7 @@ private fun CodigoQr(imagen: Bitmap, nombreEstablecimiento: String?) {
     Text(
         text = stringResource(R.string.qr_instruccion_escanear),
         style = MaterialTheme.typography.titleMedium,
-        color = Espresso,
+        color = AppressoTheme.colores.primario,
         modifier = Modifier.fillMaxWidth(),
     )
     val descripcion = nombreEstablecimiento?.let { stringResource(R.string.qr_descripcion_con_nombre, it) }
@@ -134,7 +131,7 @@ private fun CodigoQr(imagen: Bitmap, nombreEstablecimiento: String?) {
         Box(
             modifier = Modifier
                 .width(lado)
-                .border(BorderStroke(1.dp, Muted.copy(alpha = 0.4f)), RoundedCornerShape(12.dp))
+                .border(BorderStroke(1.dp, AppressoTheme.colores.textoSecundario.copy(alpha = 0.4f)), RoundedCornerShape(12.dp))
                 // Siempre blanco, también en tema oscuro: el contraste del QR depende de ello.
                 .background(Color.White, RoundedCornerShape(12.dp))
                 .padding(MARGEN_QR),
@@ -154,13 +151,13 @@ private fun CodigoQr(imagen: Bitmap, nombreEstablecimiento: String?) {
         Text(
             text = stringResource(R.string.qr_cuenta_de, it),
             style = MaterialTheme.typography.bodyLarge,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
         )
     }
     Text(
         text = stringResource(R.string.qr_instruccion_comprobante),
         style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
+        color = AppressoTheme.colores.textoSecundario,
         modifier = Modifier.fillMaxWidth(),
     )
 }
@@ -169,7 +166,7 @@ private fun CodigoQr(imagen: Bitmap, nombreEstablecimiento: String?) {
 private fun AvisoQr(texto: String, onReintentar: () -> Unit) {
     Text(
         text = texto,
-        color = Error,
+        color = AppressoTheme.colores.error,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.fillMaxWidth(),
     )

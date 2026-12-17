@@ -27,17 +27,11 @@ import com.appresso.app.R
 import com.appresso.app.data.caja.CierreJornada
 import com.appresso.app.data.caja.ResumenJornada
 import com.appresso.app.data.caja.TotalesMedio
-import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -79,15 +73,15 @@ fun CierreJornadaScreen(
                 CargaJornada.Cargando -> Text(
                     stringResource(R.string.cierre_cargando),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Muted,
+                    color = AppressoTheme.colores.textoSecundario,
                 )
                 CargaJornada.NoDisponible -> {
-                    Text(stringResource(R.string.cierre_error_carga), style = MaterialTheme.typography.bodyLarge, color = Error)
+                    Text(stringResource(R.string.cierre_error_carga), style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.error)
                     TextButton(onClick = onReintentar) { Text(stringResource(R.string.cierre_reintentar)) }
                 }
                 CargaJornada.SinJornada -> {
                     ErrorGeneral(estado)
-                    Text(stringResource(R.string.cierre_sin_jornada), style = MaterialTheme.typography.bodyLarge, color = Ink)
+                    Text(stringResource(R.string.cierre_sin_jornada), style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto)
                 }
                 is CargaJornada.Abierta -> {
                     Totales(carga.resumen)
@@ -96,7 +90,7 @@ fun CierreJornadaScreen(
                         onClick = onCerrar,
                         enabled = !estado.enviando,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
                     ) {
                         Text(stringResource(if (estado.enviando) R.string.cierre_cerrando else R.string.cierre_boton))
                     }
@@ -119,7 +113,7 @@ fun CierreJornadaScreen(
                         Text(stringResource(R.string.cierre_confirmar_retiro, formatoPesos(c.retiro)))
                     }
                     Text(stringResource(R.string.cierre_confirmar_queda, formatoPesos(c.quedaEnCaja)))
-                    Text(stringResource(R.string.cierre_confirmar_aviso), color = Muted)
+                    Text(stringResource(R.string.cierre_confirmar_aviso), color = AppressoTheme.colores.textoSecundario)
                 }
             },
             confirmButton = {
@@ -137,20 +131,20 @@ private fun Totales(resumen: ResumenJornada) {
     Text(
         stringResource(R.string.cierre_abierta_desde, fechaHora(resumen.fechaApertura), resumen.abiertaPor),
         style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
+        color = AppressoTheme.colores.textoSecundario,
     )
     TarjetaTotales(stringResource(R.string.cierre_efectivo), resumen.efectivo)
     TarjetaTotales(stringResource(R.string.cierre_transferencias), resumen.transferencias)
-    TarjetaSeccion(color = CaramelSuave) {
-        Text(stringResource(R.string.cierre_disponible), style = MaterialTheme.typography.titleMedium, color = Ink)
-        Text(formatoPesos(resumen.efectivoDisponible), style = MaterialTheme.typography.headlineMedium, color = Espresso)
+    TarjetaSeccion(color = AppressoTheme.colores.superficieSuave) {
+        Text(stringResource(R.string.cierre_disponible), style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
+        Text(formatoPesos(resumen.efectivoDisponible), style = MaterialTheme.typography.headlineMedium, color = AppressoTheme.colores.primario)
     }
 }
 
 @Composable
 private fun TarjetaTotales(titulo: String, totales: TotalesMedio) {
     TarjetaSeccion {
-        Text(titulo, style = MaterialTheme.typography.titleMedium, color = Ink)
+        Text(titulo, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
         Fila(stringResource(R.string.cierre_saldo_inicial), totales.saldoInicial)
         Fila(stringResource(R.string.cierre_ingresos), totales.ingresos, signo = "+ ")
         Fila(stringResource(R.string.cierre_egresos), totales.egresos, signo = "− ")
@@ -162,8 +156,8 @@ private fun TarjetaTotales(titulo: String, totales: TotalesMedio) {
 private fun Fila(etiqueta: String, valor: BigDecimal, signo: String = "", destacado: Boolean = false) {
     val peso = if (destacado) FontWeight.Bold else FontWeight.Normal
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(etiqueta, style = MaterialTheme.typography.bodyLarge, color = if (destacado) Ink else Muted, fontWeight = peso)
-        Text(signo + formatoPesos(valor), style = MaterialTheme.typography.bodyLarge, color = Ink, fontWeight = peso)
+        Text(etiqueta, style = MaterialTheme.typography.bodyLarge, color = if (destacado) AppressoTheme.colores.texto else AppressoTheme.colores.textoSecundario, fontWeight = peso)
+        Text(signo + formatoPesos(valor), style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto, fontWeight = peso)
     }
 }
 
@@ -197,7 +191,7 @@ private fun Formulario(
             error = estado.errores[CampoCierre.RETIRO]?.let { textoDe(it) },
         )
     } else {
-        Text(stringResource(R.string.cierre_nota_cajero), style = MaterialTheme.typography.bodyMedium, color = Muted)
+        Text(stringResource(R.string.cierre_nota_cajero), style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.textoSecundario)
         if (onSolicitarRetiro != null) {
             TextButton(onClick = onSolicitarRetiro, enabled = estado.editable) {
                 Text(stringResource(R.string.cierre_solicitar_retiro))
@@ -209,7 +203,7 @@ private fun Formulario(
 
 @Composable
 private fun ErrorGeneral(estado: CierreUiState) {
-    estado.error?.let { Text(textoDe(it), color = Error, style = MaterialTheme.typography.bodyMedium) }
+    estado.error?.let { Text(textoDe(it), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
@@ -219,18 +213,18 @@ private fun Cerrado(
     onVolver: () -> Unit,
     onSolicitarRetiro: (() -> Unit)?,
 ) {
-    Text(stringResource(R.string.cierre_listo_titulo), style = MaterialTheme.typography.titleLarge, color = Success)
+    Text(stringResource(R.string.cierre_listo_titulo), style = MaterialTheme.typography.titleLarge, color = AppressoTheme.colores.exito)
     Text(
         stringResource(R.string.cierre_listo_por, cierre.cerradaPor, fechaHora(cierre.fechaCierre)),
         style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
+        color = AppressoTheme.colores.textoSecundario,
     )
     TarjetaTotales(stringResource(R.string.cierre_efectivo), cierre.efectivo)
     TarjetaTotales(stringResource(R.string.cierre_transferencias), cierre.transferencias)
-    TarjetaSeccion(color = CaramelSuave) {
-        Text(stringResource(R.string.cierre_listo_base, formatoPesos(cierre.base)), color = Ink)
+    TarjetaSeccion(color = AppressoTheme.colores.superficieSuave) {
+        Text(stringResource(R.string.cierre_listo_base, formatoPesos(cierre.base)), color = AppressoTheme.colores.texto)
         if (cierre.retiro.signum() > 0) {
-            Text(stringResource(R.string.cierre_listo_retiro, formatoPesos(cierre.retiro)), color = Ink)
+            Text(stringResource(R.string.cierre_listo_retiro, formatoPesos(cierre.retiro)), color = AppressoTheme.colores.texto)
         }
     }
     if (cierre.excedenteEnCaja.signum() > 0) {
@@ -240,7 +234,7 @@ private fun Cerrado(
                 formatoPesos(cierre.excedenteEnCaja),
             ),
             style = MaterialTheme.typography.bodyMedium,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
         )
         if (!puedeRetirar && onSolicitarRetiro != null) {
             OutlinedButton(onClick = onSolicitarRetiro, modifier = Modifier.fillMaxWidth()) {
@@ -251,7 +245,7 @@ private fun Cerrado(
     Button(
         onClick = onVolver,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+        colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
     ) {
         Text(stringResource(R.string.cierre_listo))
     }

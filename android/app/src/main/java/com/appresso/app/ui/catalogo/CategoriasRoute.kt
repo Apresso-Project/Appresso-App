@@ -14,8 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Conecta la lista, el formulario y los diálogos de confirmación con [CategoriasViewModel]. */
 @Composable
@@ -58,7 +57,7 @@ fun CategoriasRoute(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     formulario.error?.let {
-                        Text(textoDe(it), color = Error)
+                        Text(textoDe(it), color = AppressoTheme.colores.error)
                     }
                 }
             },
@@ -94,7 +93,7 @@ fun CategoriasRoute(
                     } else {
                         stringResource(R.string.cat_confirmar_sin_productos)
                     },
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                 )
             },
             confirmButton = {

@@ -20,8 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
 import com.appresso.app.ui.login.CampoTexto
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Conecta [ComandaScreen] con [ComandaViewModel]. */
 @Composable
@@ -87,8 +86,8 @@ private fun DialogoVinculacion(
     val noEncontrado = formulario.error == ErrorComanda.ClienteNoEncontrado
     AlertDialog(
         onDismissRequest = onCerrar,
-        containerColor = Cream,
-        title = { Text(stringResource(R.string.comanda_vincular_cliente), color = Espresso) },
+        containerColor = AppressoTheme.colores.fondo,
+        title = { Text(stringResource(R.string.comanda_vincular_cliente), color = AppressoTheme.colores.primario) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -126,7 +125,7 @@ private fun DialogoVinculacion(
                 R.string.mesa_form_cancelar
             }
             TextButton(onClick = onCerrar, enabled = !formulario.vinculando) {
-                Text(stringResource(etiqueta), color = Espresso)
+                Text(stringResource(etiqueta), color = AppressoTheme.colores.primario)
             }
         },
     )
