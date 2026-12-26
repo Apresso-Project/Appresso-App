@@ -79,6 +79,9 @@ public class JornadaActualService {
 		Usuario actor = usuarios.findById(actorId)
 				.orElseThrow(() -> new EntityNotFoundException("Usuario " + actorId + " no existe"));
 		jornadas.bloquearApertura();
+		if (jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA).isPresent()) {
+			throw CierreJornadaException.anteriorAbierta();
+		}
 		return abrirConBase(actor, "JORNADA_ABIERTA", "Apertura de jornada");
 	}
 

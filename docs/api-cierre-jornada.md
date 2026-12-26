@@ -166,3 +166,5 @@ Campos: `jornadaId`, `fechaApertura`, `fechaCierre`, `cerradaPorNombre`, `efecti
 `POST /api/jornadas`, sin cuerpo: administrador y cajero. Responde **201** con `jornadaId`, `fechaApertura`, `abiertaPorNombre`, `saldoInicialEfectivo` y `excedenteArrastrado`.
 
 El saldo inicial es la **base** del cierre anterior. Si en caja quedó más que la base, la diferencia se anota como ingreso `Excedente en caja de la jornada anterior`, así el efectivo no cambia y queda trazado. Las transferencias no se reinician.
+
+Si hay una jornada abierta responde **409** `Debes cerrar la jornada anterior antes de abrir una nueva.` y no crea nada.

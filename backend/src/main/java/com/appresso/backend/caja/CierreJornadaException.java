@@ -18,6 +18,13 @@ public class CierreJornadaException extends RuntimeException {
 	static final String RETIRO_SOLO_ADMINISTRADOR =
 			"Solo el administrador retira efectivo al cerrar. Si necesitas retirar, envía una solicitud de retiro.";
 
+	static final String ANTERIOR_ABIERTA = "Debes cerrar la jornada anterior antes de abrir una nueva.";
+
+	/** 409: no se abre otra jornada mientras haya una abierta (6.5.2, RF-49). */
+	static CierreJornadaException anteriorAbierta() {
+		return new CierreJornadaException(HttpStatus.CONFLICT, ANTERIOR_ABIERTA, null);
+	}
+
 	private final HttpStatus estado;
 	private final Map<String, String> campos;
 

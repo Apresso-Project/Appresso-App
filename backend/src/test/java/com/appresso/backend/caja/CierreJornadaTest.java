@@ -429,4 +429,14 @@ class CierreJornadaTest {
 		return mvc.perform(post("/api/jornadas").header("Authorization", "Bearer " + jwt.generar(quien)));
 	}
 
+	@Test
+	void noSeAbreOtraJornadaSiLaAnteriorSigueAbierta() throws Exception {
+		long antes = jornadas.count();
+
+		abrir(admin).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.mensaje").value(CierreJornadaException.ANTERIOR_ABIERTA));
+
+		assertThat(jornadas.count()).isEqualTo(antes);
+	}
+
 }
