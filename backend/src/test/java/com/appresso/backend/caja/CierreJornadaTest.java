@@ -403,4 +403,30 @@ class CierreJornadaTest {
 		return mvc.perform(get("/api/jornadas/" + id + "/informe").header("Authorization", "Bearer " + jwt.generar(quien)));
 	}
 
+	@Test
+	void laJornadaNuevaArrancaConLaBaseYElExcedenteQuedaComoIngreso() throws Exception {
+		cerrar(cuerpo("4000", null), cajero).andExpect(status().isOk());
+
+		String json = abrir(admin).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+		dinero(json, "$.saldoInicialEfectivo", "4000");
+		dinero(json, "$.excedenteArrastrado", "10000");
+		assertThat(saldos.saldos().efectivo()).isEqualByComparingTo("14000");
+	}
+
+	@Test
+	void siElAdministradorRetiroElExcedenteNoHayIngresoAlAbrir() throws Exception {
+		cerrar(cuerpo("4000", "10000"), admin).andExpect(status().isOk());
+		long antes = movimientos.count();
+
+		String json = abrir(admin).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+
+		dinero(json, "$.saldoInicialEfectivo", "4000");
+		assertThat(movimientos.count()).isEqualTo(antes);
+	}
+
+	private ResultActions abrir(Usuario quien) throws Exception {
+		return mvc.perform(post("/api/jornadas").header("Authorization", "Bearer " + jwt.generar(quien)));
+	}
+
 }

@@ -160,3 +160,9 @@ Administrador y cajero. Devuelven lo guardado al cerrar, sin recalcular.
 - `GET /api/jornadas/{id}/informe`: el de una jornada. 404 `Esa jornada no tiene informe de cierre.`
 
 Campos: `jornadaId`, `fechaApertura`, `fechaCierre`, `cerradaPorNombre`, `efectivo` y `transferencias` (`saldoInicial`, `ingresos`, `egresos`, `saldoFinal`), `baseReservada`, `retiroExcedente`, `fechaGeneracion`.
+
+## Abrir la jornada (6.5.2)
+
+`POST /api/jornadas`, sin cuerpo: administrador y cajero. Responde **201** con `jornadaId`, `fechaApertura`, `abiertaPorNombre`, `saldoInicialEfectivo` y `excedenteArrastrado`.
+
+El saldo inicial es la **base** del cierre anterior. Si en caja quedó más que la base, la diferencia se anota como ingreso `Excedente en caja de la jornada anterior`, así el efectivo no cambia y queda trazado. Las transferencias no se reinician.
