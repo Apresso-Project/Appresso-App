@@ -266,7 +266,7 @@ class CierreJornadaTest {
 	}
 
 	@Test
-	void laSiguienteJornadaParteDelEfectivoQueQuedoEnCaja() throws Exception {
+	void unMovimientoSinJornadaAbreUnaProvisionalConLaBase() throws Exception {
 		cerrar(cuerpo("4000", null), cajero).andExpect(status().isOk());
 
 		movimientosManuales.registrarIngreso(new BigDecimal("1000"), Instant.now(), "Cambio", UUID.randomUUID(),
@@ -275,6 +275,9 @@ class CierreJornadaTest {
 		var actual = saldos.saldos();
 		assertThat(actual.jornadaId()).isNotEqualTo(jornada.getId());
 		assertThat(actual.efectivo()).isEqualByComparingTo("15000");
+		assertThat(jornadas.findById(actual.jornadaId()).orElseThrow().getSaldoInicialEfectivo())
+				.isEqualByComparingTo("4000");
+		abrir(admin).andExpect(status().isConflict());
 	}
 
 	@Test

@@ -97,7 +97,7 @@ Todo ocurre en una sola transacción:
 3. Se guarda el `InformeCierre` con los totales por medio de pago (efectivo y transferencias) y la base reservada.
 4. Queda un registro de auditoría `JORNADA_CERRADA` con los saldos finales, la base y el retiro.
 
-**La siguiente jornada** se abre sola con el primer cobro, ingreso o retiro (jornada provisional, ver [`api-pagos.md`](api-pagos.md#decisiones-tomadas)) y parte del efectivo que quedó en caja: el `efectivo.saldoFinal` del informe. Si el administrador retiró todo lo que sobraba, ese saldo es igual a la base. Si cerró el cajero, el excedente sigue en caja hasta que el administrador lo retire o apruebe una solicitud de retiro. La apertura formal con la base es del entregable 6.5.2.
+**La siguiente jornada** se abre con `POST /api/jornadas` o, si antes llega un cobro, ingreso o retiro, sola (provisional). En los dos casos arranca con la base, y lo que quedó de más en caja entra como ingreso (ver *Abrir la jornada*).
 
 ### Concurrencia
 
@@ -110,7 +110,7 @@ El cierre se atiende uno tras otro con los ingresos y retiros manuales (`Jornada
 El backend del cierre **no depende del código de 6.3.2**: no usa sus endpoints, tablas ni migraciones (no hay migración nueva; las columnas del cierre ya estaban en `V1`). Con 6.3.2 ya integrado en `main`:
 
 - El cajero que quiera retirar usa la solicitud de retiro. En la app, la pantalla de cierre del cajero tiene el botón **«Enviar una solicitud de retiro»**, junto a la nota del formulario y en el resultado del cierre si queda excedente en caja; abre la sección «Solicitudes de retiro».
-- Si el administrador aprueba la solicitud después del cierre, el retiro se descuenta del efectivo que quedó en caja (la jornada siguiente parte del saldo final, no solo de la base), así que no falla por saldo insuficiente.
+- Si el administrador aprueba la solicitud después del cierre, el retiro se descuenta del efectivo que quedó en caja (el excedente sigue en caja, también al abrir la jornada siguiente), así que no falla por saldo insuficiente.
 - Una solicitud aprobada **antes** del cierre ya es un retiro de la jornada: aparece en los egresos del informe.
 
 ## Ejemplos
@@ -133,7 +133,7 @@ curl -X POST http://localhost:8080/api/jornadas/cierre \
 | Qué se verifica | Dónde |
 |---|---|
 | **Totales:** efectivo y transferencias separados; el informe coincide con la suma de los movimientos del día | `CierreJornadaTest` |
-| **Cierre:** fecha, usuario, base, retiro, informe y auditoría; la siguiente jornada parte del efectivo que quedó | `CierreJornadaTest` |
+| **Cierre:** fecha, usuario, base, retiro, informe y auditoría; informe y apertura de la siguiente jornada | `CierreJornadaTest` |
 | **Efectivo insuficiente:** base + retiro > disponible da 409 y no deja rastro; exactamente todo sí se puede | `CierreJornadaTest`; en la app, `CierreJornadaViewModelTest` |
 | **Retiro solo del administrador:** el cajero recibe 403 con la indicación de la solicitud | `CierreJornadaTest`; en la app, el cajero no ve el campo ni lo envía |
 | **Cierres duplicados:** el segundo cierre da 409 y no crea otro informe ni otro retiro | `CierreJornadaTest` |
@@ -168,3 +168,5 @@ Campos: `jornadaId`, `fechaApertura`, `fechaCierre`, `cerradaPorNombre`, `efecti
 El saldo inicial es la **base** del cierre anterior. Si en caja quedó más que la base, la diferencia se anota como ingreso `Excedente en caja de la jornada anterior`, así el efectivo no cambia y queda trazado. Las transferencias no se reinician.
 
 Si hay una jornada abierta responde **409** `Debes cerrar la jornada anterior antes de abrir una nueva.` y no crea nada.
+
+**Jornada provisional.** Un cobro, ingreso o retiro sin jornada abierta sigue abriendo una sola, ahora con las mismas reglas (base más excedente). Después de eso, la apertura formal responde 409.

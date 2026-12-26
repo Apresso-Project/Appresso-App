@@ -16,8 +16,8 @@ import com.appresso.backend.usuarios.UsuarioRepository;
 import jakarta.persistence.EntityNotFoundException;
 
 /**
- * Jornada en la que se anotan los movimientos de caja. Hasta RF-49, el primer movimiento sin jornada
- * abierta abre una provisional que conserva el efectivo que mostraba caja. La primera parte de cero.
+ * Jornada en la que se anotan los movimientos de caja y su apertura (6.5.2, RF-49). Si llega un
+ * movimiento sin jornada abierta, se abre una provisional con las mismas reglas de la apertura formal.
  */
 @Service
 public class JornadaActualService {
@@ -53,21 +53,9 @@ public class JornadaActualService {
 		}
 		jornadas.bloquearApertura();
 		return jornadas.findFirstByEstadoOrderByFechaAperturaDesc(EstadoJornada.ABIERTA).orElseGet(() -> {
-			BigDecimal efectivo = saldos.efectivoDe(jornadas.findFirstByOrderByFechaAperturaDesc().orElse(null));
-			Jornada nueva = new Jornada();
-			nueva.setEstado(EstadoJornada.ABIERTA);
-			nueva.setFechaApertura(Instant.now());
-			nueva.setSaldoInicialEfectivo(efectivo);
-			nueva.setAbiertaPor(actor);
-			Jornada guardada = jornadas.save(nueva);
-			RegistroAuditoria r = new RegistroAuditoria();
-			r.setUsuario(actor);
-			r.setTipoOperacion("JORNADA_ABIERTA_AUTOMATICA");
-			r.setEntidad("Jornada");
-			r.setEntidadId(guardada.getId());
-			r.setDetalle("Jornada provisional abierta al " + motivo + ". Saldo inicial de efectivo: " + efectivo);
-			auditoria.save(r);
-			return guardada;
+			JornadaRespuesta nueva = abrirConBase(actor, "JORNADA_ABIERTA_AUTOMATICA",
+					"Jornada provisional abierta al " + motivo);
+			return jornadas.findById(nueva.jornadaId()).orElseThrow();
 		});
 	}
 

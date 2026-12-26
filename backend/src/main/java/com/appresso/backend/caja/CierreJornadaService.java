@@ -37,10 +37,8 @@ import jakarta.persistence.EntityNotFoundException;
  * cajero no retira al cerrar: envía una solicitud de retiro (RF-34). La base más el retiro no pueden
  * superar el efectivo disponible.</p>
  *
- * <p>La siguiente jornada parte del efectivo que quedó en caja (el saldo final del informe), como ya
- * hace {@link JornadaActualService}. Si el administrador retira todo lo que sobra, ese saldo es igual a
- * la base. Si cierra el cajero, el excedente sigue en caja hasta que el administrador lo retire o
- * apruebe una solicitud de retiro.</p>
+ * <p>La siguiente jornada arranca con la base; lo que quede en caja además de ella entra como ingreso
+ * de esa jornada ({@link JornadaActualService}).</p>
  *
  * <p>Se atiende uno tras otro con los ingresos y retiros manuales ({@link JornadaRepository#bloquearApertura()})
  * y con otro cierre de la misma jornada ({@link JornadaRepository#bloquearPorId(Long)}): el segundo
