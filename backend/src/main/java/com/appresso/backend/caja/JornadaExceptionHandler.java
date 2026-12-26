@@ -9,6 +9,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.appresso.backend.auth.ErrorRespuesta;
 
@@ -36,7 +37,7 @@ public class JornadaExceptionHandler {
 		return ResponseEntity.status(e.getEstado()).body(new ErrorRespuesta(e.getMessage(), e.getCampos()));
 	}
 
-	@ExceptionHandler(HttpMessageNotReadableException.class)
+	@ExceptionHandler({ HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class })
 	public ResponseEntity<ErrorRespuesta> solicitudIlegible() {
 		return ResponseEntity.badRequest().body(new ErrorRespuesta("La solicitud no tiene un formato válido."));
 	}

@@ -1,7 +1,10 @@
 package com.appresso.backend.caja;
 
+import java.util.List;
+
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,8 +24,11 @@ public class JornadaController {
 
 	private final CierreJornadaService cierre;
 
-	public JornadaController(CierreJornadaService cierre) {
+	private final InformeCierreService informes;
+
+	public JornadaController(CierreJornadaService cierre, InformeCierreService informes) {
 		this.cierre = cierre;
+		this.informes = informes;
 	}
 
 	/** Totales de la jornada abierta, para revisarlos antes de cerrar. */
@@ -37,6 +43,17 @@ public class JornadaController {
 			@AuthenticationPrincipal UsuarioAutenticado yo) {
 		return cierre.cerrar(solicitud.jornadaId(), solicitud.baseSiguienteJornada(), solicitud.retiroExcedente(),
 				yo.id());
+	}
+
+	/** Informes de las jornadas cerradas, del más reciente al más antiguo (6.5.2). */
+	@GetMapping("/informes")
+	public List<InformeCierreRespuesta> informes() {
+		return informes.listar();
+	}
+
+	@GetMapping("/{id}/informe")
+	public InformeCierreRespuesta informe(@PathVariable Long id) {
+		return informes.deJornada(id);
 	}
 
 }

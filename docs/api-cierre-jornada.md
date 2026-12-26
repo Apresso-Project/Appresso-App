@@ -151,3 +151,12 @@ curl -X POST http://localhost:8080/api/jornadas/cierre \
   - Antes de enviar valida lo mismo que el servidor (incluido base + retiro ≤ disponible) y pregunta «¿Cerrar la jornada?» con la base, el retiro y lo que quedará en caja. «Cancelar» no envía nada.
   - Si el servidor rechaza, cada error sale debajo de su campo y los totales se vuelven a pedir.
 - Los textos están en `res/values/strings_cierre.xml`.
+
+## Informes de cierre (6.5.2)
+
+Administrador y cajero. Devuelven lo guardado al cerrar, sin recalcular.
+
+- `GET /api/jornadas/informes`: los 100 más recientes.
+- `GET /api/jornadas/{id}/informe`: el de una jornada. 404 `Esa jornada no tiene informe de cierre.`
+
+Campos: `jornadaId`, `fechaApertura`, `fechaCierre`, `cerradaPorNombre`, `efectivo` y `transferencias` (`saldoInicial`, `ingresos`, `egresos`, `saldoFinal`), `baseReservada`, `retiroExcedente`, `fechaGeneracion`.

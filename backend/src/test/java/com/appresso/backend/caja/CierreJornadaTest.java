@@ -378,4 +378,29 @@ class CierreJornadaTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+	@Test
+	void elInformeConsultadoDespuesNoCambiaAunqueHayaMovimientosNuevos() throws Exception {
+		cerrar(cuerpo("4000", null), cajero).andExpect(status().isOk());
+		String antes = informe(jornada.getId(), admin).andExpect(status().isOk())
+				.andReturn().getResponse().getContentAsString();
+
+		movimientosManuales.registrarIngreso(new BigDecimal("999"), Instant.now(), "Otra jornada", UUID.randomUUID(),
+				admin.getId());
+
+		String despues = informe(jornada.getId(), admin).andReturn().getResponse().getContentAsString();
+		assertThat(despues).isEqualTo(antes);
+		dinero(despues, "$.efectivo.saldoFinal", "14000");
+		mvc.perform(get("/api/jornadas/informes").header("Authorization", "Bearer " + jwt.generar(admin)))
+				.andExpect(status().isOk()).andExpect(jsonPath("$[0].jornadaId").value(jornada.getId()));
+	}
+
+	@Test
+	void unaJornadaSinCerrarNoTieneInforme() throws Exception {
+		informe(jornada.getId(), admin).andExpect(status().isNotFound());
+	}
+
+	private ResultActions informe(Long id, Usuario quien) throws Exception {
+		return mvc.perform(get("/api/jornadas/" + id + "/informe").header("Authorization", "Bearer " + jwt.generar(quien)));
+	}
+
 }
