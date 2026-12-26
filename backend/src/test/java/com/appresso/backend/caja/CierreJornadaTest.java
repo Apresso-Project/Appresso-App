@@ -220,6 +220,22 @@ class CierreJornadaTest {
 				.add(informe.getIngresosEfectivo()).subtract(informe.getEgresosEfectivo()));
 	}
 
+	@Test
+	void elInformeCumpleLaFormulaEnLosDosMediosYConservaQuienCerro() throws Exception {
+		String nombre = cajero.getNombre();
+		cerrar(cuerpo("4000", null), cajero).andExpect(status().isOk());
+
+		cajero.setNombre("Nombre cambiado");
+		usuarios.saveAndFlush(cajero);
+
+		InformeCierre i = informes.findByJornadaId(jornada.getId()).orElseThrow();
+		assertThat(i.getCerradaPorNombre()).isEqualTo(nombre);
+		assertThat(i.getSaldoFinalEfectivo()).isEqualByComparingTo(
+				i.getSaldoInicialEfectivo().add(i.getIngresosEfectivo()).subtract(i.getEgresosEfectivo()));
+		assertThat(i.getSaldoFinalTransferencias()).isEqualByComparingTo(i.getSaldoInicialTransferencias()
+				.add(i.getIngresosTransferencias()).subtract(i.getEgresosTransferencias()));
+	}
+
 	private static BigDecimal suma(List<MovimientoCaja> lista, MedioPago medio, boolean retiros) {
 		return lista.stream()
 				.filter(m -> m.getMedio() == medio && (m.getTipo() == TipoMovimientoCaja.RETIRO) == retiros)

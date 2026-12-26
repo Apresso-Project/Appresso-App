@@ -145,6 +145,7 @@ public class CierreJornadaService {
 		informe.setIngresosTransferencias(transferencias.ingresos());
 		informe.setEgresosTransferencias(transferencias.egresos());
 		informe.setSaldoFinalTransferencias(transferencias.saldoFinal());
+		informe.setCerradaPorNombre(actor.getNombre());
 		informe.setFechaGeneracion(ahora);
 		informes.save(informe);
 
