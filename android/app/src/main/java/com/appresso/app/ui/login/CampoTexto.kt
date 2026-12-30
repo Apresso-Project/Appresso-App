@@ -13,18 +13,13 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Campo de texto con la etiqueta encima, con el estilo del inicio de sesión. Lo usan también el
@@ -51,7 +46,7 @@ internal fun CampoTexto(
         Text(
             text = etiqueta,
             style = MaterialTheme.typography.labelLarge,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
             modifier = Modifier.clearAndSetSemantics { },
         )
         OutlinedTextField(
@@ -64,9 +59,9 @@ internal fun CampoTexto(
             isError = error != null,
             shape = RoundedCornerShape(12.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
-            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyLarge, color = Muted) } },
+            placeholder = placeholder?.let { { Text(it, style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.textoSecundario) } },
             leadingIcon = icono?.let {
-                { Icon(painterResource(it), contentDescription = null, tint = Color.Unspecified) }
+                { Icon(painterResource(it), contentDescription = null, tint = AppressoTheme.colores.textoSecundario) }
             },
             trailingIcon = trailing,
             supportingText = error?.let { { Text(it) } },
@@ -74,15 +69,15 @@ internal fun CampoTexto(
             keyboardOptions = teclado,
             keyboardActions = acciones,
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = White,
-                unfocusedContainerColor = White,
-                errorContainerColor = White,
-                focusedTextColor = Ink,
-                unfocusedTextColor = Ink,
-                errorTextColor = Ink,
-                focusedBorderColor = Caramel,
-                unfocusedBorderColor = Espresso.copy(alpha = 0.2f),
-                cursorColor = Caramel,
+                focusedContainerColor = AppressoTheme.colores.superficie,
+                unfocusedContainerColor = AppressoTheme.colores.superficie,
+                errorContainerColor = AppressoTheme.colores.superficie,
+                focusedTextColor = AppressoTheme.colores.texto,
+                unfocusedTextColor = AppressoTheme.colores.texto,
+                errorTextColor = AppressoTheme.colores.texto,
+                focusedBorderColor = AppressoTheme.colores.acento,
+                unfocusedBorderColor = AppressoTheme.colores.primario.copy(alpha = 0.2f),
+                cursorColor = AppressoTheme.colores.acento,
             ),
         )
     }

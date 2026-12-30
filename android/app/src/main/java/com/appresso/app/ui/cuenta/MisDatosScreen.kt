@@ -23,9 +23,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Success
 
 /** Conecta [MisDatosScreen] con su [MisDatosViewModel]. [onCerrarSesion] se llama cuando ya se eliminaron los datos. */
 @Composable
@@ -81,7 +78,7 @@ fun MisDatosScreen(
             Text(
                 text = stringResource(R.string.misdatos_exito),
                 style = MaterialTheme.typography.titleMedium,
-                color = Success,
+                color = AppressoTheme.colores.exito,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             BotonCuenta(
@@ -127,7 +124,7 @@ fun MisDatosScreen(
             },
             dismissButton = {
                 TextButton(onClick = onCancelar) {
-                    Text(stringResource(R.string.misdatos_confirmar_no), color = Espresso)
+                    Text(stringResource(R.string.misdatos_confirmar_no), color = AppressoTheme.colores.primario)
                 }
             },
         )
@@ -138,12 +135,12 @@ fun MisDatosScreen(
 private fun Titulo(texto: String) = Text(
     text = texto,
     style = MaterialTheme.typography.titleMedium,
-    color = Ink,
+    color = AppressoTheme.colores.texto,
     modifier = Modifier.semantics { heading() },
 )
 
 @Composable
-private fun Parrafo(texto: String) = Text(text = texto, style = MaterialTheme.typography.bodyMedium, color = Ink)
+private fun Parrafo(texto: String) = Text(text = texto, style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.texto)
 
 @Composable
 private fun textoDe(error: ErrorMisDatos): String = when (error) {

@@ -61,14 +61,7 @@ import com.appresso.app.data.cocina.NovedadCocina
 import com.appresso.app.tiemporeal.EstadoConexion
 import com.appresso.app.tiemporeal.InfoConexion
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Leaf
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -135,8 +128,8 @@ fun CocinaScreen(
             OutlinedButton(
                 onClick = onVolver,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, Espresso),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.cocina_volver), style = MaterialTheme.typography.titleMedium) }
             if (estado.comandas.isNotEmpty()) {
@@ -147,7 +140,7 @@ fun CocinaScreen(
                         estado.comandas.size,
                     ),
                     style = EstilosCocina.encabezado,
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     textAlign = TextAlign.End,
                     modifier = Modifier.weight(1f),
                 )
@@ -173,7 +166,7 @@ fun CocinaScreen(
             estado.cargando && estado.comandas.isEmpty() -> Centrado {
                 val descripcion = stringResource(R.string.cocina_cargando)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -186,8 +179,8 @@ fun CocinaScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.cat_reintentar), style = MaterialTheme.typography.titleMedium) }
             }
@@ -195,7 +188,7 @@ fun CocinaScreen(
             estado.comandas.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.cocina_vacio),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = EstilosCocina.encabezado,
                     textAlign = TextAlign.Center,
                 )
@@ -277,13 +270,13 @@ private fun IndicadorConexion(conexion: InfoConexion) {
     val sinConexion = conexion.estado == EstadoConexion.ESPERANDO_REINTENTO
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, if (sinConexion) Error else Caramel, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, if (sinConexion) AppressoTheme.colores.error else AppressoTheme.colores.acento, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -311,10 +304,10 @@ private fun PanelAvisos(avisos: List<AvisoCocina>, onDescartar: (Long) -> Unit) 
         ) {
             avisos.forEach { aviso ->
                 val (fondo, texto) = when (val n = aviso.novedad) {
-                    is NovedadCocina.ComandaNueva -> Caramel to stringResource(R.string.cocina_aviso_nueva, n.mesa)
-                    is NovedadCocina.ProductoAgregado -> Espresso to
+                    is NovedadCocina.ComandaNueva -> AppressoTheme.colores.acento to stringResource(R.string.cocina_aviso_nueva, n.mesa)
+                    is NovedadCocina.ProductoAgregado -> AppressoTheme.colores.primario to
                         stringResource(R.string.cocina_aviso_agregado, n.mesa, n.item.cantidad, n.item.producto)
-                    is NovedadCocina.ProductoEliminado -> Error to
+                    is NovedadCocina.ProductoEliminado -> AppressoTheme.colores.error to
                         stringResource(R.string.cocina_aviso_eliminado, n.mesa, n.item.cantidad, n.item.producto)
                 }
                 val ocultar = stringResource(R.string.cocina_aviso_ocultar)
@@ -322,7 +315,7 @@ private fun PanelAvisos(avisos: List<AvisoCocina>, onDescartar: (Long) -> Unit) 
                     text = texto,
                     style = EstilosCocina.aviso,
                     fontWeight = FontWeight.Bold,
-                    color = White,
+                    color = AppressoTheme.colores.sobreColor,
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -352,13 +345,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyLarge,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -379,10 +372,10 @@ private fun TarjetaComanda(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White)
-            .border(if (resaltada) 5.dp else 2.dp, if (resaltada) Caramel else colorDe(comanda.estado), forma)
+            .background(AppressoTheme.colores.superficie)
+            .border(if (resaltada) 5.dp else 2.dp, if (resaltada) AppressoTheme.colores.acento else colorDe(comanda.estado), forma)
             .padding(18.dp),
     ) {
         Row(
@@ -394,10 +387,10 @@ private fun TarjetaComanda(
             Text(
                 text = stringResource(R.string.cocina_turno, turno),
                 style = EstilosCocina.turno,
-                color = Cream,
+                color = AppressoTheme.colores.sobrePrimario,
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Espresso)
+                    .background(AppressoTheme.colores.primario)
                     .padding(horizontal = 10.dp, vertical = 4.dp)
                     .clearAndSetSemantics { contentDescription = descripcionTurno },
             )
@@ -405,7 +398,7 @@ private fun TarjetaComanda(
                 text = comanda.mesa,
                 style = EstilosCocina.mesa,
                 fontWeight = FontWeight.Bold,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() },
@@ -420,14 +413,14 @@ private fun TarjetaComanda(
                 Text(
                     text = stringResource(R.string.cocina_llego_a_las, horaLocal(it)) + " · " + textoEspera(it, ahora),
                     style = EstilosCocina.hora,
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
             if (resaltada) {
                 Marca(
                     texto = stringResource(if (nueva) R.string.cocina_nueva else R.string.cocina_con_cambios),
-                    fondo = Caramel,
+                    fondo = AppressoTheme.colores.acento,
                 )
             }
         }
@@ -443,7 +436,7 @@ private fun TarjetaComanda(
                 onClick = onAvanzar,
                 enabled = !avanzando,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = White),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario, contentColor = AppressoTheme.colores.sobreColor),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp),
@@ -464,24 +457,25 @@ private fun textoEspera(llegada: Instant, ahora: Instant): String {
     else stringResource(R.string.cocina_hace_minutos, minutos)
 }
 
+@Composable
 private fun colorDe(estado: EstadoCocina) = when (estado) {
-    EstadoCocina.PENDIENTE -> Caramel
-    EstadoCocina.EN_PREPARACION -> Espresso
-    EstadoCocina.LISTA -> Leaf
+    EstadoCocina.PENDIENTE -> AppressoTheme.colores.acento
+    EstadoCocina.EN_PREPARACION -> AppressoTheme.colores.primario
+    EstadoCocina.LISTA -> AppressoTheme.colores.listo
 }
 
 /** El estado va siempre en texto; el color solo acompaña (RNF-17). */
 @Composable
 private fun EtiquetaEstado(estado: EstadoCocina) {
     val (fondo, texto) = when (estado) {
-        EstadoCocina.PENDIENTE -> Color(0xFFFBE7B8) to R.string.cocina_estado_pendiente
-        EstadoCocina.EN_PREPARACION -> Color(0xFFF3CFA8) to R.string.cocina_estado_en_preparacion
-        EstadoCocina.LISTA -> Color(0xFFCFE3C4) to R.string.cocina_estado_lista
+        EstadoCocina.PENDIENTE -> AppressoTheme.colores.cocinaPendiente to R.string.cocina_estado_pendiente
+        EstadoCocina.EN_PREPARACION -> AppressoTheme.colores.cocinaEnPreparacion to R.string.cocina_estado_en_preparacion
+        EstadoCocina.LISTA -> AppressoTheme.colores.cocinaLista to R.string.cocina_estado_lista
     }
     Text(
         text = stringResource(texto),
         style = EstilosCocina.estado,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(fondo)
@@ -518,26 +512,26 @@ private fun ItemDeComanda(item: ItemCocina) {
                 text = stringResource(R.string.cocina_item, item.cantidad, item.producto),
                 style = EstilosCocina.item,
                 fontWeight = FontWeight.SemiBold,
-                color = if (item.eliminado) Muted else Ink,
+                color = if (item.eliminado) AppressoTheme.colores.textoSecundario else AppressoTheme.colores.texto,
                 textDecoration = if (item.eliminado) TextDecoration.LineThrough else null,
                 modifier = Modifier.weight(1f, fill = false),
             )
             when {
-                item.eliminado -> Marca(stringResource(R.string.cocina_eliminado), fondo = Error)
-                item.agregado -> Marca(stringResource(R.string.cocina_agregado), fondo = Espresso)
+                item.eliminado -> Marca(stringResource(R.string.cocina_eliminado), fondo = AppressoTheme.colores.error)
+                item.agregado -> Marca(stringResource(R.string.cocina_agregado), fondo = AppressoTheme.colores.primario)
             }
         }
         item.observaciones?.let {
             Text(
                 text = stringResource(R.string.cocina_observaciones, it),
                 style = EstilosCocina.observaciones,
-                color = if (item.eliminado) Muted else Ink,
+                color = if (item.eliminado) AppressoTheme.colores.textoSecundario else AppressoTheme.colores.texto,
                 textDecoration = if (item.eliminado) TextDecoration.LineThrough else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Cream)
-                    .border(1.5.dp, if (item.eliminado) Muted else Caramel, RoundedCornerShape(8.dp))
+                    .background(AppressoTheme.colores.fondo)
+                    .border(1.5.dp, if (item.eliminado) AppressoTheme.colores.textoSecundario else AppressoTheme.colores.acento, RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
@@ -549,7 +543,7 @@ private fun Marca(texto: String, fondo: Color) {
     Text(
         text = texto,
         style = EstilosCocina.marca,
-        color = White,
+        color = AppressoTheme.colores.sobreColor,
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(fondo)

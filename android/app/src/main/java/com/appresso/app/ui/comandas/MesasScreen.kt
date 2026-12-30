@@ -29,13 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.comandas.Mesa
 import com.appresso.app.ui.PantallaProvisional
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Mapa de mesas (RF-15, RF-64): una cuadrícula con cada mesa y su estado. Las disponibles se pueden
@@ -70,7 +64,7 @@ fun MesasScreen(
             BotonSecundario(stringResource(R.string.comandas_del_dia), onVerComandasDelDia, Modifier.fillMaxWidth())
         }
 
-        estado.mesaCreada?.let { MensajeConBorde(stringResource(R.string.mesa_creada, it), color = Success) }
+        estado.mesaCreada?.let { MensajeConBorde(stringResource(R.string.mesa_creada, it), color = AppressoTheme.colores.exito) }
 
         if (estado.error == null || estado.mesas.isNotEmpty()) {
             BotonSecundario(
@@ -91,7 +85,7 @@ fun MesasScreen(
             estado.mesas.isEmpty() -> Centrado {
                 Text(
                     stringResource(if (puedeCrearMesa) R.string.mesas_vacio_admin else R.string.mesas_vacio_mesero),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -102,13 +96,13 @@ fun MesasScreen(
                     Text(
                         stringResource(R.string.mesas_resumen, estado.disponibles, estado.ocupadas),
                         style = MaterialTheme.typography.labelLarge,
-                        color = Ink,
+                        color = AppressoTheme.colores.texto,
                     )
                     if (puedeCrearComanda) {
                         Text(
                             stringResource(R.string.mesas_ayuda),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Muted,
+                            color = AppressoTheme.colores.textoSecundario,
                         )
                     }
                 }
@@ -143,10 +137,10 @@ private fun TarjetaMesa(mesa: Mesa, seleccionable: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 104.dp)
-            .shadow(if (mesa.disponible) 2.dp else 0.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(if (mesa.disponible) 2.dp else 0.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(if (mesa.disponible) White else Cream)
-            .border(1.5.dp, if (mesa.disponible) Success.copy(alpha = 0.5f) else Espresso.copy(alpha = 0.15f), forma)
+            .background(if (mesa.disponible) AppressoTheme.colores.superficie else AppressoTheme.colores.fondo)
+            .border(1.5.dp, if (mesa.disponible) AppressoTheme.colores.exito.copy(alpha = 0.5f) else AppressoTheme.colores.primario.copy(alpha = 0.15f), forma)
             .clickable(enabled = seleccionable, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = descripcion
@@ -157,12 +151,12 @@ private fun TarjetaMesa(mesa: Mesa, seleccionable: Boolean, onClick: () -> Unit)
         Text(
             mesa.nombre,
             style = MaterialTheme.typography.titleLarge,
-            color = if (mesa.disponible) Espresso else Muted,
+            color = if (mesa.disponible) AppressoTheme.colores.primario else AppressoTheme.colores.textoSecundario,
             maxLines = 2,
         )
-        ChipEstado(textoEstado, if (mesa.disponible) Success else Caramel)
+        ChipEstado(textoEstado, if (mesa.disponible) AppressoTheme.colores.exito else AppressoTheme.colores.acento)
         if (seleccionable && !mesa.disponible) {
-            Text(stringResource(R.string.mesa_abrir_comanda), style = MaterialTheme.typography.labelMedium, color = Ink)
+            Text(stringResource(R.string.mesa_abrir_comanda), style = MaterialTheme.typography.labelMedium, color = AppressoTheme.colores.texto)
         }
     }
 }

@@ -24,9 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Muted
+import com.appresso.app.ui.theme.AppressoTheme
 
 private sealed interface EstadoImagen {
     data object Cargando : EstadoImagen
@@ -55,7 +53,7 @@ fun ImagenProducto(url: String?, nombre: String, lado: Dp, modifier: Modifier = 
         modifier = modifier
             .size(lado)
             .clip(RoundedCornerShape(12.dp))
-            .background(Cream),
+            .background(AppressoTheme.colores.fondo),
     ) {
         when (val actual = estado) {
             is EstadoImagen.Lista -> Image(
@@ -65,12 +63,12 @@ fun ImagenProducto(url: String?, nombre: String, lado: Dp, modifier: Modifier = 
                 modifier = Modifier.size(lado),
             )
 
-            EstadoImagen.Cargando -> CircularProgressIndicator(color = Caramel, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
+            EstadoImagen.Cargando -> CircularProgressIndicator(color = AppressoTheme.colores.acento, strokeWidth = 3.dp, modifier = Modifier.size(24.dp))
 
             EstadoImagen.SinImagen, EstadoImagen.Fallo -> Text(
                 text = stringResource(if (actual == EstadoImagen.Fallo) R.string.prod_imagen_fallo else R.string.prod_imagen_ninguna),
                 style = MaterialTheme.typography.labelSmall,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
                 textAlign = TextAlign.Center,
             )
         }

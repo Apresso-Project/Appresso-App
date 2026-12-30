@@ -19,9 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
 import com.appresso.app.data.comandas.Mesa
 import com.appresso.app.ui.login.CampoTexto
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Error
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Conecta [MesasScreen] y el formulario «Nueva mesa» con [MesasViewModel]. */
 @Composable
@@ -52,9 +50,9 @@ fun MesasRoute(
     if (puedeCrearMesa && formulario != null) {
         AlertDialog(
             onDismissRequest = viewModel::cerrarFormulario,
-            containerColor = Cream,
+            containerColor = AppressoTheme.colores.fondo,
             title = {
-                Text(stringResource(R.string.mesa_form_titulo), style = MaterialTheme.typography.headlineMedium, color = Espresso)
+                Text(stringResource(R.string.mesa_form_titulo), style = MaterialTheme.typography.headlineMedium, color = AppressoTheme.colores.primario)
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -71,7 +69,7 @@ fun MesasRoute(
                         ),
                         acciones = KeyboardActions(onDone = { viewModel.guardar() }),
                     )
-                    formulario.error?.let { Text(textoDe(it), color = Error, style = MaterialTheme.typography.bodyMedium) }
+                    formulario.error?.let { Text(textoDe(it), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
             confirmButton = {
@@ -83,7 +81,7 @@ fun MesasRoute(
             },
             dismissButton = {
                 TextButton(onClick = viewModel::cerrarFormulario, enabled = !formulario.guardando) {
-                    Text(stringResource(R.string.mesa_form_cancelar), color = Espresso)
+                    Text(stringResource(R.string.mesa_form_cancelar), color = AppressoTheme.colores.primario)
                 }
             },
         )

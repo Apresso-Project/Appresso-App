@@ -19,9 +19,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Success
 
 /** Conecta [RecuperarContrasenaScreen] con su [RecuperarContrasenaViewModel]. */
 @Composable
@@ -108,7 +105,7 @@ fun RecuperarContrasenaScreen(
                 Text(
                     text = estado.aviso ?: stringResource(R.string.recuperar_aviso),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                 )
                 CampoTexto(
                     etiqueta = stringResource(R.string.recuperar_codigo),
@@ -151,14 +148,14 @@ fun RecuperarContrasenaScreen(
                     enabled = !estado.cargando,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text(stringResource(R.string.recuperar_reenviar), color = Caramel)
+                    Text(stringResource(R.string.recuperar_reenviar), color = AppressoTheme.colores.acento)
                 }
                 TextButton(
                     onClick = onOtroDocumento,
                     enabled = !estado.cargando,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text(stringResource(R.string.recuperar_otro_documento), color = Caramel)
+                    Text(stringResource(R.string.recuperar_otro_documento), color = AppressoTheme.colores.acento)
                 }
             }
 
@@ -166,7 +163,7 @@ fun RecuperarContrasenaScreen(
                 Text(
                     text = estado.mensajeExito ?: stringResource(R.string.recuperar_exito),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Success,
+                    color = AppressoTheme.colores.exito,
                 )
                 BotonCuenta(
                     texto = stringResource(R.string.cuenta_ir_login),

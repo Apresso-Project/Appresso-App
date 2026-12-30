@@ -28,8 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Conecta la lista, el formulario y la confirmación de desactivar con [ProductosViewModel]. */
 @Composable
@@ -69,7 +68,7 @@ fun ProductosRoute(
         AlertDialog(
             onDismissRequest = viewModel::cancelarDesactivar,
             title = { Text(stringResource(R.string.prod_confirmar_titulo, producto.nombre)) },
-            text = { Text(stringResource(R.string.prod_confirmar_texto), color = Ink) },
+            text = { Text(stringResource(R.string.prod_confirmar_texto), color = AppressoTheme.colores.texto) },
             confirmButton = {
                 TextButton(onClick = viewModel::confirmarDesactivar) {
                     Text(stringResource(R.string.prod_confirmar_accion))
@@ -111,11 +110,11 @@ private fun FormularioProductoDialog(
                     Text(
                         text = stringResource(R.string.prod_form_existencias_fijas, f.editando!!.stockActual),
                         style = MaterialTheme.typography.bodySmall,
-                        color = Ink,
+                        color = AppressoTheme.colores.texto,
                     )
                 }
                 Campo(R.string.prod_form_umbral, f.umbral, vm::onUmbralChange, f, CampoProducto.UMBRAL, teclado = KeyboardType.Number)
-                f.error?.let { Text(textoDe(it), color = Error) }
+                f.error?.let { Text(textoDe(it), color = AppressoTheme.colores.error) }
             }
         },
         confirmButton = {
@@ -201,9 +200,9 @@ private fun SelectorCategoria(estado: ProductosUiState, f: FormularioProductoUiS
             }
         }
         if (error != null) {
-            Text(textoDe(error), color = Error, style = MaterialTheme.typography.bodySmall)
+            Text(textoDe(error), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodySmall)
         } else if (opciones.isEmpty()) {
-            Text(stringResource(R.string.prod_form_sin_categorias), style = MaterialTheme.typography.bodySmall, color = Ink)
+            Text(stringResource(R.string.prod_form_sin_categorias), style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.texto)
         }
     }
 }

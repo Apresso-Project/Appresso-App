@@ -93,6 +93,10 @@
     <string name="inicio_saludo">Hola, %1$s</string>
     <string name="inicio_subtitulo">¿Qué quieres hacer hoy?</string>
     <string name="inicio_cerrar_sesion">Cerrar sesión</string>
+    <string name="tema_titulo">Apariencia</string>
+    <string name="tema_sistema">Sistema</string>
+    <string name="tema_claro">Claro</string>
+    <string name="tema_oscuro">Oscuro</string>
     <string name="seccion_provisional">Esta sección llega con su módulo. Por ahora es provisional.</string>
     <string name="seccion_volver">Volver al inicio</string>
 

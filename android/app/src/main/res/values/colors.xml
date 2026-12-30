@@ -7,5 +7,7 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Igual a `fondo` en ui/theme/Color.kt: se ve mientras abre la app. -->
+    <color name="appresso_fondo">#F8F3EA</color>
     <color name="appresso_icon_background">#EACF9A</color>
 </resources>

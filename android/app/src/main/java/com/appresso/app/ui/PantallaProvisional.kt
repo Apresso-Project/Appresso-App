@@ -20,8 +20,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Marco común de las pantallas provisionales: la misma cabecera espresso de la pantalla de
@@ -37,12 +36,12 @@ fun PantallaProvisional(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Espresso),
+            .background(AppressoTheme.colores.cabecera),
     ) {
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.labelLarge,
-            color = Cream.copy(alpha = 0.7f),
+            color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.7f),
             modifier = Modifier
                 .statusBarsPadding()
                 .padding(start = 24.dp, end = 24.dp, top = 32.dp),
@@ -50,7 +49,7 @@ fun PantallaProvisional(
         Text(
             text = titulo,
             style = MaterialTheme.typography.headlineMedium,
-            color = Cream,
+            color = AppressoTheme.colores.sobreCabecera,
             modifier = Modifier
                 .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 32.dp)
                 .semantics { heading() },
@@ -60,7 +59,7 @@ fun PantallaProvisional(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Cream)
+                .background(AppressoTheme.colores.fondo)
                 .navigationBarsPadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

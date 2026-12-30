@@ -24,6 +24,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.server.PathContainer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.util.pattern.PathPatternParser;
 
@@ -87,6 +88,7 @@ class PoliticaPermisosTest {
 
 	@ParameterizedTest(name = "{1} → {0}")
 	@MethodSource("reglaPorRol")
+	@Transactional
 	void cadaRolRecibeLoQueDiceLaPolitica(Regla regla, Rol rol) throws Exception {
 		// Una regla para "cualquier método" se prueba con DELETE, para no caer en una regla GET anterior.
 		HttpMethod metodo = regla.metodo() != null ? regla.metodo() : HttpMethod.DELETE;

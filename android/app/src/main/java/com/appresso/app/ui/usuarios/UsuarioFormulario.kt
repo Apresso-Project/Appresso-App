@@ -26,9 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.auth.Rol
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
+import com.appresso.app.ui.theme.AppressoTheme
 
 /** Formulario de crear / editar usuario (SCRUM-57). Los errores de cada campo salen debajo de él. */
 @Composable
@@ -80,7 +78,7 @@ fun UsuarioFormulario(
         Text(
             text = stringResource(R.string.user_form_role),
             style = MaterialTheme.typography.titleMedium,
-            color = Espresso,
+            color = AppressoTheme.colores.primario,
         )
         // Solo roles del personal: las cuentas de cliente las crea el propio cliente al registrarse (RF-02).
         ROLES_DEL_PERSONAL.forEach { rol ->
@@ -99,7 +97,7 @@ fun UsuarioFormulario(
                 Text(
                     text = etiquetaDe(rol),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
@@ -108,22 +106,22 @@ fun UsuarioFormulario(
             Text(
                 text = stringResource(R.string.user_form_role_own_hint),
                 style = MaterialTheme.typography.bodySmall,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
         }
         estado.errores[Campo.ROL]?.let {
-            Text(textoDe(it), color = Error, style = MaterialTheme.typography.bodySmall)
+            Text(textoDe(it), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodySmall)
         }
 
         estado.error?.let {
-            Text(textoDe(it), color = Error, style = MaterialTheme.typography.bodyMedium)
+            Text(textoDe(it), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium)
         }
 
         Button(
             onClick = onGuardar,
             enabled = !estado.guardando,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+            colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
         ) {
             Text(stringResource(if (estado.guardando) R.string.user_form_saving else R.string.user_form_save))
         }

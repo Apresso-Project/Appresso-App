@@ -33,11 +33,6 @@ import com.appresso.app.ui.cuenta.BotonCuenta
 import com.appresso.app.ui.cuenta.MensajeError
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
 
 /**
  * Búsqueda de clientes por documento para el mesero y el administrador (RF-51). Muestra el nombre y
@@ -57,7 +52,7 @@ fun ClientesScreen(
         Text(
             text = stringResource(R.string.clientes_descripcion),
             style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
+            color = AppressoTheme.colores.textoSecundario,
         )
         CampoTexto(
             etiqueta = stringResource(R.string.registro_documento),
@@ -95,7 +90,7 @@ fun ClientesScreen(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
         ) {
-            Text(stringResource(R.string.seccion_volver), color = Espresso)
+            Text(stringResource(R.string.seccion_volver), color = AppressoTheme.colores.primario)
         }
     }
 }
@@ -103,7 +98,7 @@ fun ClientesScreen(
 @Composable
 private fun TarjetaCliente(cliente: Cliente) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = White),
+        colors = CardDefaults.cardColors(containerColor = AppressoTheme.colores.superficie),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -113,17 +108,17 @@ private fun TarjetaCliente(cliente: Cliente) {
             Text(
                 text = "${cliente.nombre} ${cliente.apellido}",
                 style = MaterialTheme.typography.titleMedium,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
             )
             Text(
                 text = stringResource(R.string.cliente_documento_formato, cliente.documento),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
             )
             Text(
                 text = pluralStringResource(R.plurals.cliente_puntos, cliente.puntos, cliente.puntos),
                 style = MaterialTheme.typography.headlineSmall,
-                color = Caramel,
+                color = AppressoTheme.colores.acento,
             )
         }
     }
@@ -138,12 +133,12 @@ private fun NoEncontrado() {
         Text(
             text = stringResource(R.string.cliente_no_encontrado),
             style = MaterialTheme.typography.titleMedium,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
         )
         Text(
             text = stringResource(R.string.cliente_no_encontrado_ayuda),
             style = MaterialTheme.typography.bodyMedium,
-            color = Muted,
+            color = AppressoTheme.colores.textoSecundario,
         )
     }
 }

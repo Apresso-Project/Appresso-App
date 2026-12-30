@@ -3,12 +3,15 @@ package com.appresso.backend.caja;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import org.hibernate.annotations.Immutable;
+
 import jakarta.persistence.*;
 
 /**
  * Informe guardado al cerrar una jornada, separado por efectivo y transferencia (RF-45, RF-48).
  */
 @Entity
+@Immutable
 @Table(name = "informes_cierre")
 public class InformeCierre {
 
@@ -49,6 +52,18 @@ public class InformeCierre {
 
 	@Column(nullable = false, updatable = false)
 	private Instant fechaGeneracion = Instant.now();
+
+	/** Nombre de quien cerró, tal como era al cerrar. */
+	@Column(length = 120)
+	private String cerradaPorNombre;
+
+	public String getCerradaPorNombre() {
+		return cerradaPorNombre;
+	}
+
+	public void setCerradaPorNombre(String cerradaPorNombre) {
+		this.cerradaPorNombre = cerradaPorNombre;
+	}
 
 	public Long getId() {
 		return id;

@@ -39,11 +39,6 @@ import com.appresso.app.ui.componentes.MarcoSeccion
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -120,7 +115,7 @@ fun MovimientoScreen(
                     onClick = onRegistrar,
                     enabled = !estado.enviando,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
                 ) {
                     val texto = when {
                         estado.enviando -> R.string.caja_registrando
@@ -198,9 +193,9 @@ private fun Formulario(
     )
     val error = estado.error
     if (error != null) {
-        Text(textoDe(error), color = Error, style = MaterialTheme.typography.bodyMedium)
+        Text(textoDe(error), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium)
     } else if (estado.pendiente && !estado.enviando) {
-        Text(stringResource(R.string.caja_pendiente), color = Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.caja_pendiente), color = AppressoTheme.colores.textoSecundario, style = MaterialTheme.typography.bodyMedium)
     }
 
     if (eligiendoFecha) {
@@ -250,19 +245,19 @@ private fun Registrado(movimiento: MovimientoCaja, textos: TextosFormulario, onV
     Text(
         text = stringResource(textos.registrado),
         style = MaterialTheme.typography.titleLarge,
-        color = Success,
+        color = AppressoTheme.colores.exito,
     )
-    Text(formatoPesos(movimiento.valor), style = MaterialTheme.typography.headlineSmall, color = Espresso)
-    Text(movimiento.concepto, style = MaterialTheme.typography.bodyLarge, color = Ink)
+    Text(formatoPesos(movimiento.valor), style = MaterialTheme.typography.headlineSmall, color = AppressoTheme.colores.primario)
+    Text(movimiento.concepto, style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto)
     Text(
         text = stringResource(textos.registradoPor, movimiento.registradoPor),
         style = MaterialTheme.typography.bodyMedium,
-        color = Muted,
+        color = AppressoTheme.colores.textoSecundario,
     )
     Button(
         onClick = onVolver,
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = Espresso),
+        colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario),
     ) {
         Text(stringResource(R.string.caja_listo))
     }

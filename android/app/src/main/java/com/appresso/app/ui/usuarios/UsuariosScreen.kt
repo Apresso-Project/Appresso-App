@@ -41,14 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.usuarios.Usuario
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
+import com.appresso.app.ui.theme.AppressoTheme
 
 /**
  * Lista de usuarios (SCRUM-56). Misma cabecera espresso y cuerpo crema que el login.
@@ -72,7 +65,7 @@ fun UsuariosScreen(
             Button(
                 onClick = onNuevo,
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Espresso, contentColor = Cream),
+                colors = ButtonDefaults.buttonColors(containerColor = AppressoTheme.colores.primario, contentColor = AppressoTheme.colores.fondo),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 48.dp),
@@ -80,8 +73,8 @@ fun UsuariosScreen(
             OutlinedButton(
                 onClick = onVolver,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.5.dp, Espresso),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.users_back), style = MaterialTheme.typography.titleMedium) }
         }
@@ -92,7 +85,7 @@ fun UsuariosScreen(
             estado.cargando && estado.usuarios.isEmpty() -> Centrado {
                 val descripcion = stringResource(R.string.users_loading)
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 4.dp,
                     modifier = Modifier
                         .size(48.dp)
@@ -105,8 +98,8 @@ fun UsuariosScreen(
                 OutlinedButton(
                     onClick = onReintentar,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.5.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = White, contentColor = Espresso),
+                    border = BorderStroke(1.5.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = AppressoTheme.colores.superficie, contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.users_retry), style = MaterialTheme.typography.titleMedium) }
             }
@@ -114,7 +107,7 @@ fun UsuariosScreen(
             estado.usuarios.isEmpty() -> Centrado {
                 Text(
                     stringResource(R.string.users_empty),
-                    color = Ink,
+                    color = AppressoTheme.colores.texto,
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )
@@ -148,7 +141,7 @@ private fun MarcoUsuarios(
 ) {
     Column(modifier = modifier
         .fillMaxSize()
-        .background(Espresso)) {
+        .background(AppressoTheme.colores.cabecera)) {
         Column(
             modifier = Modifier
                 .statusBarsPadding()
@@ -158,12 +151,12 @@ private fun MarcoUsuarios(
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.labelLarge,
-                color = Cream.copy(alpha = 0.7f),
+                color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.7f),
             )
             Text(
                 text = titulo,
                 style = MaterialTheme.typography.headlineMedium,
-                color = Cream,
+                color = AppressoTheme.colores.sobreCabecera,
                 modifier = Modifier.semantics { heading() },
             )
         }
@@ -172,7 +165,7 @@ private fun MarcoUsuarios(
                 .weight(1f)
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                .background(Cream)
+                .background(AppressoTheme.colores.fondo)
                 .navigationBarsPadding()
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -199,13 +192,13 @@ private fun ColumnScope.Centrado(contenido: @Composable ColumnScope.() -> Unit) 
 private fun MensajeConBorde(texto: String) {
     Text(
         text = texto,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(White)
-            .border(1.5.dp, Error, RoundedCornerShape(12.dp))
+            .background(AppressoTheme.colores.superficie)
+            .border(1.5.dp, AppressoTheme.colores.error, RoundedCornerShape(12.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     )
 }
@@ -223,16 +216,16 @@ private fun TarjetaUsuario(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(2.dp, forma, ambientColor = Ink.copy(alpha = 0.08f), spotColor = Ink.copy(alpha = 0.08f))
+            .shadow(2.dp, forma, ambientColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f), spotColor = AppressoTheme.colores.sombra.copy(alpha = 0.08f))
             .clip(forma)
-            .background(White),
+            .background(AppressoTheme.colores.superficie),
     ) {
         Column(
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(usuario.nombre, style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text(usuario.correo, style = MaterialTheme.typography.bodyMedium, color = Muted)
+            Text(usuario.nombre, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.texto)
+            Text(usuario.correo, style = MaterialTheme.typography.bodyMedium, color = AppressoTheme.colores.textoSecundario)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -241,24 +234,24 @@ private fun TarjetaUsuario(
                 Text(
                     text = etiquetaDe(usuario.rol),
                     style = MaterialTheme.typography.labelSmall,
-                    color = Espresso,
+                    color = AppressoTheme.colores.primario,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Cream)
+                        .background(AppressoTheme.colores.fondo)
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 if (esPropia) {
                     Text(
                         text = stringResource(R.string.users_own_account),
                         style = MaterialTheme.typography.labelSmall,
-                        color = Muted,
+                        color = AppressoTheme.colores.textoSecundario,
                         modifier = Modifier
-                            .border(1.dp, Muted, CircleShape)
+                            .border(1.dp, AppressoTheme.colores.textoSecundario, CircleShape)
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
                 // El estado va también en texto, no solo en color.
-                val color = if (usuario.activo) Success else Error
+                val color = if (usuario.activo) AppressoTheme.colores.exito else AppressoTheme.colores.error
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
@@ -278,23 +271,23 @@ private fun TarjetaUsuario(
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Cream),
+                .background(AppressoTheme.colores.fondo),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         ) {
-            AccionTexto(R.string.users_edit, Espresso, !ocupado, onEditar)
+            AccionTexto(R.string.users_edit, AppressoTheme.colores.primario, !ocupado, onEditar)
             if (usuario.activo && esPropia) {
                 // Un administrador no puede desactivar su propia cuenta: no se ofrece.
             } else if (usuario.activo) {
-                AccionTexto(R.string.users_deactivate, Error, !ocupado, onDesactivar)
+                AccionTexto(R.string.users_deactivate, AppressoTheme.colores.error, !ocupado, onDesactivar)
             } else {
-                AccionTexto(R.string.users_activate, Success, !ocupado, onActivar)
+                AccionTexto(R.string.users_activate, AppressoTheme.colores.exito, !ocupado, onActivar)
             }
             if (ocupado) {
                 CircularProgressIndicator(
-                    color = Caramel,
+                    color = AppressoTheme.colores.acento,
                     strokeWidth = 3.dp,
                     modifier = Modifier
                         .padding(start = 8.dp)

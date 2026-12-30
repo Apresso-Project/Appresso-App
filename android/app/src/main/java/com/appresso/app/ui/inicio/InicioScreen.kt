@@ -38,17 +38,14 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.data.auth.Rol
 import com.appresso.app.data.catalogo.Producto
+import com.appresso.app.data.tema.ModoTema
 import com.appresso.app.permisos.Opcion
 import com.appresso.app.permisos.opcionesPara
 import com.appresso.app.ui.catalogo.ResumenStockBajo
 import com.appresso.app.ui.componentes.EncabezadoOnda
-import com.appresso.app.ui.componentes.Linea
+import com.appresso.app.ui.componentes.SelectorTema
 import com.appresso.app.ui.componentes.TituloEnCabecera
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
 
 /**
  * Inicio de cada rol (SCRUM-48): solo muestra las opciones que [opcionesPara] le da a ese rol.
@@ -60,6 +57,8 @@ fun InicioScreen(
     rol: Rol,
     opciones: List<Opcion>,
     onAbrir: (Opcion) -> Unit,
+    modoTema: ModoTema,
+    onCambiarTema: (ModoTema) -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier,
     productosConStockBajo: List<Producto> = emptyList(),
@@ -68,7 +67,7 @@ fun InicioScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Cream),
+            .background(AppressoTheme.colores.fondo),
     ) {
         EncabezadoOnda {
             Row(
@@ -109,12 +108,13 @@ fun InicioScreen(
             items(opciones, key = { it.name }) { opcion ->
                 TarjetaOpcion(opcion = opcion, onClick = { onAbrir(opcion) })
             }
+            item(key = "tema") { SelectorTema(modoTema, onCambiarTema) }
             item(key = "cerrar-sesion") {
                 OutlinedButton(
                     onClick = onCerrarSesion,
                     shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, Espresso),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Espresso),
+                    border = BorderStroke(1.dp, AppressoTheme.colores.primario),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppressoTheme.colores.primario),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 12.dp)
@@ -139,25 +139,25 @@ internal fun TarjetaOpcion(opcion: Opcion, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .clip(forma)
-            .background(White)
-            .border(1.dp, Linea, forma)
+            .background(AppressoTheme.colores.superficie)
+            .border(1.dp, AppressoTheme.colores.linea, forma)
             .clickable(role = Role.Button, onClickLabel = titulo, onClick = onClick)
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = titulo, style = MaterialTheme.typography.titleMedium, color = Espresso)
+            Text(text = titulo, style = MaterialTheme.typography.titleMedium, color = AppressoTheme.colores.primario)
             Text(
                 text = stringResource(opcion.descripcion()),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
             )
         }
         Text(
             text = "›",
             style = MaterialTheme.typography.titleLarge,
-            color = Espresso,
+            color = AppressoTheme.colores.primario,
             modifier = Modifier.clearAndSetSemantics { },
         )
     }
@@ -172,6 +172,8 @@ private fun InicioAdministradorPreview() {
             rol = Rol.ADMINISTRADOR,
             opciones = opcionesPara(Rol.ADMINISTRADOR),
             onAbrir = {},
+            modoTema = ModoTema.SISTEMA,
+            onCambiarTema = {},
             onCerrarSesion = {},
         )
     }
@@ -186,6 +188,8 @@ private fun InicioMeseroPreview() {
             rol = Rol.MESERO,
             opciones = opcionesPara(Rol.MESERO),
             onAbrir = {},
+            modoTema = ModoTema.SISTEMA,
+            onCambiarTema = {},
             onCerrarSesion = {},
         )
     }

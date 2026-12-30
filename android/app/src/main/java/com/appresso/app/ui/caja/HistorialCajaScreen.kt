@@ -31,12 +31,6 @@ import com.appresso.app.data.caja.TipoMovimientoCaja
 import com.appresso.app.ui.PantallaProvisional
 import com.appresso.app.ui.pagos.formatoPesos
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Error
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -58,9 +52,9 @@ fun HistorialCajaScreen(
     PantallaProvisional(titulo = stringResource(R.string.historial_titulo), modifier = modifier) {
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (estado.cargando && estado.movimientos.isEmpty()) {
-                item(key = "cargando") { Text(stringResource(R.string.caja_saldo_cargando), color = Muted) }
+                item(key = "cargando") { Text(stringResource(R.string.caja_saldo_cargando), color = AppressoTheme.colores.textoSecundario) }
             } else if (!estado.cargando && !estado.error && estado.movimientos.isEmpty()) {
-                item(key = "vacio") { Text(stringResource(R.string.historial_vacio), color = Muted) }
+                item(key = "vacio") { Text(stringResource(R.string.historial_vacio), color = AppressoTheme.colores.textoSecundario) }
             }
             items(estado.movimientos, key = { it.id }) { movimiento ->
                 FilaMovimiento(movimiento, onClick = { onSeleccionar(movimiento) })
@@ -68,7 +62,7 @@ fun HistorialCajaScreen(
             if (estado.error) {
                 item(key = "error") {
                     Column {
-                        Text(stringResource(R.string.historial_error), color = Error, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.historial_error), color = AppressoTheme.colores.error, style = MaterialTheme.typography.bodyMedium)
                         TextButton(onClick = if (estado.movimientos.isEmpty()) onReintentar else onCargarMas) {
                             Text(stringResource(R.string.caja_reintentar))
                         }
@@ -119,7 +113,7 @@ private fun FilaMovimiento(m: MovimientoHistorial, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(White)
+            .background(AppressoTheme.colores.superficie)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -128,20 +122,20 @@ private fun FilaMovimiento(m: MovimientoHistorial, onClick: () -> Unit) {
             Text(
                 text = textoTipo(m) + " · " + textoMedio(m.medio),
                 style = MaterialTheme.typography.labelLarge,
-                color = Muted,
+                color = AppressoTheme.colores.textoSecundario,
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = valorConSigno(m),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (m.resta) Error else Success,
+                color = if (m.resta) AppressoTheme.colores.error else AppressoTheme.colores.exito,
             )
         }
-        Text(m.concepto, style = MaterialTheme.typography.bodyLarge, color = Ink)
-        Text(fechaHora(m.fecha) + " · " + textoRegistro(m), style = MaterialTheme.typography.bodySmall, color = Muted)
+        Text(m.concepto, style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto)
+        Text(fechaHora(m.fecha) + " · " + textoRegistro(m), style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.textoSecundario)
         m.autorizadoPor?.let {
-            Text(stringResource(R.string.historial_autorizado_por, it), style = MaterialTheme.typography.bodySmall, color = Espresso)
+            Text(stringResource(R.string.historial_autorizado_por, it), style = MaterialTheme.typography.bodySmall, color = AppressoTheme.colores.primario)
         }
     }
 }
@@ -172,8 +166,8 @@ private fun DetalleMovimiento(m: MovimientoHistorial, onCerrar: () -> Unit) {
 @Composable
 private fun Dato(etiqueta: Int, valor: String) {
     Column {
-        Text(stringResource(etiqueta), style = MaterialTheme.typography.labelMedium, color = Muted)
-        Text(valor, style = MaterialTheme.typography.bodyLarge, color = Ink)
+        Text(stringResource(etiqueta), style = MaterialTheme.typography.labelMedium, color = AppressoTheme.colores.textoSecundario)
+        Text(valor, style = MaterialTheme.typography.bodyLarge, color = AppressoTheme.colores.texto)
     }
 }
 

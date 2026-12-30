@@ -166,6 +166,7 @@ El retiro queda en el libro de caja y como `RETIRO_REGISTRADO` en la auditoría,
 - **El valor lo pone el servidor**, para que el cliente no pueda cobrar otra cantidad.
 - Al confirmar el pago, la comanda `LISTA` pasa a `CERRADA` por `ComandaService.cerrarPorPago`. Para anularla se usa el [flujo de cancelación](api-comandas.md#modificar-y-cancelar-una-comanda-422). El cambio genérico a `CERRADA` devuelve **400**.
 - El QR corresponde a 6.2.1, la apertura formal a 6.5.2 y los puntos por pago a 7.2.1. CC-03 retiró las vistas financieras de RF-38 y RF-39.
+- El cierre de la jornada (totales, base y retiro del excedente) es el entregable 6.5.1: ver [`api-cierre-jornada.md`](api-cierre-jornada.md).
 
 ## Ejemplos
 

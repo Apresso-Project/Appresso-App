@@ -42,7 +42,6 @@ import com.appresso.app.R
 import com.appresso.app.data.menu.MenuCategoria
 import com.appresso.app.ui.catalogo.ImagenProducto
 import com.appresso.app.ui.componentes.BarraBusqueda
-import com.appresso.app.ui.componentes.CaramelSuave
 import com.appresso.app.ui.componentes.EncabezadoOnda
 import com.appresso.app.ui.componentes.TarjetaSeccion
 import com.appresso.app.ui.componentes.TituloEnCabecera
@@ -52,11 +51,7 @@ import com.appresso.app.ui.menu.TarjetaMenuProducto
 import com.appresso.app.ui.menu.filtrarPorBusqueda
 import com.appresso.app.ui.menu.textoDe
 import com.appresso.app.ui.mispuntos.MisPuntosUiState
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
+import com.appresso.app.ui.theme.AppressoTheme
 
 @Composable
 internal fun ClienteInicioScreen(
@@ -74,7 +69,7 @@ internal fun ClienteInicioScreen(
     val margen = Modifier.padding(horizontal = 20.dp)
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Cream),
+        modifier = modifier.fillMaxSize().background(AppressoTheme.colores.fondo),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -102,24 +97,24 @@ internal fun ClienteInicioScreen(
             }
         }
         item(key = "puntos") {
-            TarjetaSeccion(margen, color = CaramelSuave) {
+            TarjetaSeccion(margen, color = AppressoTheme.colores.superficieSuave) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.opcion_mis_puntos),
                             style = MaterialTheme.typography.labelLarge,
-                            color = Espresso,
+                            color = AppressoTheme.colores.primario,
                         )
                         estadoPuntos.cliente?.takeIf { estadoPuntos.error == null }?.let {
                             Text(
                                 stringResource(R.string.cliente_saldo_puntos, it.puntos),
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = Espresso,
+                                color = AppressoTheme.colores.primario,
                             )
                         }
                     }
                     TextButton(onClick = onAbrirPuntos) {
-                        Text(stringResource(R.string.cliente_ver_puntos), color = Espresso)
+                        Text(stringResource(R.string.cliente_ver_puntos), color = AppressoTheme.colores.primario)
                     }
                 }
             }
@@ -129,12 +124,12 @@ internal fun ClienteInicioScreen(
                 Text(
                     stringResource(R.string.cliente_menu_de_hoy),
                     style = MaterialTheme.typography.titleLarge,
-                    color = Espresso,
+                    color = AppressoTheme.colores.primario,
                     modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 if (categorias.isNotEmpty()) {
                     TextButton(onClick = { onAbrirMenu(null) }) {
-                        Text(stringResource(R.string.cliente_ver_menu), color = Espresso)
+                        Text(stringResource(R.string.cliente_ver_menu), color = AppressoTheme.colores.primario)
                     }
                 }
             }
@@ -147,16 +142,16 @@ internal fun ClienteInicioScreen(
         when {
             estadoMenu.cargando && categorias.isEmpty() -> item(key = "cargando") {
                 Row(margen, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(24.dp), color = Caramel, strokeWidth = 3.dp)
-                    Text(stringResource(R.string.menu_cargando), color = Muted)
+                    CircularProgressIndicator(Modifier.size(24.dp), color = AppressoTheme.colores.acento, strokeWidth = 3.dp)
+                    Text(stringResource(R.string.menu_cargando), color = AppressoTheme.colores.textoSecundario)
                 }
             }
 
             estadoMenu.error != null && categorias.isEmpty() -> item(key = "error") {
                 TarjetaSeccion(margen) {
-                    Text(textoDe(estadoMenu.error), color = Ink)
+                    Text(textoDe(estadoMenu.error), color = AppressoTheme.colores.texto)
                     TextButton(onClick = onReintentarMenu) {
-                        Text(stringResource(R.string.cat_reintentar), color = Espresso)
+                        Text(stringResource(R.string.cat_reintentar), color = AppressoTheme.colores.primario)
                     }
                 }
             }
@@ -166,7 +161,7 @@ internal fun ClienteInicioScreen(
                     Text(
                         text = if (categorias.isEmpty()) stringResource(R.string.menu_vacio)
                         else stringResource(R.string.menu_buscar_sin_resultados, busqueda.trim()),
-                        color = Muted,
+                        color = AppressoTheme.colores.textoSecundario,
                     )
                 }
             }
@@ -193,19 +188,19 @@ private fun CategoriaCirculo(categoria: MenuCategoria, onClick: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            modifier = Modifier.size(50.dp).clip(CircleShape).background(CaramelSuave),
+            modifier = Modifier.size(50.dp).clip(CircleShape).background(AppressoTheme.colores.superficieSuave),
             contentAlignment = Alignment.Center,
         ) {
             if (foto?.imagenUrl != null) {
                 ImagenProducto(foto.imagenUrl, categoria.nombre, 50.dp)
             } else {
-                IconoCliente(TabCliente.Menu, Espresso)
+                IconoCliente(TabCliente.Menu, AppressoTheme.colores.primario)
             }
         }
         Text(
             categoria.nombre,
             style = MaterialTheme.typography.labelMedium,
-            color = Cream,
+            color = AppressoTheme.colores.sobreCabecera,
             textAlign = TextAlign.Center,
         )
     }

@@ -52,12 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.ui.componentes.EncabezadoOnda
-import com.appresso.app.ui.componentes.Linea
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Cream
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.White
 
 @Composable
 fun LoginScreen(
@@ -77,11 +72,11 @@ fun LoginScreen(
     var mostrar by remember(accesoPersonal) { mutableStateOf(false) }
     val puedeEnviar = identificador.isNotBlank() && contrasena.isNotBlank() && !isLoading
 
-    Box(modifier.fillMaxSize().background(Espresso).statusBarsPadding()) {
+    Box(modifier.fillMaxSize().background(AppressoTheme.colores.cabecera).statusBarsPadding()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Cream)
+                .background(AppressoTheme.colores.fondo)
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState()),
@@ -91,8 +86,8 @@ fun LoginScreen(
             OutlinedCard(
                 modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 20.dp),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.outlinedCardColors(containerColor = White),
-                border = BorderStroke(1.dp, Linea),
+                colors = CardDefaults.outlinedCardColors(containerColor = AppressoTheme.colores.superficie),
+                border = BorderStroke(1.dp, AppressoTheme.colores.linea),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -101,7 +96,7 @@ fun LoginScreen(
                     Text(
                         text = stringResource(if (accesoPersonal) R.string.login_staff_title else R.string.login_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        color = Espresso,
+                        color = AppressoTheme.colores.primario,
                         modifier = Modifier.semantics { heading() },
                     )
                     CampoTexto(
@@ -155,8 +150,8 @@ fun LoginScreen(
                         enabled = puedeEnviar,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = if (isLoading) Espresso else Linea,
-                            disabledContentColor = Espresso,
+                            disabledContainerColor = if (isLoading) AppressoTheme.colores.primario else AppressoTheme.colores.linea,
+                            disabledContentColor = AppressoTheme.colores.primario,
                         ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                     ) {
@@ -164,7 +159,7 @@ fun LoginScreen(
                             val descripcion = stringResource(R.string.login_loading)
                             CircularProgressIndicator(
                                 modifier = Modifier.size(24.dp).semantics { contentDescription = descripcion },
-                                color = Cream,
+                                color = AppressoTheme.colores.sobrePrimario,
                                 strokeWidth = 2.dp,
                             )
                         } else {
@@ -195,7 +190,7 @@ fun LoginScreen(
                 TextButton(onClick = onCambiarAcceso, enabled = !isLoading) {
                     Text(
                         stringResource(if (accesoPersonal) R.string.login_client_access else R.string.login_staff_title),
-                        color = if (isLoading) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else Muted,
+                        color = if (isLoading) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f) else AppressoTheme.colores.textoSecundario,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -220,12 +215,12 @@ private fun EncabezadoLogin() {
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayMedium,
-                color = Cream,
+                color = AppressoTheme.colores.sobreCabecera,
             )
             Text(
                 text = stringResource(R.string.login_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Cream.copy(alpha = 0.88f),
+                color = AppressoTheme.colores.sobreCabecera.copy(alpha = 0.88f),
                 textAlign = TextAlign.Center,
             )
         }

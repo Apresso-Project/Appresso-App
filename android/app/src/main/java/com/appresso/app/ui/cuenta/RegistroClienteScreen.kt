@@ -37,12 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.appresso.app.R
 import com.appresso.app.ui.login.CampoTexto
 import com.appresso.app.ui.theme.AppressoTheme
-import com.appresso.app.ui.theme.Caramel
-import com.appresso.app.ui.theme.Espresso
-import com.appresso.app.ui.theme.Ink
-import com.appresso.app.ui.theme.Muted
-import com.appresso.app.ui.theme.Success
-import com.appresso.app.ui.theme.White
 
 /**
  * Formulario con el que el cliente crea su cuenta (RF-50). Solo dibuja: el estado y las decisiones
@@ -160,7 +154,7 @@ private fun Formulario(
     Text(
         text = stringResource(R.string.registro_correo_ayuda),
         style = MaterialTheme.typography.bodySmall,
-        color = Muted,
+        color = AppressoTheme.colores.textoSecundario,
     )
     CampoTexto(
         etiqueta = stringResource(R.string.registro_contrasena),
@@ -176,7 +170,7 @@ private fun Formulario(
             Text(
                 text = stringResource(if (mostrar) R.string.login_hide_password else R.string.login_show_password),
                 style = MaterialTheme.typography.labelSmall,
-                color = Caramel,
+                color = AppressoTheme.colores.acento,
                 modifier = Modifier
                     .clickable(role = Role.Button) { mostrar = !mostrar }
                     .minimumInteractiveComponentSize()
@@ -209,16 +203,16 @@ private fun Autorizacion(acepto: Boolean, onAceptoChange: (Boolean) -> Unit, hab
         Text(
             text = stringResource(R.string.cliente_autorizacion_titulo),
             style = MaterialTheme.typography.labelLarge,
-            color = Ink,
+            color = AppressoTheme.colores.texto,
         )
         Text(
             text = stringResource(R.string.cliente_autorizacion_texto),
             style = MaterialTheme.typography.bodySmall,
-            color = Muted,
+            color = AppressoTheme.colores.textoSecundario,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 160.dp)
-                .border(1.dp, Espresso.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                .border(1.dp, AppressoTheme.colores.primario.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         )
@@ -232,12 +226,12 @@ private fun Autorizacion(acepto: Boolean, onAceptoChange: (Boolean) -> Unit, hab
                 checked = acepto,
                 onCheckedChange = null, // la fila entera es el control
                 enabled = habilitado,
-                colors = CheckboxDefaults.colors(checkedColor = Espresso, uncheckedColor = Espresso, checkmarkColor = White),
+                colors = CheckboxDefaults.colors(checkedColor = AppressoTheme.colores.primario, uncheckedColor = AppressoTheme.colores.primario, checkmarkColor = AppressoTheme.colores.sobreColor),
             )
             Text(
                 text = stringResource(R.string.cliente_checkbox_aceptacion),
                 style = MaterialTheme.typography.bodyMedium,
-                color = Ink,
+                color = AppressoTheme.colores.texto,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -250,12 +244,12 @@ private fun RegistroExitoso(mensaje: String?, onIrAlLogin: () -> Unit) {
     Text(
         text = mensaje ?: stringResource(R.string.registro_exito),
         style = MaterialTheme.typography.titleMedium,
-        color = Success,
+        color = AppressoTheme.colores.exito,
     )
     Text(
         text = stringResource(R.string.registro_exito_ingreso),
         style = MaterialTheme.typography.bodyMedium,
-        color = Ink,
+        color = AppressoTheme.colores.texto,
     )
     BotonCuenta(
         texto = stringResource(R.string.cuenta_ir_login),
